@@ -303,14 +303,18 @@ export const schemaVersion = () => MIGRATIONS[MIGRATIONS.length - 1].v;
 export function dbOf(env) {
   const d = env.DB;
   const st = (sql, args) => (args && args.length ? d.prepare(sql).bind(...args) : d.prepare(sql));
-  return {
+  /* n counts the statements this request has run. The free plan allows 50 for one request, so the server writes a line in its
+     log when a request comes near that (api.mjs), and the checks fail if any request does. */
+  const db = {
     raw: d,
     st: st,
-    all: async (sql, ...args) => (await st(sql, args).all()).results || [],
-    one: async (sql, ...args) => (await st(sql, args).first()) || null,
-    run: async (sql, ...args) => { const r = await st(sql, args).run(); return { changes: (r.meta && r.meta.changes) || 0, id: (r.meta && r.meta.last_row_id) || 0 }; },
-    batch: async (list) => (list.length ? d.batch(list) : [])
+    n: 0,
+    all: async (sql, ...args) => { db.n++; return (await st(sql, args).all()).results || []; },
+    one: async (sql, ...args) => { db.n++; return (await st(sql, args).first()) || null; },
+    run: async (sql, ...args) => { db.n++; const r = await st(sql, args).run(); return { changes: (r.meta && r.meta.changes) || 0, id: (r.meta && r.meta.last_row_id) || 0 }; },
+    batch: async (list) => { db.n += list.length; return list.length ? d.batch(list) : []; }
   };
+  return db;
 }
 
 /** A name that may be written into SQL text: letters, digits and underscores only. */

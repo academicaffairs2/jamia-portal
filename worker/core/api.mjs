@@ -173,13 +173,17 @@ export async function handleApi(env, req) {
     } else if (rule !== 'session') fail('That request has no rule.', 500);
     const writes = def.write || (Array.isArray(rule) && rule[1] === 'edit');
     if (me.previewing && writes && !def.preview) fail('You are looking through a preview, so nothing can be changed. Leave the preview first.', 403);
-    return reply(c, { ok: true, v: await def.run(c, ...args) });
-  } catch (e) { return refuse(c, e); }
+    const v = await def.run(c, ...args);
+    if (c.db.n > QUERY_WARN) console.warn('MANY QUERIES ' + c.db.n + ' in ' + name);   // the free plan stops a request at 50
+    return reply(c, { ok: true, v: v });
+  } catch (e) { if (c && c.db && c.db.n > QUERY_WARN) console.warn('MANY QUERIES ' + c.db.n + ' in a refused request'); return refuse(c, e); }
 }
+const QUERY_WARN = 40;
 
 /** Timed work. which: 'five' | 'hourly'. One failing job never stops the others. */
 export async function runJobs(env, which) {
   const c = await context(env, null);
   for (const job of jobs[which] || []) { try { await job(c); } catch (e) { console.error('job failed', e && e.stack ? e.stack : e); } }
+  if (c.db.n > QUERY_WARN) console.warn('MANY QUERIES ' + c.db.n + ' in the ' + which + ' jobs');
 }
 jobs.hourly.push((c) => auth.sweep(c));
