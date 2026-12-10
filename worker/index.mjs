@@ -11,6 +11,9 @@ import './mod/settings.mjs';
 import './mod/gradebook.mjs';
 import './mod/islamic.mjs';
 import './mod/attendance.mjs';
+import './mod/programs.mjs';
+import './mod/conduct.mjs';
+import './mod/evals.mjs';
 
 export default {
   async fetch(req, env) {

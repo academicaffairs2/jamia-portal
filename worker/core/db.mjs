@@ -100,6 +100,31 @@ export const MIGRATIONS = [
     `CREATE INDEX gb_log_cls ON gb_log(cls)`,
     `CREATE TABLE gb_history (student_id INTEGER NOT NULL, week TEXT NOT NULL, pct REAL NOT NULL, PRIMARY KEY (student_id, week))`,
     `ALTER TABLE classes ADD COLUMN alert_email TEXT NOT NULL DEFAULT ''`
+  ] },
+  { v: 4, sql: [
+    // Academic Coursework and Personal Development attendance: one line per sitting (pg_days), one per student in it (pg_marks)
+    `CREATE TABLE pg_days (id INTEGER PRIMARY KEY, prog TEXT NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, kind TEXT NOT NULL DEFAULT '', session TEXT NOT NULL DEFAULT '', day TEXT NOT NULL,
+       taken_by TEXT NOT NULL DEFAULT '', taken_at TEXT NOT NULL, updated_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', present INTEGER NOT NULL DEFAULT 0, tardy INTEGER NOT NULL DEFAULT 0,
+       absent INTEGER NOT NULL DEFAULT 0, excused INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, UNIQUE (prog, campus, kind, session, day))`,
+    `CREATE INDEX pg_days_day ON pg_days(prog, day)`,
+    `CREATE TABLE pg_marks (day_id INTEGER NOT NULL, student_id INTEGER NOT NULL, status TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', PRIMARY KEY (day_id, student_id))`,
+    `CREATE INDEX pg_marks_student ON pg_marks(student_id)`,
+    `CREATE TABLE pg_changes (id INTEGER PRIMARY KEY, at TEXT NOT NULL, day_id INTEGER NOT NULL, student_id INTEGER NOT NULL, was TEXT NOT NULL, now TEXT NOT NULL, by_name TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX pg_changes_day ON pg_changes(day_id)`,
+    // Behavior & Conduct: one line per student per half of a month, six scores out of 10
+    `CREATE TABLE conduct (id INTEGER PRIMARY KEY, campus TEXT NOT NULL COLLATE NOCASE, period TEXT NOT NULL, day TEXT NOT NULL, student_id INTEGER NOT NULL, s1 INTEGER NOT NULL, s2 INTEGER NOT NULL,
+       s3 INTEGER NOT NULL, s4 INTEGER NOT NULL, s5 INTEGER NOT NULL, s6 INTEGER NOT NULL, total INTEGER NOT NULL DEFAULT 0, by_name TEXT NOT NULL DEFAULT '', at TEXT NOT NULL,
+       updated_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', UNIQUE (student_id, period))`,
+    `CREATE INDEX conduct_where ON conduct(campus, period)`,
+    `CREATE TABLE conduct_changes (id INTEGER PRIMARY KEY, at TEXT NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, period TEXT NOT NULL, student_id INTEGER NOT NULL, category TEXT NOT NULL, was TEXT NOT NULL, now TEXT NOT NULL,
+       by_name TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX conduct_changes_where ON conduct_changes(campus, period)`,
+    // Academic Coursework: a tutor's monthly evaluation of each student
+    `CREATE TABLE evaluations (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, month TEXT NOT NULL, form TEXT NOT NULL DEFAULT 'standard', ratings TEXT NOT NULL DEFAULT '[]',
+       checkpoints INTEGER NOT NULL DEFAULT 0, overall REAL NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT '', school TEXT NOT NULL DEFAULT '', level TEXT NOT NULL DEFAULT '', comments TEXT NOT NULL DEFAULT '',
+       goals TEXT NOT NULL DEFAULT '', tutor TEXT NOT NULL DEFAULT '', signed TEXT NOT NULL DEFAULT '', by_email TEXT NOT NULL DEFAULT '', at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '',
+       expected INTEGER NOT NULL DEFAULT 0, UNIQUE (student_id, month))`,
+    `CREATE INDEX evaluations_where ON evaluations(campus, month)`
   ] }
 ];
 
@@ -141,6 +166,12 @@ export const TABLE_NOTES = {
   gb_classes: { about: 'Gradebook: one line per subject taught in a class period in a semester.' },
   gb_items: { about: 'Gradebook: every graded column of every class. year is the academic year it belongs to.' },
   gb_marks: { about: 'Gradebook: each student\'s mark in a column. A number, or E excused, A absent, M missing.' },
+  pg_days: { about: 'Academic Coursework (ac) and Personal Development (pd) attendance: one line each time attendance is taken, with the counts.' },
+  pg_marks: { about: 'Academic Coursework and Personal Development attendance: each student\'s mark in one sitting. P present, T tardy, A absent, E excused.' },
+  pg_changes: { about: 'Academic Coursework and Personal Development attendance: every mark that was changed after it was first saved.', guard: 'log' },
+  conduct: { about: 'Behavior & Conduct: each student\'s six scores out of 10 for one half of a month (period 2026-12a is the 1st to the 14th, 2026-12b the 15th on).' },
+  conduct_changes: { about: 'Behavior & Conduct: every score that was changed after it was first saved.', guard: 'log' },
+  evaluations: { about: 'Academic Coursework: a tutor\'s monthly evaluation of a student, with the overall score out of 36.' },
   gb_log: { about: 'Gradebook: every mark that was changed after it was first entered, and every column removed.', guard: 'log' },
   gb_history: { about: 'Gradebook: each student\'s overall result week by week, for the trend line.', guard: 'system' }
 };

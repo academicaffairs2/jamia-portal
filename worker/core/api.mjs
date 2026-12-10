@@ -7,6 +7,7 @@
  *   rule: ['Page name', 'view' | 'edit']   the role must have at least that much of that page
  *         'session'                        any signed-in person
  *         'dev'                            the Developer alone, as themselves
+ *   rule: (args...) => one of the above   when the page depends on what is asked for
  *   write: true      it changes something under a 'view' or 'session' rule: refused, like every 'edit', during a preview
  *   preview: true    it may run during a preview even though it writes (leaving the preview, for one)
  */
@@ -131,7 +132,7 @@ export async function handleApi(env, req) {
     if (c.user.mustChange) return reply(c, { ok: false, error: 'Choose a new password first.', code: 'mustchange' }, 403);
     const name = String(b.fn || ''), def = Object.prototype.hasOwnProperty.call(registry, name) ? registry[name] : null;
     if (!def) return reply(c, { ok: false, error: 'The portal does not know that request (' + clean(name, 40) + ').' }, 404);
-    const me = await whoIs(c), rule = def.rule;
+    const me = await whoIs(c), rule = typeof def.rule === 'function' ? def.rule.apply(null, args) : def.rule;   // a rule may depend on what is asked for (which programme's page)
     if (rule === 'dev') { if (!isDev(me)) fail('Only the Developer can do that.', 403); }
     else if (Array.isArray(rule)) {
       const v = can(me, rule[0]);
