@@ -25,7 +25,7 @@
   const NUM = { 'Campus Status': 1, 'Planner': 2, 'Settings': 3, 'Rosters': 4, 'Academic Coursework': 5, 'Behavior & Conduct': 6, 'Personal Development': 7, 'Islamic Studies': 8,
     'Progress Reports': 9, 'Announcements': 10, 'Resource Center': 11, 'Action Center': 12, 'Roles & Users': 13, 'Gradebook': 14, 'Help Center': 15, 'Alumni': 16, 'Admissions': 17, 'Database': 18 };
   /* The file under /views that holds each page. A page with no file yet shows the Under Maintenance card. */
-  const VIEW = { 4: 'rosters', 8: ['islamic', 'attendance'], 13: 'roles', 14: 'gradebook', 18: 'database' };
+  const VIEW = { 4: 'rosters', 5: { lib: 'programs' }, 6: { lib: 'programs' }, 7: { lib: 'programs' }, 8: ['islamic', 'attendance'], 13: 'roles', 14: 'gradebook', 18: 'database' };   // { lib }: one file draws several pages
   const NEEDS = { 8: [14] };                                            // Islamic Studies shows the Gradebook as one of its parts, so it brings that page's file too
   /* The Gradebook is a part of Islamic Studies for everyone who has that page; only someone without it gets the Gradebook as a page of its own. */
   const has = function (me, name) { const t = (me && me.tabs) || {}; return name in t && t[name] !== 'none'; };
@@ -73,19 +73,27 @@
   /* Brings a page's file in, once. The scripts inside it run in the order they are written. */
   function ensureView(n) {
     if (JTM.loaded[n]) return JTM.loaded[n];
-    const pg = $('pg' + n), files = VIEW[n] ? [].concat(VIEW[n]) : null;
-    if (!files) { pg.innerHTML = maintenance(n); return (JTM.loaded[n] = Promise.resolve()); }
+    const pg = $('pg' + n), lib = VIEW[n] && VIEW[n].lib, files = VIEW[n] && !lib ? [].concat(VIEW[n]) : null;
+    if (!files && !lib) { pg.innerHTML = maintenance(n); return (JTM.loaded[n] = Promise.resolve()); }
     pg.innerHTML = '<div class="skel" aria-label="Loading"><i></i><i></i><i></i></div>';
     const get = function (file) { return fetch('/views/' + file + '.html', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('The page could not be loaded (' + r.status + ').'); return r.text(); }); };
+    const frag = function (html) { return document.createRange().createContextualFragment(html); };
+    if (lib) {                                                          // the shared file is fetched once, kept out of sight, and asked to draw this page
+      if (!LIBS[lib]) LIBS[lib] = get(lib).then(function (html) { const box = document.createElement('div'); box.id = 'lib_' + lib; document.body.appendChild(box); box.appendChild(frag(html)); }, function (e) { LIBS[lib] = null; throw e; });
+      return (JTM.loaded[n] = LIBS[lib].then(function () { pg.innerHTML = ''; const h = JTM.pages[n]; if (h && h.mount) h.mount(pg); }).catch(function (e) { return broke(n, pg, e); }));
+    }
     return (JTM.loaded[n] = Promise.all([Promise.all(files.map(get)), Promise.all((NEEDS[n] || []).map(ensureView))]).then(function (got) {
       pg.innerHTML = '';
-      got[0].forEach(function (html) { pg.appendChild(document.createRange().createContextualFragment(html)); });
-    }).catch(function (e) {
-      JTM.loaded[n] = null;
-      pg.innerHTML = '<div class="soon-card"><h3 class="serif">This page did not load</h3><div class="mute">' + esc((e && e.message) || 'The page could not be loaded.') + ' Check your internet connection.</div><button type="button" class="btn btn-dark btn-sm mt-3" data-retry>Try Again</button></div>';
-      const b = pg.querySelector('[data-retry]'); if (b) b.addEventListener('click', function () { window.go(n); });
-      throw e;
-    }));
+      got[0].forEach(function (html) { pg.appendChild(frag(html)); });
+    }).catch(function (e) { return broke(n, pg, e); }));
+  }
+  const LIBS = {};
+  /* A page whose file did not arrive says so, with a way to try again. */
+  function broke(n, pg, e) {
+    JTM.loaded[n] = null;
+    pg.innerHTML = '<div class="soon-card"><h3 class="serif">This page did not load</h3><div class="mute">' + esc((e && e.message) || 'The page could not be loaded.') + ' Check your internet connection.</div><button type="button" class="btn btn-dark btn-sm mt-3" data-retry>Try Again</button></div>';
+    const b = pg.querySelector('[data-retry]'); if (b) b.addEventListener('click', function () { window.go(n); });
+    throw e;
   }
   window.go = function (n) {
     n = +n; if (JTM.reroute) n = JTM.reroute(n) || n;                   // a page that lives inside another one (the Gradebook inside Islamic Studies)

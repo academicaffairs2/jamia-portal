@@ -55,6 +55,28 @@ window.tm = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }
       (inp || (o.danger ? no : yes)).focus();
     });
   };
+  /* ONE OF A FEW: the same card as JTM.confirm, with a button for each choice. -> a promise of the value picked, or null when it was closed.
+     JTM.choose('Set All', 'The score every student gets', [1, 2, 3]) */
+  window.JTM.choose = function (title, text, options) {
+    return new Promise(function (done) {
+      const old = document.getElementById('jtmAsk'); if (old) old.remove();
+      const box = document.createElement('div'); box.id = 'jtmAsk'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'jtmAskT');
+      box.innerHTML = '<div class="ask-card"><h4 id="jtmAskT"></h4><div class="ask-text"></div><div class="ask-pick"></div><div class="ask-foot"><button type="button" class="btn btn-outline-dark btn-sm" data-a="no">Cancel</button></div></div>';
+      box.querySelector('h4').textContent = title || 'Choose one'; box.querySelector('.ask-text').textContent = text || '';
+      const pick = box.querySelector('.ask-pick'), no = box.querySelector('[data-a=no]'), back = document.activeElement;
+      (options || []).forEach(function (o) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-outline-dark'; b.textContent = o && o.label !== undefined ? o.label : o; b.addEventListener('click', function () { close(o && o.value !== undefined ? o.value : o); }); pick.appendChild(b); });
+      const close = function (v) { document.removeEventListener('keydown', key, true); box.remove(); try { if (back && back.focus) back.focus(); } catch (e) {} done(v); };
+      const key = function (e) {
+        if (e.key === 'Escape') { e.preventDefault(); close(null); }
+        else if (e.key === 'Tab') { const f = [].slice.call(box.querySelectorAll('button')), i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+      };
+      box.addEventListener('mousedown', function (e) { if (e.target === box) close(null); });
+      no.addEventListener('click', function () { close(null); });
+      document.addEventListener('keydown', key, true);
+      document.body.appendChild(box);
+      (pick.querySelector('button') || no).focus();
+    });
+  };
   /* A FILE OF LINES (CSV), read and written the way spreadsheets do it: commas, quotes around a cell that needs them,
      a quote inside a cell written twice. parse -> an array of lines, each an array of cells. */
   window.JTM.csv = {

@@ -1,0 +1,466 @@
+<!-- ACADEMIC COURSEWORK, PERSONAL DEVELOPMENT and BEHAVIOR & CONDUCT. One file draws the three pages (shell.js: VIEW { lib }).
+     Staff: pick a campus, then take attendance / score conduct / write evaluations, and look back at a month.
+     A student: his own records. The four-mark attendance form and the month table use the pr- styles in css/extra.css. -->
+<style>
+  .pg-chips { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:.9rem; }
+  .chipb { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:12px; padding:.5rem 1.05rem; font-weight:700; font-family:Newsreader,Georgia,serif; font-size:1.02rem; cursor:pointer; }
+  .chipb.on { background:var(--accent); border-color:var(--accent); color:#fff; } [data-bs-theme=dark] .chipb.on { color:#06201d; }
+  .pg-subs { display:flex; gap:.2rem; border-bottom:1px solid var(--line); margin-bottom:.9rem; overflow-x:auto; scrollbar-width:none; }
+  .pg-sub { border:0; background:none; padding:.55rem .95rem; font-weight:600; color:var(--mute); border-bottom:3px solid transparent; cursor:pointer; white-space:nowrap; }
+  .pg-sub.on { color:var(--ink); border-color:var(--accent); }
+  .pg-grp { font-size:.78rem; font-weight:700; color:var(--mute); padding:.75rem 0 .15rem; border-top:1px solid var(--line); } .pg-grp:first-child { border-top:0; padding-top:.2rem; }
+  .pg-grp + .pr-row { border-top:0; }
+  .pg-slots { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:.7rem; }
+  .pg-slot { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:.8rem .9rem; box-shadow:var(--shadow); }
+  .pg-slot h6 { font-weight:700; margin:0 0 .5rem; font-size:.95rem; } .pg-slot h6 small { display:block; font-weight:500; color:var(--mute); font-size:.74rem; margin-top:.1rem; }
+  .pg-slot .pr-c { margin-top:.35rem; text-align:left; padding:.5rem .7rem; display:flex; justify-content:space-between; gap:.6rem; align-items:center; }
+  .pg-slot .pr-c span { display:inline; max-width:none; min-height:0; font-size:.76rem; }
+  .pg-bars { display:grid; gap:.55rem; }
+  .pg-bar { display:grid; grid-template-columns:minmax(120px,1.2fr) 2fr auto; gap:.3rem .8rem; align-items:center; font-size:.88rem; }
+  .pg-bar .t { height:9px; border-radius:99px; background:var(--soft); overflow:hidden; } .pg-bar .t i { display:block; height:100%; background:var(--accent); border-radius:99px; }
+  .pg-bar .v { font-variant-numeric:tabular-nums; color:var(--mute); white-space:nowrap; } .pg-bar .v b { color:var(--ink); }
+  .pg-two { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:.9rem; }
+  .pg-big { font-family:Newsreader,Georgia,serif; font-size:2rem; font-weight:700; line-height:1; } .pg-big small { font-size:.95rem; color:var(--mute); font-weight:500; font-family:Inter,sans-serif; }
+  .pg-names { margin:.3rem 0 0; padding-left:1.1rem; font-size:.9rem; } .pg-names li { margin:.1rem 0; }
+  .pg-pill { display:inline-block; padding:.12rem .6rem; border-radius:999px; font-size:.76rem; font-weight:700; background:var(--soft); color:var(--mute); white-space:nowrap; }
+  .pg-pill.ok { background:color-mix(in srgb,var(--ok) 16%,transparent); color:var(--ok); } .pg-pill.bad { background:color-mix(in srgb,var(--bad) 14%,transparent); color:var(--bad); } .pg-pill.wait { background:color-mix(in srgb,var(--wait) 15%,transparent); color:var(--wait); }
+  /* conduct: one student a line, six scores */
+  .cd-head, .cd-row { display:grid; grid-template-columns:minmax(150px,1.5fr) repeat(6,minmax(62px,1fr)) 58px; gap:.35rem .5rem; align-items:center; }
+  .cd-head { font-size:.72rem; font-weight:700; color:var(--mute); padding-bottom:.4rem; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--card); z-index:2; }
+  .cd-head div { text-align:center; line-height:1.2; } .cd-head div:first-child { text-align:left; }
+  .cd-head button { display:block; margin:.25rem auto 0; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:7px; font-size:.68rem; font-weight:600; padding:.1rem .4rem; cursor:pointer; }
+  .cd-row { padding:.4rem 0; border-top:1px solid var(--line); } .pg-grp + .cd-row { border-top:0; }
+  .cd-row .nm { font-weight:600; overflow-wrap:anywhere; } .cd-row .tot { text-align:center; font-weight:700; font-variant-numeric:tabular-nums; }
+  .cd-row select { width:100%; padding:.3rem .25rem; text-align:center; font-weight:600; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); }
+  .cd-row label { display:none; }
+  .cd-t td, .cd-t th { text-align:center; } .cd-t td:first-child, .cd-t th:first-child { text-align:left; }
+  /* evaluations */
+  .ev-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.5rem; }
+  .ev-st { display:flex; justify-content:space-between; align-items:center; gap:.6rem; border:1px solid var(--line); background:var(--card); border-radius:11px; padding:.55rem .75rem; cursor:pointer; text-align:left; color:var(--ink); font-weight:600; }
+  .ev-st:hover, .ev-st:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .ev-rate { display:grid; grid-template-columns:minmax(140px,1fr) auto; gap:.4rem .9rem; align-items:center; padding:.45rem 0; border-top:1px solid var(--line); } .ev-rate:first-child { border-top:0; }
+  .ev-rate .nm { font-weight:600; }
+  .ev-btns { display:inline-flex; flex-wrap:wrap; gap:.25rem; } .ev-btns button { min-width:2.3rem; height:2.3rem; border-radius:9px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-weight:700; cursor:pointer; }
+  .ev-btns button.on { background:var(--accent); border-color:var(--accent); color:#fff; } [data-bs-theme=dark] .ev-btns button.on { color:#06201d; }
+  .ev-btns button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .ev-total { display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; align-items:baseline; margin-top:.7rem; padding-top:.7rem; border-top:1px solid var(--line); }
+  .ev-before { border-left:3px solid var(--gold,#c9a24a); background:var(--soft); border-radius:0 10px 10px 0; padding:.5rem .75rem; font-size:.88rem; white-space:pre-line; margin-bottom:.6rem; }
+  @media (max-width:760px) {
+    .cd-head { display:none; }
+    .cd-row { grid-template-columns:1fr 1fr; gap:.4rem .7rem; padding:.7rem 0; }
+    .cd-row .nm { grid-column:1/-1; font-size:1rem; } .cd-row .tot { grid-column:1/-1; text-align:right; }
+    .cd-row label { display:block; font-size:.72rem; color:var(--mute); font-weight:600; margin-bottom:.1rem; } .cd-row select { padding:.5rem .3rem; min-height:44px; }
+    .pg-bar { grid-template-columns:1fr auto; } .pg-bar .t { grid-column:1/-1; order:3; }
+    .ev-rate { grid-template-columns:1fr; } .ev-btns button { min-width:2.75rem; height:2.75rem; }
+  }
+</style>
+<script>
+(function () {
+  var STATUS = ['Present', 'Tardy', 'Absent', 'Excused'], LETTER = { P: 'Present', T: 'Tardy', A: 'Absent', E: 'Excused' };
+  var h = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var fmtDay = function (k, long) { var d = new Date(k + 'T12:00:00'); return isNaN(d) ? k : d.toLocaleDateString(undefined, long ? { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' }); };
+  var fmtMonth = function (m) { var d = new Date(m + '-15T12:00:00'); return isNaN(d) ? m : d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
+  var shortMonth = function (m) { var d = new Date(m + '-15T12:00:00'); return isNaN(d) ? m : d.toLocaleDateString(undefined, { month: 'short' }); };
+  var addDays = function (k, n) { var d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  var when = function (t) { var m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String(t || '')); if (!m) return String(t || ''); var hh = +m[2]; return fmtDay(m[1]) + ', ' + ((hh + 11) % 12 + 1) + ':' + m[3] + (hh < 12 ? ' AM' : ' PM'); };
+  var year = function (g) { return String(g || '').replace(/^(\d+(?:st|nd|rd|th))\s+Grade$/i, '$1 Year'); };
+  var skel = '<div class="skel"><i></i><i></i><i></i></div>', ESC = 'Ask your Principal. They will escalate it and get it taken care of.';
+  var monthPick = function (list, cur, id) { return '<select class="form-select form-select-sm" data-pg-month id="' + id + '" style="width:auto" aria-label="Month">' + list.map(function (m) { return '<option value="' + h(m) + '"' + (m === cur ? ' selected' : '') + '>' + h(fmtMonth(m)) + '</option>'; }).join('') + '</select>'; };
+  var names = function (list, max) { max = max || 8; return list.slice(0, max).map(h).join(', ') + (list.length > max ? ' and ' + (list.length - max) + ' more' : ''); };
+  var grouped = function (students, rowHtml) { var g = null, out = ''; students.forEach(function (s) { if (s.group !== g) { g = s.group; out += '<div class="pg-grp">' + h(year(g)) + '</div>'; } out += rowHtml(s); }); return out; };
+
+  var CFG = {
+    ac: { n: 5, eyebrow: 'Academic Coursework', title: 'Attendance & Evaluations', lead: 'Pick a campus. Take the day\'s attendance, write the month\'s evaluations, or look back at a month.', mineLead: 'Your own Academic Coursework attendance. Only your marks are shown.',
+          tabs: [['take', 'Attendance'], ['eval', 'Evaluations'], ['month', 'Month'], ['sum', 'Summary'], ['log', 'Changes']] },
+    pd: { n: 7, eyebrow: 'Personal Development', title: 'Attendance', lead: 'Pick a campus. Take each sitting\'s attendance, or look back at a month.', mineLead: 'Your own Personal Development attendance. Only your marks are shown.',
+          tabs: [['take', 'Attendance'], ['month', 'Month'], ['sum', 'Summary'], ['log', 'Changes']] },
+    bc: { n: 6, eyebrow: 'Behavior & Conduct', title: 'Conduct Scores', lead: 'Pick a campus. Score each student twice a month, or look back at a month.', mineLead: 'Your own conduct scores. Only your lines are shown.',
+          tabs: [['take', 'Scores'], ['month', 'Month'], ['log', 'Changes']] }
+  };
+
+  function build(key) {
+    var cfg = CFG[key], att = key !== 'bc';
+    var S = { pg: null, H: null, campus: '', tab: 'take', day: '', seq: 0, dirty: false, D: null, F: null, marks: {}, slot: null, kind: '', month: '', sumMonth: '', E: null, ev: null, evMode: 'month', evMonth: '', C: null, cd: {} };
+    var $b = function () { return S.pg.querySelector('[data-pg-body]'); };
+    var call = function () { return api.apply(null, arguments); };
+    var oops = function (e) { $b().innerHTML = '<div class="pr-card pr-empty">' + h((e && e.message) || 'That could not be loaded.') + '<div class="mt-2"><button type="button" class="btn btn-dark btn-sm" data-pg="reload">Try Again</button></div></div>'; };
+    var leaveOk = function () { return !S.dirty || confirm('What you entered has not been saved. Leave without saving it?'); };
+    var today = function () { return (S.H.today || {})[S.campus] || new Date().toISOString().slice(0, 10); };
+
+    function mount(pg) {
+      S.pg = pg;
+      pg.innerHTML = '<div class="mb-3"><div class="eyebrow">' + h(cfg.eyebrow) + '</div><h2 class="mb-0" style="font-size:1.5rem" data-pg-title>' + h(cfg.title) + '</h2><div class="small mute" data-pg-lead>' + h(cfg.lead) + '</div></div>' +
+        '<div class="pg-chips" data-pg-chips></div><div class="pg-subs" data-pg-subs></div><div data-pg-body>' + skel + '</div>';
+      wire(pg);
+    }
+    function open() { if (!S.pg) return; if (!S.H) return home(); if (S.H.ownOnly) return mine(''); if (S.tab === 'take' && !S.dirty && !S.F && !S.C) show(); }
+    function home() {
+      call(att ? 'prgHome' : 'cdHome', att ? key : undefined).then(function (d) {
+        S.H = d;
+        if (d.ownOnly) { S.pg.querySelector('[data-pg-title]').textContent = 'My Records'; S.pg.querySelector('[data-pg-lead]').textContent = cfg.mineLead; S.pg.querySelector('[data-pg-chips]').hidden = S.pg.querySelector('[data-pg-subs]').hidden = true; return mine(''); }
+        if (!S.campus || d.campuses.indexOf(S.campus) < 0) S.campus = d.campuses[0] || '';
+        S.day = today(); frame(); show();
+      }).catch(oops);
+    }
+    function frame() {
+      var d = S.H, chips = S.pg.querySelector('[data-pg-chips]');
+      chips.hidden = d.campuses.length < 2;
+      chips.innerHTML = d.campuses.map(function (c) { return '<button type="button" class="chipb' + (c === S.campus ? ' on' : '') + '" data-pg-campus="' + h(c) + '">' + h(c) + '</button>'; }).join('');
+      S.pg.querySelector('[data-pg-subs]').innerHTML = cfg.tabs.map(function (t) { return '<button type="button" class="pg-sub' + (S.tab === t[0] ? ' on' : '') + '" data-pg-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('');
+    }
+    function show() {
+      frame(); S.dirty = false;
+      if (!S.campus) { $b().innerHTML = '<div class="pr-card pr-empty">No campus with a roster is on your list yet. ' + ESC + '</div>'; return; }
+      $b().innerHTML = skel;
+      if (S.tab === 'take') return att ? loadDay() : cdLoad();
+      if (S.tab === 'month') return att ? loadMonth() : cdMonth();
+      if (S.tab === 'sum') return loadSum();
+      if (S.tab === 'eval') return evLoad();
+      if (S.tab === 'log') return loadLog();
+    }
+    var dayBar = function (day, max, pre) { return '<div class="pr-top" style="margin-bottom:.7rem"><div class="day"><button type="button" class="btn btn-outline-dark btn-sm" data-pg="' + pre + 'prev" aria-label="The day before">&lsaquo;</button>' +
+      '<input type="date" class="form-control" data-pg-date value="' + h(day) + '" max="' + h(max) + '" aria-label="Day">' +
+      '<button type="button" class="btn btn-outline-dark btn-sm" data-pg="' + pre + 'next" aria-label="The day after"' + (day >= max ? ' disabled' : '') + '>&rsaquo;</button>' +
+      (day !== max ? '<button type="button" class="btn btn-outline-dark btn-sm" data-pg="' + pre + 'today">Today</button>' : '') + '</div>'; };
+    var offNote = function (off, day) { return off ? '<div class="pr-note">' + h(fmtDay(day)) + ' is ' + (off.kind === 'excused' ? 'an excused day' : 'a holiday') + ' (' + h(off.note) + '). Nothing is expected, and anything saved for it is left out of the figures.</div>' : ''; };
+
+    /* ============================================================ ATTENDANCE (Academic Coursework, Personal Development) */
+    function loadDay() {
+      var seq = ++S.seq; S.F = null; S.slot = null;
+      call('prgDay', key, S.campus, S.day).then(function (d) {
+        if (seq !== S.seq) return; S.D = d; S.day = d.day;
+        if (d.slots.length === 1) return openSlot(d.slots[0]);            // Academic Coursework: one sitting a day, so the form is right there
+        drawDay();
+      }).catch(function (e) { if (seq === S.seq) oops(e); });
+    }
+    function drawDay() {
+      var d = S.D, types = [];
+      d.slots.forEach(function (s) { var t = types[types.length - 1]; if (!t || t.type !== s.type) types.push(t = { type: s.type, duty: s.duty, slots: [] }); t.slots.push(s); });
+      var due = d.slots.filter(function (s) { return s.due || s.taken; }), done = due.filter(function (s) { return s.taken; }).length;
+      var cell = function (s) {
+        var word = s.state === 'done' ? 'Taken' : s.state === 'missing' ? 'Missing' : s.state === 'waiting' ? 'Due today' : s.state === 'later' ? 'Not yet' : 'Not expected';
+        var sub = s.taken ? (s.duty ? s.taken.total + ' on duty' : (s.taken.present + s.taken.tardy) + ' of ' + s.taken.total + ' here') : '';
+        return '<button type="button" class="pr-c pr-' + (s.state === 'later' ? 'off' : s.state) + '" data-pg-slot="' + h(s.kind + '|' + s.session) + '"><b>' + h(s.session || 'Open') + '</b><span>' + word + (sub ? ', ' + h(sub) : '') + '</span></button>';
+      };
+      $b().innerHTML = dayBar(d.day, d.today, '') + '</div>' + offNote(d.off, d.day) +
+        '<div class="small mute mb-2">' + h(fmtDay(d.day, true)) + '. ' + (due.length ? done + ' of ' + due.length + ' sittings taken.' : 'Nothing is expected on this day. A sitting can still be taken.') + '</div>' +
+        '<div class="pg-slots">' + types.map(function (t) { return '<div class="pg-slot"><h6>' + h(t.type) + (t.duty ? '<small>A rota: only the students on it are marked</small>' : '') + '</h6>' + t.slots.map(cell).join('') + '</div>'; }).join('') + '</div>';
+    }
+    function openSlot(s) {
+      var seq = ++S.seq; S.slot = s; if (S.D.slots.length > 1) $b().innerHTML = skel;
+      call('prgOpen', key, S.campus, s.kind, s.session, S.day).then(function (f) {
+        if (seq !== S.seq) return; S.F = f; S.marks = {}; S.dirty = false;
+        f.students.forEach(function (x) { S.marks[x.id] = { status: x.status, time: x.time || '', reason: x.reason || '' }; });
+        drawForm();
+      }).catch(function (e) { if (seq === S.seq) oops(e); });
+    }
+    function rowHtml(s) {
+      var m = S.marks[s.id] || { status: '' }, ed = S.F.canEdit;
+      return '<div class="pr-row" data-sid="' + s.id + '"><div class="nm">' + h(s.name) + (s.active ? '' : '<small>No longer active</small>') + '</div>' +
+        '<div class="pr-seg" role="group" aria-label="' + h(s.name) + '">' + STATUS.map(function (st) { return '<button type="button" class="' + st + (m.status === st ? ' on' : '') + '" data-pg-st="' + st + '" aria-pressed="' + (m.status === st) + '"' + (ed ? '' : ' disabled') + '>' + st + '</button>'; }).join('') + '</div>' +
+        (m.status === 'Tardy' ? '<div class="pr-more"><input class="form-control" data-pg-f="time" maxlength="20" placeholder="Time he arrived, for example 8:15" value="' + h(m.time) + '" aria-label="Time ' + h(s.name) + ' arrived"' + (ed ? '' : ' disabled') + '></div>' : '') +
+        (m.status === 'Absent' || m.status === 'Excused' ? '<div class="pr-more"><input class="form-control" data-pg-f="reason" maxlength="300" placeholder="Reason (optional)" value="' + h(m.reason) + '" aria-label="Reason for ' + h(s.name) + '"' + (ed ? '' : ' disabled') + '></div>' : '') + '</div>';
+    }
+    function counts() { var n = { Present: 0, Tardy: 0, Absent: 0, Excused: 0, none: 0 }; S.F.students.forEach(function (s) { var m = S.marks[s.id]; if (m && m.status) n[m.status]++; else if (s.active) n.none++; }); return n; }
+    function footHtml() {
+      var n = counts(), f = S.F, picked = n.Present + n.Tardy + n.Absent + n.Excused, stop = f.duty ? !picked : !!n.none;
+      return '<div class="pr-count">' + (f.duty ? '<span><b>' + picked + '</b> on duty</span>' : '') + '<span><b>' + n.Present + '</b> present</span><span><b>' + n.Tardy + '</b> tardy</span><span><b>' + n.Absent + '</b> absent</span><span><b>' + n.Excused + '</b> excused</span>' +
+        (!f.duty && n.none ? '<span><b>' + n.none + '</b> not marked</span>' : '') + '</div>' +
+        (f.canEdit ? '<button type="button" class="btn btn-dark ms-auto" data-pg="save"' + (stop ? ' disabled title="' + (f.duty ? 'Mark at least one student' : 'Mark every student first') + '"' : '') + '>' + (f.taken ? 'Save Changes' : 'Save Attendance') + '</button>' : '');
+    }
+    function drawForm(after) {
+      var f = S.F, many = S.D && S.D.slots.length > 1;
+      var top = many ? '<div class="pr-top"><button type="button" class="btn btn-outline-dark btn-sm" data-pg="back">&lsaquo; All Sittings</button><h4>' + h(f.label) + '</h4></div>' : '';
+      var notes = (after || '') + offNote(f.off, f.day) +
+        (!f.off && !f.due && !f.taken ? '<div class="pr-note">' + h(f.label) + ' is not expected on ' + h(fmtDay(f.day)) + '. It can still be taken.</div>' : '') +
+        (f.duty ? '<div class="pr-note ok">This is a rota. Give a mark only to the students who were on it, and leave the rest untouched.</div>' : '') +
+        (f.taken ? '<div class="pr-note ok">Taken by ' + h(f.taken.by) + ', ' + h(when(f.taken.at)) + (f.taken.updatedBy ? '. Changed by ' + h(f.taken.updatedBy) + ', ' + h(when(f.taken.updatedAt)) : '') + '.' + (f.canEdit ? ' Saving again replaces it and keeps a record of what changed.' : '') + '</div>' : '') +
+        (!f.canEdit && !f.future && !S.H.canEdit ? '<div class="pr-note">Your role can look at attendance but not take it.</div>' : '');
+      $b().innerHTML = top + '<div class="pr-card"><h5>' + h(fmtDay(f.day, true)) + '</h5>' + dayBar(f.day, f.today, 'f') +
+        (f.canEdit && f.students.length && !f.duty ? '<button type="button" class="btn btn-outline-dark btn-sm ms-auto" data-pg="allp">Mark All Present</button>' : '') + '</div>' + notes +
+        (f.students.length ? '<div data-pg-rows>' + grouped(f.students, rowHtml) + '</div><div class="pr-foot" data-pg-foot>' + footHtml() + '</div>'
+          : '<div class="pr-empty">No active students are on the ' + h(S.campus) + ' roster yet.</div>') + '</div>';
+    }
+    function setMark(sid, st) {
+      if (!S.F.canEdit) return;
+      var m = S.marks[sid] || (S.marks[sid] = { status: '', time: '', reason: '' }); m.status = m.status === st ? '' : st; S.dirty = true;
+      var s = S.F.students.filter(function (x) { return String(x.id) === String(sid); })[0], row = $b().querySelector('.pr-row[data-sid="' + sid + '"]');
+      if (s && row) { row.outerHTML = rowHtml(s); var f = $b().querySelector('.pr-row[data-sid="' + sid + '"] [data-pg-f]'); if (f && m.status && m.status !== 'Present') f.focus(); else { var b = $b().querySelector('.pr-row[data-sid="' + sid + '"] [data-pg-st="' + st + '"]'); if (b) b.focus(); } }
+      $b().querySelector('[data-pg-foot]').innerHTML = footHtml();
+    }
+    function saveForm(btn) {
+      var f = S.F, recs = f.students.filter(function (s) { return S.marks[s.id] && S.marks[s.id].status; }).map(function (s) { var m = S.marks[s.id]; return { id: s.id, status: m.status, time: m.time, reason: m.reason }; });
+      btn.disabled = true; btn.textContent = 'Saving...';
+      call('prgSave', key, S.campus, { kind: f.kind, session: f.session, day: f.day, records: recs }).then(function (r) {
+        S.dirty = false; toast(r.overwrite ? 'Attendance updated' : 'Attendance saved');
+        if (window.navBadges) { try { window.inBackground(navBadges); } catch (e) {} }
+        if (S.D && S.D.slots.length > 1) { S.day = f.day; return loadDay(); }  // Personal Development: back to the day's sittings, the next one a click away
+        var msg = '<div class="pr-note ok"><b>Saved.</b> ' + r.total + ' students: ' + r.counts.Present + ' present, ' + r.counts.Tardy + ' tardy, ' + r.counts.Absent + ' absent, ' + r.counts.Excused + ' excused.' +
+          (r.changes.length ? '<div class="mt-1">' + r.changes.length + (r.changes.length === 1 ? ' mark was' : ' marks were') + ' changed: ' + r.changes.map(function (x) { return h(x.name) + ' (' + h(x.from) + ' to ' + h(x.to) + ')'; }).join('; ') + '.</div>' : '') + '</div>';
+        var seq = ++S.seq;
+        call('prgOpen', key, S.campus, f.kind, f.session, f.day).then(function (nf) { if (seq !== S.seq) return; S.F = nf; S.marks = {}; nf.students.forEach(function (x) { S.marks[x.id] = { status: x.status, time: x.time || '', reason: x.reason || '' }; }); drawForm(msg); }).catch(function () {});
+      }).catch(function (e) { btn.disabled = false; btn.textContent = f.taken ? 'Save Changes' : 'Save Attendance'; toast(e.message, true); });
+    }
+    function moveDay(to) { if (!leaveOk()) return false; S.dirty = false; S.day = to; if (S.F && S.slot && S.D && S.D.slots.length > 1) { openSlot(S.slot); } else loadDay(); return true; }
+
+    function loadMonth() {
+      var seq = ++S.seq, types = S.H.types; if (!types.some(function (t) { return t.key === S.kind; })) S.kind = types[0].key;
+      call('prgMonth', key, S.campus, S.kind, S.month).then(function (d) {
+        if (seq !== S.seq) return; S.month = d.month;
+        var kinds = types.length > 1 ? '<select class="form-select form-select-sm" data-pg-kind style="width:auto" aria-label="Kind of attendance">' + types.map(function (t) { return '<option value="' + h(t.key) + '"' + (t.key === S.kind ? ' selected' : '') + '>' + h(t.label) + '</option>'; }).join('') + '</select>' : '';
+        var body = !d.cols.length ? '<div class="pr-empty">Nothing was taken for ' + h(types.length > 1 ? d.label : 'this campus') + ' in ' + h(fmtMonth(d.month)) + '.</div>' :
+          '<div class="pr-scroll" style="max-height:70vh;overflow:auto"><table class="pr-m"><thead><tr><th class="n" scope="col">Student</th>' + d.cols.map(function (x) { var dt = new Date(x.day + 'T12:00:00');
+            return '<th scope="col" title="' + h('Taken by ' + x.by + ', ' + when(x.at) + (x.off ? '. Day off: ' + x.off : '')) + '">' + dt.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2) + ' ' + dt.getDate() + (x.session ? '<br>' + h(x.session.replace(/^Weekly /, '').slice(0, 7)) : '') + '</th>'; }).join('') +
+          '<th scope="col" title="Present, tardy or excused, out of the times marked">There</th></tr></thead><tbody>' + d.students.map(function (s) {
+            var mine = d.marks[s.id] || {}, ok = 0, all = 0;
+            var cells = d.cols.map(function (x) { var m = mine[x.id]; if (!m) return '<td></td>'; all++; if (m[0] !== 'A') ok++; return '<td class="' + m[0] + '" title="' + h(LETTER[m[0]] + (m[1] ? ': ' + m[1] : '')) + '">' + m[0] + '</td>'; }).join('');
+            return '<tr><td class="n">' + h(s.name) + (s.left ? ' <span class="mute small">(left)</span>' : '') + '</td>' + cells + '<td class="sum">' + (all ? ok + '/' + all : '') + '</td></tr>';
+          }).join('') + '</tbody></table></div><div class="small mute mt-2">P present, T tardy, A absent, E excused. Hold the pointer over a mark for the time or the reason.</div>';
+        $b().innerHTML = '<div class="pr-card"><div class="pr-top" style="margin-bottom:.6rem"><h5 class="me-auto">' + h(types.length > 1 ? d.label + ', ' : '') + h(fmtMonth(d.month)) + '</h5>' + kinds + monthPick(d.months, d.month, key + '_mm') + '</div>' + body + '</div>';
+      }).catch(function (e) { if (seq === S.seq) oops(e); });
+    }
+    function loadSum() {
+      var seq = ++S.seq;
+      call('prgSummary', key, S.campus, S.sumMonth).then(function (d) {
+        if (seq !== S.seq) return; S.sumMonth = d.month;
+        var bar = function (k) { var p = k.expected ? Math.round(k.filled / k.expected * 100) : 0; return '<div class="pg-bar"><div>' + h(k.label) + '</div><div class="t"><i style="width:' + Math.min(100, p) + '%"></i></div><div class="v"><b>' + k.filled + '</b> of ' + k.expected + (k.pct !== null ? ', ' + k.pct + '% there' : '') + '</div></div>'; };
+        var miss = [].concat.apply([], d.kinds.map(function (k) { return k.missing.map(function (x) { return (d.kinds.length > 1 ? k.label + ': ' : '') + fmtDay(x.slice(0, 10)) + (x.length > 10 ? ',' + x.slice(10) : ''); }); }));
+        var best = d.perfect.length ? '<h5>Always There</h5><div class="small mute">Present, tardy or excused every time they were marked.</div><ul class="pg-names">' + d.perfect.slice(0, 30).map(function (n) { return '<li>' + h(n) + '</li>'; }).join('') + '</ul>' + (d.perfect.length > 30 ? '<div class="small mute">and ' + (d.perfect.length - 30) + ' more</div>' : '')
+          : d.top.length ? '<h5>Most Often There</h5><ul class="pg-names">' + d.top.map(function (t) { return '<li><b>' + t.place + '</b> (' + t.pct + '%): ' + names(t.names) + '</li>'; }).join('') + '</ul>' : '<h5>Most Often There</h5><div class="mute">Nothing to rank yet.</div>';
+        $b().innerHTML = '<div class="pr-top"><h4 class="me-auto">' + h(fmtMonth(d.month)) + (d.soFar ? ' <span class="pg-pill">so far</span>' : '') + '</h4>' + monthPick(d.months, d.month, key + '_sm') + '</div>' +
+          '<div class="pg-two"><div class="pr-card"><h5>Filled In</h5><div class="pg-big">' + (d.filledPct === null ? '-' : d.filledPct + '%') + ' <small>' + d.filled + ' of ' + d.expected + ' expected</small></div>' +
+            '<div class="small mute mb-2">' + (d.daysOff ? d.daysOff + ' day' + (d.daysOff === 1 ? '' : 's') + ' off left out. ' : '') + (d.presentPct !== null ? 'Overall ' + d.presentPct + '% of marks were present, tardy or excused.' : '') + '</div><div class="pg-bars">' + d.kinds.map(bar).join('') + '</div></div>' +
+          '<div class="pr-card">' + best + '</div></div>' +
+          (miss.length ? '<div class="pr-card"><h5>Not Taken</h5><div class="small">' + miss.slice(0, 40).map(h).join('; ') + (miss.length > 40 ? '; and ' + (miss.length - 40) + ' more' : '') + '.</div></div>' : '');
+      }).catch(function (e) { if (seq === S.seq) oops(e); });
+    }
+    function loadLog() {
+      var seq = ++S.seq;
+      (att ? call('prgLog', key, S.campus) : call('cdLog', S.campus)).then(function (rows) {
+        if (seq !== S.seq) return;
+        var head = att ? ['Day', 'For', 'Student', 'Was', 'Now', 'Changed by'] : ['Half', 'Student', 'Category', 'Was', 'Now', 'Changed by'];
+        var line = function (x) { return att ? '<td>' + h(fmtDay(x.day)) + '</td><td>' + h(x.what) + '</td><td>' + h(x.student) + '</td><td>' + h(x.from) + '</td><td>' + h(x.to) + '</td>' : '<td>' + h(halfName(x.period)) + '</td><td>' + h(x.student) + '</td><td>' + h(x.category) + '</td><td>' + h(x.from) + '</td><td>' + h(x.to) + '</td>'; };
+        $b().innerHTML = '<div class="pr-card"><h5>Changes</h5><div class="small mute mb-2">Everything that was changed after it was first saved, newest first.</div>' +
+          (rows.length ? '<div class="pr-scroll"><table class="pr-t"><thead><tr>' + head.map(function (x) { return '<th scope="col">' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
+            rows.map(function (x) { return '<tr>' + line(x) + '<td>' + h(x.by) + '<div class="small mute">' + h(when(x.at)) + '</div></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="pr-empty">Nothing has been changed.</div>') + '</div>';
+      }).catch(function (e) { if (seq === S.seq) oops(e); });
+    }
+
+    /* ============================================================ a student's own records */
+    function mine(m) {
+      var seq = ++S.seq;
+      if (!att) return call('cdMine').then(function (d) {
+        if (seq !== S.seq) return;
+        var ini = String(d.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || '?';
+        var html = '<div class="stu-wrap"><div class="stu-head"><div class="stu-avatar">' + h(ini) + '</div><div><div class="stu-name">' + h(d.name || 'Your conduct') + '</div><div class="stu-sub">' + h([year(d.grade), d.campus].filter(Boolean).join(', ')) + '</div></div>' +
+          (d.points !== null && d.points !== undefined ? '<div class="ms-auto text-end"><div class="pg-big">' + d.points + ' <small>of 60</small></div><div class="small mute">this year so far</div></div>' : '') + '</div>';
+        if (d.none) html += '<div class="stu-empty">Your account is not linked to a roster yet, so there is nothing to show. ' + ESC + '</div>';
+        else if (!d.lines.length) html += '<div class="stu-empty">No conduct scores have been entered for you yet.</div>';
+        else html += '<div class="stu-cards">' + d.lines.map(function (e) { return '<div class="stu-card"><div class="stu-ct">' + h(halfName(e.period)) + '<small>' + e.total + ' of 60</small></div><div class="stu-kv">' + d.categories.map(function (c, i) { return '<div><span>' + h(c) + '</span><span>' + e.values[i] + ' / 10</span></div>'; }).join('') + '</div></div>'; }).join('') + '</div>';
+        $b().innerHTML = html + '</div>';
+      }).catch(oops);
+      call('prgMine', key, m).then(function (d) {
+        if (seq !== S.seq) return;
+        var total = (d.tally.Present || 0) + (d.tally.Tardy || 0) + (d.tally.Absent || 0) + (d.tally.Excused || 0);
+        var ini = String(d.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || '?';
+        var html = '<div class="stu-wrap"><div class="stu-head"><div class="stu-avatar">' + h(ini) + '</div><div><div class="stu-name">' + h(d.name || 'Your attendance') + '</div><div class="stu-sub">' + h([d.program === 'Hifz' ? 'Hifz' : year(d.grade), d.campus].filter(Boolean).join(', ')) + '</div></div>' +
+          '<div class="ms-auto">' + monthPick(d.months, d.month, key + '_my') + '</div></div>';
+        if (d.none) html += '<div class="stu-empty">Your account is not linked to a roster yet, so there is no attendance to show. ' + ESC + '</div>';
+        else if (!total) html += '<div class="stu-empty">Nothing was marked for you in ' + h(fmtMonth(d.month)) + '.</div>';
+        else html += '<div class="stu-tiles">' + STATUS.map(function (k) { return '<div class="stu-tile ' + k + '"><b>' + (d.tally[k] || 0) + '</b><span>' + k + '</span></div>'; }).join('') + '</div><div class="stu-cards">' +
+          d.kinds.map(function (k) { return '<div class="stu-card"><div class="stu-ct">' + h(k.label) + '</div><div class="stu-days">' + k.days.slice().reverse().map(function (x) {
+            return '<div class="stu-day ' + x.status + '" title="' + h(x.note || '') + '"><small>' + h(fmtDay(x.day) + (x.session ? ', ' + x.session : '')) + '</small><b>' + x.status + '</b></div>'; }).join('') + '</div></div>'; }).join('') + '</div>';
+        $b().innerHTML = html + '</div>';
+      }).catch(oops);
+    }
+
+    /* ============================================================ CONDUCT */
+    var halfName = function (period) { var m = period.slice(0, 7), a = period.slice(7) === 'a', last = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate(); return (a ? '1 to 14 ' : '15 to ' + last + ' ') + fmtMonth(m); };
+    function cdLoad() {
+      var seq = ++S.seq; S.C = null;
+      call('cdOpen', S.campus, S.day).then(function (f) {
+        if (seq !== S.seq) return; S.C = f; S.day = f.day; S.cd = {}; S.dirty = false;
+        f.students.forEach(function (s) { S.cd[s.id] = s.values ? s.values.slice() : [0, 1, 2, 3, 4, 5].map(function () { return S.H.defaultScore; }); });
+        cdDraw();
+      }).catch(function (e) { if (seq === S.seq) oops(e); });
+    }
+    function cdRow(s) {
+      var v = S.cd[s.id], ed = S.C.canEdit;
+      return '<div class="cd-row" data-sid="' + s.id + '"><div class="nm">' + h(s.name) + (s.values ? '' : ' <span class="pg-pill wait">new</span>') + '</div>' + v.map(function (n, i) {
+        return '<div><label for="cd_' + s.id + '_' + i + '">' + h(S.H.short[i]) + '</label><select id="cd_' + s.id + '_' + i + '" data-cd="' + i + '" aria-label="' + h(S.H.categories[i] + ', ' + s.name) + '"' + (ed ? '' : ' disabled') + '>' +
+          [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(function (k) { return '<option' + (k === n ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></div>'; }).join('') +
+        '<div class="tot" data-cd-tot>' + v.reduce(function (a, b) { return a + b; }, 0) + '</div></div>';
+    }
+    function cdDraw(after) {
+      var f = S.C, fresh = f.students.filter(function (s) { return !s.values; }).length;
+      var notes = (after || '') + (f.off ? '<div class="pr-note">This half starts on ' + (f.off.kind === 'excused' ? 'an excused day' : 'a holiday') + ' (' + h(f.off.note) + '), so scores are not expected for it. They can still be entered.</div>' : '') +
+        (f.taken ? '<div class="pr-note ok">' + f.taken.count + ' student' + (f.taken.count === 1 ? ' has' : 's have') + ' scores for this half. Last saved by ' + h(f.taken.by) + ', ' + h(when(f.taken.at)) + '.' + (f.canEdit ? ' Saving again replaces them and keeps a record of what changed.' : '') + '</div>'
+          : f.canEdit ? '<div class="pr-note">Nothing is entered for this half yet. Every score starts at ' + S.H.defaultScore + ': change the ones that differ.</div>' : '') +
+        (!f.canEdit && !f.future && !S.H.canEdit ? '<div class="pr-note">Your role can look at conduct scores but not enter them.</div>' : '');
+      $b().innerHTML = '<div class="pr-card"><h5>' + h(halfName(f.period)) + '</h5><div class="small mute mb-2">Entry date. The half of the month it falls in is the one being scored.</div>' + dayBar(f.day, f.today, 'c') + '</div>' + notes +
+        (f.students.length ? '<div class="pr-scroll"><div style="min-width:0"><div class="cd-head"><div>Student</div>' + S.H.short.map(function (c, i) { return '<div title="' + h(S.H.categories[i]) + '">' + h(c) + (f.canEdit ? '<button type="button" data-cd-all="' + i + '">Set All</button>' : '') + '</div>'; }).join('') + '<div>Of 60</div></div>' +
+          '<div data-cd-rows>' + grouped(f.students, cdRow) + '</div></div></div><div class="pr-foot"><div class="pr-count"><span><b>' + f.students.length + '</b> students</span>' + (fresh && f.taken ? '<span><b>' + fresh + '</b> new since the last save</span>' : '') + '</div>' +
+          (f.canEdit ? '<button type="button" class="btn btn-dark ms-auto" data-pg="cdsave">' + (f.taken ? 'Save Changes' : 'Save Scores') + '</button>' : '') + '</div>'
+          : '<div class="pr-empty">No active Jamia students are on the ' + h(S.campus) + ' roster yet.</div>') + '</div>';
+    }
+    function cdSetAll(i) {
+      JTM.choose('Set All: ' + S.H.short[i], S.H.categories[i] + '. Choose the score every student gets. You can still change one student afterwards.', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).then(function (n) {
+        if (n === null || !S.C) return;
+        Object.keys(S.cd).forEach(function (id) { S.cd[id][i] = n; }); S.dirty = true; $b().querySelector('[data-cd-rows]').innerHTML = grouped(S.C.students, cdRow);
+      });
+    }
+    function cdSave(btn) {
+      var f = S.C; btn.disabled = true; btn.textContent = 'Saving...';
+      call('cdSave', S.campus, { day: f.day, scores: f.students.filter(function (s) { return s.active; }).map(function (s) { return { id: s.id, values: S.cd[s.id] }; }) }).then(function (r) {
+        S.dirty = false; toast(r.replaced ? 'Scores updated' : 'Scores saved');
+        var msg = '<div class="pr-note ok"><b>Saved.</b> ' + r.total + ' students for ' + h(halfName(r.period)) + '.' + (r.changed ? ' ' + r.changed + ' score' + (r.changed === 1 ? ' was' : 's were') + ' changed.' : '') + '</div>';
+        var seq = ++S.seq;
+        call('cdOpen', S.campus, f.day).then(function (nf) { if (seq !== S.seq) return; S.C = nf; S.cd = {}; nf.students.forEach(function (s) { S.cd[s.id] = s.values ? s.values.slice() : [0, 1, 2, 3, 4, 5].map(function () { return S.H.defaultScore; }); }); cdDraw(msg); }).catch(function () {});
+      }).catch(function (e) { btn.disabled = false; btn.textContent = f.taken ? 'Save Changes' : 'Save Scores'; toast(e.message, true); });
+    }
+    function cdMonth() {
+      var seq = ++S.seq;
+      call('cdMonth', S.campus, S.month).then(function (d) {
+        if (seq !== S.seq) return; S.month = d.month;
+        var pill = function (x) { var c = /^Filled/.test(x.status) ? 'ok' : x.status === 'Missing' ? 'bad' : x.status === 'Not due yet' ? 'wait' : ''; return '<div><span class="mute small">' + h(halfName(x.period)) + '</span><br><span class="pg-pill ' + c + '">' + h(x.status) + '</span>' + (x.count ? ' <span class="small mute">' + x.count + ' students</span>' : '') + '</div>'; };
+        var best = d.perfect.length ? '<h5>Full Points</h5><ul class="pg-names">' + d.perfect.slice(0, 30).map(function (n) { return '<li>' + h(n) + '</li>'; }).join('') + '</ul>'
+          : d.places.length ? '<h5>Highest Points</h5><ul class="pg-names">' + d.places.map(function (t) { return '<li><b>' + t.place + '</b> (' + t.points + '): ' + names(t.names) + '</li>'; }).join('') + '</ul>' : '<h5>Highest Points</h5><div class="mute">Nothing to rank yet.</div>';
+        var cell = function (v) { return v === null ? '<td class="mute">-</td>' : '<td>' + v + '</td>'; };
+        var wts = S.H.canSetWeights ? '<div class="pr-card"><h5>Points Per Category</h5><div class="small mute mb-2">How many of the 60 points each category carries. They must add up to 60. Only the Developer sees this.</div><div class="pg-bars">' +
+          d.categories.map(function (c, i) { return '<div class="pg-bar" style="grid-template-columns:1fr 90px"><label for="' + key + '_w' + i + '">' + h(c) + '</label><input id="' + key + '_w' + i + '" type="number" min="0" max="60" step="any" class="form-control form-control-sm" data-cd-w value="' + d.weights[i] + '"></div>'; }).join('') +
+          '</div><button type="button" class="btn btn-dark btn-sm mt-2" data-pg="cdweights">Save Points</button></div>' : '';
+        $b().innerHTML = '<div class="pr-top"><h4 class="me-auto">' + h(fmtMonth(d.month)) + '</h4>' + monthPick(d.months, d.month, key + '_cm') + '</div>' +
+          '<div class="pg-two"><div class="pr-card"><h5>Entered</h5><div class="d-flex flex-wrap gap-4 mb-2">' + d.halves.map(pill).join('') + '</div>' +
+            '<div class="pg-big">' + (d.campusPoints === null ? '-' : d.campusPoints) + ' <small>of 60, campus average</small></div>' +
+            (d.categoryPct ? '<div class="pg-bars mt-3">' + d.categories.map(function (c, i) { return '<div class="pg-bar"><div title="' + h(c) + '">' + h(d.short[i]) + '</div><div class="t"><i style="width:' + d.categoryPct[i] + '%"></i></div><div class="v"><b>' + d.categoryPct[i] + '%</b></div></div>'; }).join('') + '</div>' : '') + '</div>' +
+          '<div class="pr-card">' + best + '</div></div>' +
+          (d.students.length ? '<div class="pr-card"><h5>Each Student</h5><div class="pr-scroll"><table class="pr-t cd-t"><thead><tr><th scope="col">Student</th><th scope="col">1 to 14</th><th scope="col">15 on</th><th scope="col" title="Each category averaged over the halves entered, as its share of the 60">Month, of 60</th></tr></thead><tbody>' +
+            d.students.map(function (s) { return '<tr><td>' + h(s.name) + '</td>' + cell(s.aTotal) + cell(s.bTotal) + '<td><b>' + s.points + '</b></td></tr>'; }).join('') + '</tbody></table></div></div>' : '') + wts;
+      }).catch(function (e) { if (seq === S.seq) oops(e); });
+    }
+
+    /* ============================================================ EVALUATIONS (Academic Coursework) */
+    function evLoad() {
+      var seq = ++S.seq; S.ev = null;
+      var need = S.E ? Promise.resolve(S.E) : call('evHome').then(function (e) { S.E = e; return e; });
+      need.then(function (E) {
+        if (seq !== S.seq) return;
+        if (!S.evMonth) { var cur = today().slice(0, 7); S.evMonth = E.months.indexOf(cur) > -1 ? cur : E.months[0]; }
+        return S.evMode === 'year' ? call('evYear', S.campus).then(function (y) { if (seq === S.seq) evYear(y); }) : call('evList', S.campus, S.evMonth).then(function (l) { if (seq === S.seq) { S.evList = l; evDrawList(); } });
+      }).catch(function (e) { if (seq === S.seq) oops(e); });
+    }
+    function evTop() {
+      var cur = today().slice(0, 7), list = S.E.months.filter(function (m) { return m <= cur; }); if (!list.length) list = [cur];
+      return '<div class="pr-top"><div class="pr-tabs"><button type="button" class="pr-tab' + (S.evMode === 'month' ? ' on' : '') + '" data-ev-mode="month">One Month</button><button type="button" class="pr-tab' + (S.evMode === 'year' ? ' on' : '') + '" data-ev-mode="year">Whole Year</button></div>' +
+        (S.evMode === 'month' ? '<div class="ms-auto">' + monthPick(list.slice().reverse(), S.evMonth, 'ac_evm') + '</div>' : '') + '</div>';
+    }
+    function evDrawList() {
+      var l = S.evList, done = l.students.filter(function (s) { return s.done; }).length, act = l.students.filter(function (s) { return s.active; }).length;
+      var card = function (s) { return '<button type="button" class="ev-st" data-ev-st="' + s.id + '"><span>' + h(s.name) + '</span>' + (s.done ? '<span class="pg-pill ok">' + s.done.overall + ' / ' + S.E.max + '</span>' : '<span class="pg-pill">Not done</span>') + '</button>'; };
+      var g = null, body = '';
+      l.students.forEach(function (s) { if (s.group !== g) { body += (g === null ? '' : '</div>') + '<div class="pg-grp">' + h(year(s.group)) + '</div><div class="ev-list">'; g = s.group; } body += card(s); });
+      $b().innerHTML = evTop() + '<div class="pr-card"><h5>' + h(fmtMonth(l.month)) + '</h5><div class="small mute">' + done + ' of ' + Math.max(act, done) + ' evaluations done. ' + (l.canEdit ? 'Choose a student to write or change his evaluation.' : 'Choose a student to read his evaluation.') + '</div>' +
+        '<div class="pr-bar"><i style="width:' + (act ? Math.round(done / Math.max(act, done) * 100) : 0) + '%"></i></div>' + (l.students.length ? body + '</div>' : '<div class="pr-empty">No active students are on the ' + h(S.campus) + ' roster yet.</div>') + '</div>';
+    }
+    function evOpen(id) {
+      var seq = ++S.seq; $b().innerHTML = skel;
+      call('evGet', id, S.evMonth).then(function (g) {
+        if (seq !== S.seq) return;
+        var e = g.evaluation, b = g.before || {};
+        S.ev = { g: g, form: e ? e.form : (b.form || 'standard'), ratings: e ? e.ratings.slice() : [], cp: e ? e.checkpoints : null, kind: e ? e.kind : (b.kind || g.student.kind), school: e ? e.school : (b.school || ''), level: e ? e.level : (b.level || ''),
+          comments: e ? e.comments : '', goals: e ? e.goals : '', tutor: e ? e.tutor : (S.E.tutor || ''), signed: e ? e.signed : today() };
+        S.dirty = false; evDrawForm();
+      }).catch(function (e) { if (seq === S.seq) oops(e); });
+    }
+    function evScore() { var v = S.ev, F = S.E.forms[v.form], n = 0, all = true; F.ratings.forEach(function (x, i) { if (v.ratings[i]) n += v.ratings[i]; else all = false; }); if (F.checkpoints && v.cp === null) all = false; return { total: n, overall: Math.round((n * F.factor + (F.checkpoints ? (v.cp || 0) : 0)) * 10) / 10, all: all, F: F }; }
+    function evDrawForm() {
+      var v = S.ev, g = v.g, sc = evScore(), F = sc.F, ed = S.evList.canEdit, dis = ed ? '' : ' disabled';
+      var btns = function (attr, from, to, cur) { var out = ''; for (var k = from; k <= to; k++) out += '<button type="button" ' + attr + '="' + k + '" class="' + (cur === k ? 'on' : '') + '" aria-pressed="' + (cur === k) + '"' + dis + '>' + k + '</button>'; return '<span class="ev-btns">' + out + '</span>'; };
+      $b().innerHTML = '<div class="pr-top"><button type="button" class="btn btn-outline-dark btn-sm" data-pg="evback">&lsaquo; All Students</button><h4>' + h(g.student.name) + '</h4><span class="mute small">' + h([g.student.program === 'Hifz' ? 'Hifz' : year(g.student.grade), g.student.campus, fmtMonth(g.month)].join(', ')) + '</span></div>' +
+        (g.evaluation ? '<div class="pr-note ok">Signed by ' + h(g.evaluation.tutor) + ', ' + h(fmtDay(g.evaluation.signed)) + '.' + (ed ? ' Saving again replaces it.' : '') + '</div>' : '') +
+        '<div class="pr-card"><div class="pr-tabs mb-3" role="group" aria-label="Form">' + Object.keys(S.E.forms).map(function (k) { return '<button type="button" class="pr-tab' + (v.form === k ? ' on' : '') + '" data-ev-form="' + k + '"' + dis + '>' + h(S.E.forms[k].label) + '</button>'; }).join('') + '</div>' +
+          '<div class="row g-2"><div class="col-md-4"><label class="small" for="ev_kind">Type of student</label><select id="ev_kind" class="form-select" data-ev-f="kind"' + dis + '>' + S.E.kinds.map(function (k) { return '<option' + (k === v.kind ? ' selected' : '') + '>' + h(k) + '</option>'; }).join('') + '</select></div>' +
+          '<div class="col-md-4"><label class="small" for="ev_level">Education level</label><input id="ev_level" class="form-control" maxlength="120" data-ev-f="level" value="' + h(v.level) + '" placeholder="For example 10th grade"' + dis + '></div>' +
+          '<div class="col-md-4"><label class="small" for="ev_school">' + (v.form === 'college' ? 'School name' : 'Online school name') + '</label><input id="ev_school" class="form-control" maxlength="160" data-ev-f="school" value="' + h(v.school) + '" placeholder="' + (v.form === 'college' ? 'For example WGU' : 'For example Penn Foster') + '"' + dis + '></div></div></div>' +
+        '<div class="pr-card"><h5>Ratings</h5><div class="small mute mb-1">Each out of ' + F.max + '.</div>' + F.ratings.map(function (n, i) { return '<div class="ev-rate"><div class="nm">' + h(n) + '</div><div data-ev-r="' + i + '">' + btns('data-ev-v', 1, F.max, v.ratings[i]) + '</div></div>'; }).join('') +
+          (F.checkpoints ? '<div class="ev-rate"><div class="nm">Checkpoint Completion<div class="small mute fw-normal">How many of the ' + F.checkpoints + ' checkpoints were handed in</div></div><div>' + btns('data-ev-cp', 0, F.checkpoints, v.cp) + '</div></div>' : '') +
+          '<div class="ev-total" data-ev-total>' + evTotal(sc) + '</div></div>' +
+        '<div class="pr-card">' + (g.before && g.before.goals ? '<div class="small mute">SMART goals set in ' + h(fmtMonth(g.before.month)) + '</div><div class="ev-before">' + h(g.before.goals) + '</div>' : '') +
+          '<div class="row g-2"><div class="col-md-6"><label class="small" for="ev_comments">' + (v.form === 'college' ? 'Notes' : 'Additional comments') + '</label><textarea id="ev_comments" class="form-control" rows="5" maxlength="4000" data-ev-f="comments"' + dis + '>' + h(v.comments) + '</textarea></div>' +
+          '<div class="col-md-6"><label class="small" for="ev_goals">SMART goals</label><textarea id="ev_goals" class="form-control" rows="5" maxlength="4000" data-ev-f="goals"' + dis + '>' + h(v.goals) + '</textarea></div></div>' +
+          '<div class="row g-2 mt-1"><div class="col-md-6"><label class="small" for="ev_tutor">Tutor signature</label><input id="ev_tutor" class="form-control" maxlength="120" data-ev-f="tutor" value="' + h(v.tutor) + '" placeholder="Your full name"' + dis + '></div>' +
+          '<div class="col-md-3"><label class="small" for="ev_signed">Date</label><input id="ev_signed" type="date" class="form-control" data-ev-f="signed" value="' + h(v.signed) + '" max="' + h(today()) + '"' + dis + '></div></div>' +
+          (ed ? '<div class="pr-foot"><button type="button" class="btn btn-dark ms-auto" data-pg="evsave">Save &amp; Next</button></div>' : '') + '</div>';
+    }
+    function evTotal(sc) { return '<div><span class="pg-big">' + sc.overall + ' <small>of ' + S.E.max + '</small></span></div><div class="small mute">Ratings ' + sc.total + ' of ' + (sc.F.ratings.length * sc.F.max) + (sc.F.factor !== 1 ? ', weighted by ' + sc.F.factor : '') + (sc.F.checkpoints ? ', plus checkpoints ' + (S.ev.cp === null ? '-' : S.ev.cp) + ' of ' + sc.F.checkpoints : '') + (sc.all ? '' : '. Some are still to choose.') + '</div>'; }
+    function evSave(btn) {
+      var v = S.ev, sc = evScore();
+      if (!sc.all) return toast('Choose every rating' + (sc.F.checkpoints ? ' and the Checkpoint Completion score' : '') + ' first.', true);
+      if (!String(v.tutor).trim()) return toast('Sign with your name before saving.', true);
+      btn.disabled = true; btn.textContent = 'Saving...';
+      call('evSave', { student: v.g.student.id, month: v.g.month, form: v.form, ratings: v.ratings.slice(0, sc.F.ratings.length), checkpoints: sc.F.checkpoints ? v.cp : 0, kind: v.kind, school: v.school, level: v.level, comments: v.comments, goals: v.goals, tutor: v.tutor, signed: v.signed }).then(function (r) {
+        S.dirty = false; toast(r.name + ': ' + r.overall + ' of ' + r.max + (r.replaced ? ', updated' : ', saved'));
+        var l = S.evList.students, me = l.filter(function (s) { return s.id === r.student; })[0]; if (me) me.done = { form: v.form, overall: r.overall, tutor: v.tutor, signed: v.signed };
+        var at = l.indexOf(me), next = l.slice(at + 1).concat(l.slice(0, at)).filter(function (s) { return !s.done && s.active; })[0];
+        if (next) evOpen(next.id); else { S.ev = null; evLoad(); }
+      }).catch(function (e) { btn.disabled = false; btn.innerHTML = 'Save &amp; Next'; toast(e.message, true); });
+    }
+    function evYear(y) {
+      var cur = today().slice(0, 7), ms = y.months, seenM = y.perMonth.filter(function (m) { return m.submitted; });
+      var row = function (s) { return '<tr><td class="n">' + h(s.name) + (s.left ? ' <span class="mute small">(left)</span>' : '') + '</td>' + ms.map(function (m) { var v = s.scores[m]; return v === undefined ? '<td' + (m <= cur ? ' class="mute"' : '') + '>' + (m <= cur ? '-' : '') + '</td>' : '<td' + (s.forms[m] === 'college' ? ' title="College / Alternative Learners form" style="background:color-mix(in srgb,var(--gold,#c9a24a) 22%,transparent)"' : '') + '><b>' + v + '</b></td>'; }).join('') + '</tr>'; };
+      var foot = function (label, f) { return '<tr><td class="n">' + label + '</td>' + y.perMonth.map(function (m) { return '<td class="sum">' + f(m) + '</td>'; }).join('') + '</tr>'; };
+      var g = null, body = '';
+      y.students.forEach(function (s) { if (s.group !== g) { g = s.group; body += '<tr><td class="n" colspan="' + (ms.length + 1) + '" style="color:var(--mute);font-size:.74rem">' + h(year(g)) + '</td></tr>'; } body += row(s); });
+      var notes = seenM.length ? '<div class="pr-card"><h5>Month By Month</h5>' + seenM.map(function (m) { return '<div class="small mb-2"><b>' + h(fmtMonth(m.month)) + '</b>: ' + m.submitted + ' of ' + m.expected + ' done, average ' + m.average + '. Highest ' + m.highest.score + ' (' + names(m.highest.names, 5) + '), lowest ' + m.lowest.score + ' (' + names(m.lowest.names, 5) + ').' +
+        (m.missing.length ? '<br><span class="mute">Still missing: ' + names(m.missing, 20) + '.</span>' : '') + '</div>'; }).join('') + '</div>' : '';
+      $b().innerHTML = evTop() + '<div class="pr-card"><div class="pr-top" style="margin-bottom:.5rem"><h5 class="me-auto">' + h(y.year) + '</h5><span class="small mute">' + (y.yearly.submitted ? y.yearly.submitted + ' of ' + y.yearly.expected + ' done (' + y.yearly.pct + '%), average ' + y.yearly.average + ' of ' + y.max : 'No evaluations yet this year') + '</span></div>' +
+        (y.students.length ? '<div class="pr-scroll" style="max-height:70vh;overflow:auto"><table class="pr-m"><thead><tr><th class="n" scope="col">Student</th>' + ms.map(function (m) { return '<th scope="col">' + h(shortMonth(m)) + '</th>'; }).join('') + '</tr></thead><tbody>' + body +
+          foot('Done', function (m) { return m.submitted ? m.submitted + '/' + m.expected : ''; }) + foot('Average', function (m) { return m.average === null ? '' : m.average; }) + '</tbody></table></div><div class="small mute mt-2">Each score is out of ' + y.max + '. A shaded score came from the College / Alternative Learners form, which is weighted to the same ' + y.max + '.</div>'
+          : '<div class="pr-empty">No active students are on the ' + h(S.campus) + ' roster yet.</div>') + '</div>' + notes;
+    }
+
+    /* ============================================================ what the page listens for */
+    function wire(pg) {
+      pg.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-pg-st]'); if (t) return setMark(t.closest('.pr-row').dataset.sid, t.dataset.pgSt);
+        t = e.target.closest('[data-pg-campus]'); if (t) { if (!leaveOk()) return; S.campus = t.dataset.pgCampus; S.day = today(); S.month = S.sumMonth = ''; S.evMonth = ''; S.F = S.C = null; return show(); }
+        t = e.target.closest('[data-pg-tab]'); if (t) { if (!leaveOk()) return; S.tab = t.dataset.pgTab; S.F = S.C = null; return show(); }
+        t = e.target.closest('[data-pg-slot]'); if (t) { var k = t.dataset.pgSlot.split('|'); return openSlot(S.D.slots.filter(function (s) { return s.kind === k[0] && s.session === k[1]; })[0]); }
+        t = e.target.closest('[data-cd-all]'); if (t) return cdSetAll(+t.dataset.cdAll);
+        t = e.target.closest('[data-ev-mode]'); if (t) { S.evMode = t.dataset.evMode; return evLoad(); }
+        t = e.target.closest('[data-ev-st]'); if (t) return evOpen(+t.dataset.evSt);
+        t = e.target.closest('[data-ev-form]'); if (t) { if (S.ev.form !== t.dataset.evForm) { S.ev.form = t.dataset.evForm; S.ev.ratings = []; S.ev.cp = null; S.dirty = true; evDrawForm(); } return; }
+        t = e.target.closest('[data-ev-v]'); if (t) { S.ev.ratings[+t.parentNode.parentNode.dataset.evR] = +t.dataset.evV; S.dirty = true; t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === t); b.setAttribute('aria-pressed', b === t); }); pg.querySelector('[data-ev-total]').innerHTML = evTotal(evScore()); return; }
+        t = e.target.closest('[data-ev-cp]'); if (t) { S.ev.cp = +t.dataset.evCp; S.dirty = true; t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === t); b.setAttribute('aria-pressed', b === t); }); pg.querySelector('[data-ev-total]').innerHTML = evTotal(evScore()); return; }
+        t = e.target.closest('[data-pg]'); if (!t) return;
+        var k2 = t.dataset.pg;
+        if (k2 === 'reload') { S.H = null; home(); }
+        else if (k2 === 'prev' || k2 === 'fprev' || k2 === 'cprev') moveDayAny(addDays(S.day, -1));
+        else if (k2 === 'next' || k2 === 'fnext' || k2 === 'cnext') moveDayAny(addDays(S.day, 1));
+        else if (k2 === 'today' || k2 === 'ftoday' || k2 === 'ctoday') moveDayAny(today());
+        else if (k2 === 'back') { if (!leaveOk()) return; S.dirty = false; loadDay(); }
+        else if (k2 === 'allp') { S.F.students.forEach(function (s) { if (s.active && !(S.marks[s.id] && S.marks[s.id].status)) S.marks[s.id] = { status: 'Present', time: '', reason: '' }; }); S.dirty = true; $b().querySelector('[data-pg-rows]').innerHTML = grouped(S.F.students, rowHtml); $b().querySelector('[data-pg-foot]').innerHTML = footHtml(); }
+        else if (k2 === 'save') saveForm(t);
+        else if (k2 === 'cdsave') cdSave(t);
+        else if (k2 === 'cdweights') { var w = [].map.call(pg.querySelectorAll('[data-cd-w]'), function (i) { return Number(i.value); }); t.disabled = true; call('cdSaveWeights', w).then(function (nw) { S.H.weights = nw; toast('Points saved'); cdMonth(); }).catch(function (er) { t.disabled = false; toast(er.message, true); }); }
+        else if (k2 === 'evback') { if (!leaveOk()) return; S.dirty = false; S.ev = null; evLoad(); }
+        else if (k2 === 'evsave') evSave(t);
+      });
+      function moveDayAny(to) { if (to > today()) return; if (att) return moveDay(to); if (!leaveOk()) return; S.dirty = false; S.day = to; cdLoad(); }
+      pg.addEventListener('input', function (e) {
+        var f = e.target.dataset && e.target.dataset.pgF; if (f) { var m = S.marks[e.target.closest('.pr-row').dataset.sid]; if (m) { m[f] = e.target.value; S.dirty = true; } return; }
+        f = e.target.dataset && e.target.dataset.evF; if (f && S.ev) { S.ev[f] = e.target.value; S.dirty = true; }
+      });
+      pg.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t.matches('[data-pg-date]') && t.value) { if (t.value > today()) { t.value = S.day; return; } if (att) { if (!moveDay(t.value)) t.value = S.day; } else { if (!leaveOk()) { t.value = S.day; return; } S.dirty = false; S.day = t.value; cdLoad(); } }
+        else if (t.matches('[data-pg-kind]')) { S.kind = t.value; loadMonth(); }
+        else if (t.matches('[data-pg-month]')) { var id = t.id.slice(-3); if (id === '_mm') { S.month = t.value; loadMonth(); } else if (id === '_sm') { S.sumMonth = t.value; loadSum(); } else if (id === '_cm') { S.month = t.value; cdMonth(); } else if (id === '_my') mine(t.value); else if (id === 'evm') { S.evMonth = t.value; evLoad(); } }
+        else if (t.matches('[data-cd]')) { var row = t.closest('.cd-row'), v = S.cd[row.dataset.sid]; v[+t.dataset.cd] = +t.value; S.dirty = true; row.querySelector('[data-cd-tot]').textContent = v.reduce(function (a, b) { return a + b; }, 0); }
+      });
+    }
+    JTM.page(cfg.n, { mount: mount, open: open, warm: function () {} });
+  }
+  build('ac'); build('pd'); build('bc');
+})();
+</script>
