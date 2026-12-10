@@ -71,6 +71,7 @@
     <button type="button" class="btn btn-sm btn-dark" data-db-mode="tables" role="tab">Tables</button>
     <button type="button" class="btn btn-sm btn-outline-dark" data-db-mode="sql" role="tab">Ask Or Change In SQL</button>
     <button type="button" class="btn btn-sm btn-outline-dark" data-db-mode="history" role="tab">History</button>
+    <button type="button" class="btn btn-sm btn-outline-dark" data-db-mode="import" role="tab">Bring In The Old Portal</button>
   </div>
 </div>
 <div class="db-wrap">
@@ -114,7 +115,77 @@
     S.mode = m;
     document.querySelectorAll('[data-db-mode]').forEach(function (b) { const on = b.dataset.dbMode === m; b.classList.toggle('btn-dark', on); b.classList.toggle('btn-outline-dark', !on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     drawList();
-    if (m === 'tables') openTable(S.table, true); else if (m === 'sql') drawSql(); else loadHistory(1);
+    if (m === 'tables') openTable(S.table, true); else if (m === 'sql') drawSql(); else if (m === 'import') drawImport(); else loadHistory(1);
+  }
+
+  /* ---------------------------------------------------------------- bringing the old portal in
+     Rows copied out of the old portal's sheets are pasted here, one kind at a time. Check reads them and changes nothing. */
+  const IMP = [
+    ['roles', 'Roles', 'Settings workbook, Roles tab. Headings: Order, Role, Level, Campus, Data Scope, Programs, Read Only, Active.'],
+    ['access', 'Role Access', 'Settings workbook, Role Access tab. Headings: Role, then one for each page, with none, view or edit under it.'],
+    ['features', 'Role Features', 'Settings workbook, Role Features tab. Headings: Role, then one for each switch, with TRUE or FALSE under it.'],
+    ['people', 'People (Staff)', 'Settings workbook, Users tab. Headings: Email, Name, Roles, Active, Tab Override, Notes, Campus. Students and alumni on it are left out: they come from the rosters and the alumni list. Nobody can sign in until you set a password for them.'],
+    ['roster', 'A Roster', 'A campus roster sheet. Headings: Name, Grade, Active, Student ID. Each student keeps the Student ID he has, and gets his account.'],
+    ['alumni', 'Alumni', "A roster's Alumni tab. Headings: Student ID, Name, Graduated, Campus."],
+    ['holidays', 'Holidays', 'Settings workbook, Holidays tab. Headings: Date, Campus (or ALL), Note, End Date.'],
+    ['periods', 'Periods And Teachers', 'Settings workbook, Periods tab. Headings: Active, Campus, Year, Period, Teachers, Period Name. Bring the people in first, so the teachers are found.'],
+    ['classes', 'Gradebook Classes', 'Settings workbook, GB Classes tab. Headings: Campus, Year, Period, Term, Subject, Status. Bring the periods in first.']
+  ];
+  /* What is copied from a spreadsheet arrives as lines of cells with a tab between them; a cell that holds a line break or a tab is wrapped in quotes. */
+  function cellsOf(text) {
+    const rows = []; let row = [], cur = '', q = false, i = 0; text = String(text).replace(/\r\n?/g, '\n');
+    for (; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"' && cur === '') q = true;
+      else if (ch === '\t') { row.push(cur); cur = ''; }
+      else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += ch;
+    }
+    row.push(cur); rows.push(row);
+    return rows.filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); });
+  }
+  function drawImport() {
+    S.imp = S.imp || { kind: 'roles', campus: '', program: 'Jamia', text: '', res: null };
+    const I = S.imp, k = IMP.filter(function (x) { return x[0] === I.kind; })[0], camps = (window.CAMPUSES || []).map(function (c) { return c.name || c; });
+    document.getElementById('db_body').innerHTML = '<div class="db-sql"><p class="hint" style="margin:0 0 .7rem">Copy the rows out of the old portal, <b>with their row of headings</b>, and paste them below. Do it in the order of the list: roles first, gradebook classes last. <b>Check</b> reads the rows and says what would happen, changing nothing. Passwords are not brought over: set a new one for each person under Roles &amp; Users. Attendance, marks and other history are not part of this.</p>' +
+      '<div class="row2" style="margin:0 0 .6rem;flex-wrap:wrap"><label class="hint" for="db_ik">Bringing in</label><select id="db_ik" class="form-select" style="width:auto">' + IMP.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === I.kind ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>' +
+      (I.kind === 'roster' ? '<select id="db_ic" class="form-select" style="width:auto" aria-label="Campus of this roster"><option value="">Which campus?</option>' + camps.map(function (c) { return '<option' + (c === I.campus ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select><select id="db_ip" class="form-select" style="width:auto" aria-label="Programme of this roster"><option' + (I.program === 'Jamia' ? ' selected' : '') + '>Jamia</option><option' + (I.program === 'Hifz' ? ' selected' : '') + '>Hifz</option></select>' : '') + '</div>' +
+      '<p class="hint" style="margin:0 0 .5rem">' + esc(k[2]) + '</p>' +
+      '<textarea id="db_it" spellcheck="false" aria-label="Rows pasted from the old portal" placeholder="Paste the rows here, headings first" style="min-height:11rem;white-space:pre;overflow:auto">' + esc(I.text) + '</textarea>' +
+      '<div class="row2"><button type="button" class="btn btn-outline-dark btn-sm" data-db="imp-check">Check</button><button type="button" class="btn btn-dark btn-sm" data-db="imp-go">Bring In</button><span class="hint" id="db_in"></span></div><div id="db_ir">' + (I.res || '') + '</div></div>';
+    document.getElementById('db_ik').onchange = function () { keepImport(); S.imp.kind = this.value; S.imp.res = null; S.imp.text = ''; drawImport(); };
+    count();
+    document.getElementById('db_it').oninput = count;
+  }
+  function count() { const t = document.getElementById('db_it'), n = t ? Math.max(0, cellsOf(t.value).length - 1) : 0, box = document.getElementById('db_in'); if (box) box.textContent = n ? n + (n === 1 ? ' row' : ' rows') + ' under the headings' : ''; }
+  function keepImport() { const I = S.imp, t = document.getElementById('db_it'), cmp = document.getElementById('db_ic'), pr = document.getElementById('db_ip'); if (t) I.text = t.value; if (cmp) I.campus = cmp.value; if (pr) I.program = pr.value; }
+  function runImport(check, btn) {
+    keepImport(); const I = S.imp, cells = cellsOf(I.text);
+    if (cells.length < 2) { toast('Paste the rows first, with their headings on the first line.', true); return; }
+    if (I.kind === 'roster' && !I.campus) { toast('Choose the campus of this roster.', true); return; }
+    const head = cells[0].map(function (h) { return String(h).trim(); }), rows = cells.slice(1).map(function (r) { const o = {}; head.forEach(function (h, i) { if (h) o[h] = r[i] === undefined ? '' : r[i]; }); return o; });
+    const go = function () {
+      btn.disabled = true; const all = { add: 0, update: 0, skipped: [], notes: [], accounts: 0, noId: 0 }, size = 300; let at = 0;
+      (function next() {
+        if (at >= rows.length) return done(all);
+        api('importOld', I.kind, rows.slice(at, at + size), { campus: I.campus, program: I.program, check: check }).then(function (r) {
+          all.add += r.add || 0; all.update += r.update || 0; all.accounts += r.accounts || 0; all.noId += r.noId || 0;
+          (r.skipped || []).forEach(function (x) { all.skipped.push({ line: x.line + at, why: x.why }); }); (r.notes || []).forEach(function (x) { all.notes.push({ line: x.line + at, why: x.why }); });
+          at += size; next();
+        }, function (e) { btn.disabled = false; I.res = '<div class="db-err" role="alert" style="margin-top:.7rem;color:var(--bad)"><b>' + esc(e.message) + '</b>' + (at ? ' The first ' + at + ' rows were ' + (check ? 'checked' : 'brought in') + '.' : '') + '</div>'; drawImport(); });
+      })();
+    };
+    const done = function (a) {
+      btn.disabled = false;
+      const say = check ? 'would be ' : '', list = function (title, l) { return l.length ? '<details' + (l.length <= 12 ? ' open' : '') + ' style="margin-top:.5rem"><summary style="cursor:pointer;font-weight:600">' + title + ' (' + l.length + ')</summary><table class="db-grid" style="margin-top:.3rem"><tbody>' + l.map(function (x) { return '<tr><td style="white-space:nowrap">Line ' + x.line + '</td><td>' + esc(x.why) + '</td></tr>'; }).join('') + '</tbody></table></details>' : ''; };
+      I.res = '<div style="margin-top:.8rem"><b>' + (check ? 'Checked, nothing changed. ' : 'Done. ') + a.add + (a.add === 1 ? ' line ' : ' lines ') + say + (I.kind === 'access' || I.kind === 'features' || I.kind === 'periods' ? 'set' : 'added') + (a.update ? ', ' + a.update + ' ' + say + 'brought into line' : '') + (a.skipped.length ? ', ' + a.skipped.length + ' left out' : '') + '.</b>' +
+        (!check && a.accounts ? ' ' + a.accounts + (a.accounts === 1 ? ' account was' : ' accounts were') + ' made.' : '') + (a.noId ? ' ' + a.noId + (a.noId === 1 ? ' student has' : ' students have') + ' no Student ID on the rows: ' + (check ? 'they would be' : 'they were') + ' added without one.' : '') +
+        list('Left out', a.skipped) + list('Worth a look', a.notes) + '</div>';
+      drawImport(); if (!check) { toast('Brought in'); loadTables(function () {}); }
+    };
+    if (check) return go();
+    JTM.confirm('Bring these ' + rows.length + (rows.length === 1 ? ' row' : ' rows') + ' into the portal? Run Check first if you have not. What is already here is not added twice.', { title: 'Bring In', ok: 'Bring In' }).then(function (yes) { if (yes) go(); });
   }
 
   /* ---------------------------------------------------------------- one table */
@@ -317,6 +388,8 @@
       else if (k === 'import') $('db_file').click();
       else if (k === 'kind-ask' || k === 'kind-change') { S.sqlText = $('db_sql').value; S.sqlKind = k === 'kind-ask' ? 'ask' : 'change'; drawSql(); }
       else if (k === 'run') runSql();
+      else if (k === 'imp-check') runImport(true, b);
+      else if (k === 'imp-go') runImport(false, b);
       else if (k === 'res-csv' && S.lastRes) JTM.csv.save('question-' + new Date().toISOString().slice(0, 10) + '.csv', [S.lastRes.cols.map(JTM.csv.cell).join(',')].concat(S.lastRes.rows.map(function (r) { return S.lastRes.cols.map(function (c) { const v = fmt(r[c]); return JTM.csv.cell(/^[=+\-@]/.test(v) ? "'" + v : v); }).join(','); })).join('\n') + '\n');
       else if (k === 'h-prev') loadHistory(Math.max(1, S.hPage - 1));
       else if (k === 'h-next') loadHistory(S.hPage + 1);
