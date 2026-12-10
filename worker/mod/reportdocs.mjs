@@ -329,7 +329,7 @@ async function rpOptions(c) {
       classes: per.map((p) => ({ key: p.key, year: yrOf(p.grade), period: p.period, subject: periodLabel(p.name, cls.filter((x) => x.key === p.key && x.term === cfg.term && x.status === 'open')) })) });
   }
   return { level: w.level, excusedDev: w.dev, teacher: w.level === 5, hifzOk: w.hifz && out.some((k) => k.students.some((x) => x.year === 'Hifz')), year: yr.name, campuses: out, presets: presets({ today: t, yr: yr, term: cfg.term, terms: cfg.terms || [] }),
-    canAdjust: w.level <= 4 && w.edit, canExam: w.edit, canRefresh: false, live: true, source: /gradebook/i.test(String((c.set || {})['Tier Islamic Source'] || '')) ? 'Gradebook' : 'Final examinations', last: stamp(c), cadence: '' };
+    canAdjust: w.level <= 4 && w.edit, canExam: w.edit, canSave: w.edit, canRefresh: false, live: true, source: /gradebook/i.test(String((c.set || {})['Tier Islamic Source'] || '')) ? 'Gradebook' : 'Final examinations', last: stamp(c), cadence: '' };
 }
 /** kind: 'campus' | 'year' | 'class' | 'student'. q: { campus, grade, key, id, preset, from, to, hifz } */
 async function rpReport(c, kind, q) {
@@ -355,7 +355,57 @@ async function rpReport(c, kind, q) {
   return groupDoc(ctx, range, kind === 'year' ? String(q.grade || '') : '', w, q.hifz === true);
 }
 
+
+/* ------------------------------------------------------------------ the archive
+ * A saved report is kept exactly as it stood that day: later attendance, marks or adjustments do not change it.
+ * The server builds the report again when it is saved, so what is kept is always the portal's own figures, never something sent in.
+ * Principals and above see the saved reports of their campuses. A teacher sees the ones he saved himself. */
+const ARCHIVE_MAX = 1500000;
+const archiveMine = (w) => (w.level <= 4 ? null : String(w.me.email || '').toLowerCase());
+async function rpArchiveSave(c, kind, q) {
+  const w = await rpWho(c), doc = await rpReport(c, kind, q), h = doc.blocks.filter((b) => b.t === 'hero')[0] || {}, text = JSON.stringify(doc);
+  if (text.length > ARCHIVE_MAX) fail('This report is too large to keep. Save a shorter range of dates, or one year at a time.');
+  let campus = String((q && q.campus) || ''), ref = '', subject = h.title || '';
+  if (kind === 'student') { const row = await c.db.one('SELECT campus FROM students WHERE id = ?1', Number(q.id) || 0); campus = row.campus; ref = String(Number(q.id)); }
+  else if (kind === 'class') { const p = (await gbPeriods(c))[String(q.key)]; campus = p.campus; ref = p.key; }
+  else if (kind === 'year') ref = String(q.grade || '');
+  const made = await c.db.run('INSERT INTO report_archive (kind, campus, ref, subject, title, range_label, d_from, d_to, mode, year, doc, saved_by, saved_name, saved_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)',
+    kind, campus, ref, subject, doc.title, h.range || '', '', '', kind === 'student' && w.level === 5 ? 'islamic' : 'full', h.year || '', text, String(w.me.email || '').toLowerCase(), w.name, stamp(c));
+  return { id: made.id, title: doc.title };
+}
+/** q: { campus, kind, search }. The newest 300 that match, without the reports themselves. */
+async function rpArchiveList(c, q) {
+  const w = await rpWho(c), mine = archiveMine(w), camps = (await progCampuses(c, false)).filter((k) => !w.campuses.length || w.campuses.indexOf(k) > -1); q = q || {};
+  const where = ['campus IN (SELECT value FROM json_each(?1))'], args = [JSON.stringify(camps)];
+  const add = (sql, v) => { args.push(v); where.push(sql.replace('?', '?' + args.length)); };
+  if (mine !== null) add('saved_by = ?', mine);
+  if (q.campus) add('campus = ?', String(q.campus));
+  if (['campus', 'year', 'class', 'student'].indexOf(q.kind) > -1) add('kind = ?', q.kind);
+  const find = String(q.search || '').trim().slice(0, 60); if (find) add("title LIKE '%' || ? || '%'", find.replace(/[%_]/g, ' '));
+  const rows = await c.db.all('SELECT id, kind, campus, subject, title, range_label, year, mode, saved_by, saved_name, saved_at, length(doc) AS size FROM report_archive WHERE ' + where.join(' AND ') + ' ORDER BY id DESC LIMIT 301', ...args);
+  const me = String(w.me.email || '').toLowerCase();
+  return { campuses: camps, more: rows.length > 300, canSave: w.edit, own: mine !== null,
+    rows: rows.slice(0, 300).map((r) => ({ id: r.id, kind: r.kind, campus: r.campus, subject: r.subject, title: r.title, range: r.range_label, year: r.year, islamic: r.mode === 'islamic', by: r.saved_name, at: r.saved_at, size: r.size, canDelete: w.edit && (w.level <= 4 || r.saved_by === me) })) };
+}
+async function archiveRow(c, w, id) {
+  const r = await c.db.one('SELECT id, campus, title, doc, saved_by, saved_name, saved_at FROM report_archive WHERE id = ?1', Number(id) || 0); if (!r) fail('That report is no longer in the archive.');
+  await rpCampusOk(c, w, r.campus); const mine = archiveMine(w); if (mine !== null && r.saved_by !== mine) fail('That report was saved by someone else.', 403);
+  return r;
+}
+async function rpArchiveGet(c, id) {
+  const w = await rpWho(c), r = await archiveRow(c, w, id); let doc; try { doc = JSON.parse(r.doc); } catch (e) { fail('That saved report cannot be read.'); }
+  doc.saved = { by: r.saved_name, at: r.saved_at, id: r.id }; return doc;
+}
+async function rpArchiveDelete(c, id) {
+  const w = await rpWho(c), r = await archiveRow(c, w, id);
+  await c.db.run('DELETE FROM report_archive WHERE id = ?1', r.id); return { removed: true, title: r.title };
+}
+
 register({
   rpOptions: { rule: ['Progress Reports', 'view'], run: rpOptions },
-  rpReport: { rule: ['Progress Reports', 'view'], run: rpReport }
+  rpReport: { rule: ['Progress Reports', 'view'], run: rpReport },
+  rpArchiveSave: { rule: ['Progress Reports', 'edit'], run: rpArchiveSave },
+  rpArchiveList: { rule: ['Progress Reports', 'view'], run: rpArchiveList },
+  rpArchiveGet: { rule: ['Progress Reports', 'view'], run: rpArchiveGet },
+  rpArchiveDelete: { rule: ['Progress Reports', 'edit'], run: rpArchiveDelete }
 });

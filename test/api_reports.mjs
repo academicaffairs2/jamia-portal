@@ -97,6 +97,18 @@ ok('and the report says so', doc.blocks.some((b) => b.t === 'note' && /Excused d
 let me = await ali.call('rpMine');
 ok('a student sees his own tier and four programs, worked out live', me.name === 'Ali Khan' && me.tier.n === 4 && me.gauges.length === 4 && me.gauges[0].pts > 570 && me.tcs === 1172 && me.rules.length === 3 && me.live === true, me);
 ok('staff get nothing from the student\'s overview', (await ph.call('rpMine')) === null && (await dev.call('rpMine')) === null);
+// the archive
+r = await ph.call('rpArchiveSave', 'student', { id: id['Ali Khan'], preset: 'year' });
+const A1 = r.id; await th.call('rpArchiveSave', 'student', { id: id['Ali Khan'], preset: 'month' }); await ph.call('rpArchiveSave', 'campus', { campus: 'Houston', preset: 'year' });
+let al = await ph.call('rpArchiveList', {});
+ok('a saved report is listed with who saved it, newest first', al.rows.length === 3 && al.rows[0].kind === 'campus' && al.rows[2].title === 'Ali Khan, Full Year' && al.rows[2].by === 'Principal H' && al.rows[1].islamic === true && al.rows[2].canDelete === true && al.canSave === true, al.rows);
+ok('the list can be narrowed', (await ph.call('rpArchiveList', { kind: 'student' })).rows.length === 2 && (await ph.call('rpArchiveList', { search: 'full year' })).rows.length === 2 && (await ph.call('rpArchiveList', { search: 'nobody' })).rows.length === 0);
+ok('a teacher sees only what he saved, and another campus sees none of it', (await th.call('rpArchiveList', {})).rows.length === 1 && (await pb.call('rpArchiveList', {})).rows.length === 0 && /saved by someone else/.test(await th.why('rpArchiveGet', A1)) && /only covers Baltimore/.test(await pb.why('rpArchiveGet', A1)) && /only covers Baltimore/.test(await pb.why('rpArchiveDelete', A1)));
+await ph.call('rpAdjustSave', { id: id['Ali Khan'], tier: 1, note: 'Test of the archive.' });
+doc = await ph.call('rpArchiveGet', A1);
+ok('a saved report stays as it stood, whatever changes afterwards', doc.blocks[0].tier.n === 4 && doc.saved.by === 'Principal H' && (await ph.call('rpReport', 'student', { id: id['Ali Khan'], preset: 'year' })).blocks[0].tier.n === 1);
+await ph.call('rpAdjustSave', { id: id['Ali Khan'] });
+ok('a saved report can be removed', (await ph.call('rpArchiveDelete', A1)).removed === true && (await ph.call('rpArchiveList', {})).rows.length === 2 && /no longer in the archive/.test(await ph.why('rpArchiveGet', A1)));
 // the Gradebook as the source
 await dev.call('dbAddRow', 'settings', { key: 'Tier Islamic Source', value: 'Gradebook', updated_at: 'x' });
 const gk = {}; (await th.call('gbOpenClass', N1)).students.forEach((x) => { gk[x.name] = x.email; });

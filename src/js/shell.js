@@ -25,7 +25,7 @@
   const NUM = { 'Campus Status': 1, 'Planner': 2, 'Settings': 3, 'Rosters': 4, 'Academic Coursework': 5, 'Behavior & Conduct': 6, 'Personal Development': 7, 'Islamic Studies': 8,
     'Progress Reports': 9, 'Announcements': 10, 'Resource Center': 11, 'Action Center': 12, 'Roles & Users': 13, 'Gradebook': 14, 'Help Center': 15, 'Alumni': 16, 'Admissions': 17, 'Database': 18 };
   /* The file under /views that holds each page. A page with no file yet shows the Under Maintenance card. */
-  const VIEW = { 1: 'status', 2: 'planner', 3: 'settings', 4: 'rosters', 10: 'announcements', 12: 'action', 5: { lib: 'programs' }, 6: { lib: 'programs' }, 7: { lib: 'programs' }, 8: ['islamic', 'attendance'], 13: 'roles', 14: 'gradebook', 18: 'database' };   // { lib }: one file draws several pages
+  const VIEW = { 1: 'status', 2: 'planner', 3: 'settings', 4: 'rosters', 10: 'announcements', 12: 'action', 5: { lib: 'programs' }, 6: { lib: 'programs' }, 7: { lib: 'programs' }, 8: ['islamic', 'attendance'], 9: { lib: 'reports' }, 13: 'roles', 14: 'gradebook', 18: 'database' };   // { lib }: one file draws several pages
   const SCRIPTS = { 2: ['/vendor/rrule.min.js', '/vendor/fullcalendar.min.js', '/vendor/fullcalendar-rrule.min.js'] };   // libraries a page needs, loaded in this order before it
   const NEEDS = { 8: [14], 3: [14] };                               // Settings carries the Gradebook's set-up card, which that page's file draws                                            // Islamic Studies shows the Gradebook as one of its parts, so it brings that page's file too
   /* The Gradebook is a part of Islamic Studies for everyone who has that page; only someone without it gets the Gradebook as a page of its own. */
@@ -80,8 +80,7 @@
     const get = function (file) { return fetch('/views/' + file + '.html', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('The page could not be loaded (' + r.status + ').'); return r.text(); }); };
     const frag = function (html) { return document.createRange().createContextualFragment(html); };
     if (lib) {                                                          // the shared file is fetched once, kept out of sight, and asked to draw this page
-      if (!LIBS[lib]) LIBS[lib] = get(lib).then(function (html) { const box = document.createElement('div'); box.id = 'lib_' + lib; document.body.appendChild(box); box.appendChild(frag(html)); }, function (e) { LIBS[lib] = null; throw e; });
-      return (JTM.loaded[n] = LIBS[lib].then(function () { pg.innerHTML = ''; const h = JTM.pages[n]; if (h && h.mount) h.mount(pg); }).catch(function (e) { return broke(n, pg, e); }));
+      return (JTM.loaded[n] = JTM.lib(lib).then(function () { pg.innerHTML = ''; const h = JTM.pages[n]; if (h && h.mount) h.mount(pg); }).catch(function (e) { return broke(n, pg, e); }));
     }
     const script = function (src) { return new Promise(function (ok, bad) { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = function () { bad(new Error('A file the page needs did not load (' + src + ').')); }; document.head.appendChild(el); }); };
     const libs = (SCRIPTS[n] || []).reduce(function (p, src) { return p.then(function () { return script(src); }); }, Promise.resolve());
@@ -91,6 +90,12 @@
     }).catch(function (e) { return broke(n, pg, e); }));
   }
   const LIBS = {};
+  /* A shared file: fetched once, kept out of sight. Pages are drawn from it, and a part of the frame may use it without any page being open. */
+  JTM.lib = function (lib) {
+    if (!LIBS[lib]) LIBS[lib] = fetch('/views/' + lib + '.html', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('The page could not be loaded (' + r.status + ').'); return r.text(); })
+      .then(function (html) { const box = document.createElement('div'); box.id = 'lib_' + lib; document.body.appendChild(box); box.appendChild(document.createRange().createContextualFragment(html)); }, function (e) { LIBS[lib] = null; throw e; });
+    return LIBS[lib];
+  };
   /* A page whose file did not arrive says so, with a way to try again. */
   function broke(n, pg, e) {
     JTM.loaded[n] = null;
@@ -424,6 +429,8 @@
     reveal();
     setTimeout(function () { try { window.inBackground(navBadges); } catch (e) {} }, 60);   // the menu circles are fetched once the portal is showing
     setTimeout(warmUp, 2500);
+    /* A student's tier sits in the card with their name. It opens My Overview. */
+    if (me.rowScope === 'own' && !me.alumni && !(me.isOwner && !me.previewing)) setTimeout(function () { JTM.lib('reports').then(function () { if (window.RPT) RPT.badge(me); }, function () {}); }, 400);
   }
     /* The ribbons of light behind the pages and the menu: the sign-in screen's movement (JTM_WAVES, LoginView.html), in gold,
      quieter and slower so it never competes with the work in front of it. It starts once the portal has opened. */

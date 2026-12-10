@@ -1,0 +1,522 @@
+<style>
+  /* REPORTS: the Generate Reports page, the report viewer (pages the size of a letter sheet, saved as PDF), exam scores, tier adjustments and a student's own overview.
+     Inside a page every colour is written out in full: the sheet is always light, and the PDF maker cannot read colour formulas. */
+  .rv-pills { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
+  .rv-pill { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:99px; padding:.34rem .9rem; font-weight:600; font-size:.84rem; cursor:pointer; }
+  .rv-pill.on { background:linear-gradient(135deg,#23907f,#115f54); color:#fff; border-color:transparent; }
+  .rv-card { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1rem 1.1rem; margin-top:.9rem; }
+  .rv-card h3 { font-family:Newsreader,Georgia,serif; font-size:1.2rem; margin:0; }
+  .rv-lab { font-size:.7rem; letter-spacing:.1em; text-transform:uppercase; font-weight:700; color:var(--mute); margin:.9rem 0 .35rem; }
+  .rv-warn { margin-top:.6rem; padding:.55rem .75rem; border-radius:10px; background:#fff4dc; color:#6b4a05; border:1px solid #f0d48a; font-size:.86rem; }
+  .rv-pick { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:.6rem; margin-top:.8rem; }
+  .rv-tile { border:1px solid var(--line); border-radius:12px; padding:.6rem .7rem; background:var(--soft); min-width:0; } .rv-tile b { display:block; font-size:.86rem; margin-bottom:.35rem; } .rv-tile .btn, .rv-tile select { width:100%; }
+  .rv-tabs { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.9rem; } .rv-tools { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; margin-top:.8rem; padding-top:.7rem; border-top:1px solid var(--line); }
+  .rv-old { color:var(--mute); text-decoration:line-through; margin-right:.3rem; font-weight:400; } .rv-new { font-weight:700; } .rv-lock { opacity:.55; pointer-events:none; }
+  .rv-chips { display:flex; flex-wrap:wrap; gap:.4rem; }
+  .rv-chip { border:1px solid var(--line); background:var(--soft); color:var(--ink); border-radius:10px; padding:.38rem .7rem; font-size:.84rem; cursor:pointer; text-align:left; line-height:1.25; }
+  .rv-chip:hover, .rv-stu:hover { border-color:#c9a24b; } .rv-chip small { display:block; color:var(--mute); font-size:.74rem; }
+  .rv-stus { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:.4rem; }
+  .rv-stu { display:flex; justify-content:space-between; gap:.5rem; align-items:center; border:1px solid var(--line); border-radius:10px; padding:.4rem .65rem; background:var(--card); cursor:pointer; font-size:.86rem; text-align:left; color:var(--ink); }
+  .rv-stu small { color:var(--mute); white-space:nowrap; }
+  .rv-over { position:fixed; inset:0; z-index:1080; background:linear-gradient(160deg,#d3eee2,#eaf5f0 36%,#e2f3eb 68%,#c9e9dc); display:flex; flex-direction:column; }
+  .rv-bar { display:flex; align-items:center; gap:.6rem; padding:.6rem .9rem; background:var(--card); border-bottom:1px solid var(--line); flex:none; }
+  .rv-bar b { font-family:Newsreader,Georgia,serif; font-size:1.05rem; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); }
+  .rv-scroll { flex:1; overflow:auto; padding:1rem .75rem 2.5rem; }
+  .rv-msg { max-width:560px; margin:3rem auto; text-align:center; color:var(--mute); }
+  #rv_pages { width:816px; margin:0 auto; }
+  .rv-page { width:816px; height:1056px; position:relative; overflow:hidden; margin:0 0 18px; padding:40px 50px 0; color:#0f1d2e; font:12.5px/1.42 Inter,system-ui,sans-serif; background:#ffffff linear-gradient(180deg,#e9f5ef 0,#f6faf8 150px,#ffffff 300px); box-shadow:0 2px 6px rgba(15,29,46,.08),0 18px 40px -22px rgba(15,29,46,.4); }
+  .rv-body { height:956px; overflow:hidden; }
+  .rv-foot { position:absolute; left:50px; right:50px; bottom:24px; display:flex; justify-content:space-between; gap:12px; font-size:10px; color:#3f4e61; border-top:1px solid #e3e9e6; padding-top:6px; }
+  .rv-flow { max-width:980px; margin:0 auto; color:#0f1d2e; font:14px/1.45 Inter,system-ui,sans-serif; }
+  .rv-flow .rv-band.slim { margin-top:18px; } .rv-flow .rv-foot { position:static; border:0; margin-top:14px; font-size:12px; } .rv-flow .rv-kv b { font-size:26px; } .rv-flow .rv-sec h2 { font-size:19px; }
+  .rv-band { background:linear-gradient(135deg,#23907f 0%,#177466 52%,#115f54 100%); color:#f6ecd2; border-radius:16px; position:relative; overflow:hidden; padding:16px 20px; display:flex; align-items:center; gap:15px; }
+  .rv-band svg.rib { position:absolute; left:0; top:0; width:100%; height:100%; } .rv-band > * { position:relative; }
+  .rv-band img { width:56px; height:56px; flex:none; object-fit:contain; }
+  .rv-band h1 { margin:0; font:700 27px/1.1 Newsreader,Georgia,serif; color:#ffffff; } .rv-band .who { flex:1; min-width:0; } .rv-band .who small { display:block; font-size:12px; color:#f6ecd2; }
+  .rv-band .who small.k { font-size:10px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; margin-bottom:2px; }
+  .rv-band .meta { text-align:right; font-size:11px; line-height:1.5; white-space:nowrap; } .rv-band .meta b { display:block; color:#ffffff; font-size:13px; }
+  .rv-band.slim { padding:9px 16px; border-radius:12px; } .rv-band.slim img { width:30px; height:30px; } .rv-band.slim h1 { font-size:17px; }
+  .rv-medal { text-align:center; flex:none; } .rv-medal .disc { position:relative; width:58px; height:58px; border-radius:50%; margin:0 auto 3px; color:#ffffff; font:700 26px/52px Newsreader,Georgia,serif; text-align:center; border:3px solid rgba(255,255,255,.4); box-sizing:border-box; }
+  .rv-medal b { display:block; font-size:12px; color:#ffffff; white-space:nowrap; } .rv-medal small { font-size:9.5px; display:block; }
+  .rv-t4 { background:#1d7fe0 linear-gradient(135deg,#5cc8ff,#1560d4); } .rv-t3 { background:#e2a50c linear-gradient(135deg,#ffd54a,#d18b00); } .rv-t2 { background:#8fa3b8 linear-gradient(135deg,#d3dde8,#7389a1); } .rv-t1 { background:#b8632a linear-gradient(135deg,#e39a5c,#9a4a17); }
+  .rv-t0 { background:#2f3640 linear-gradient(135deg,#4a5463,#1f252d); } .rv-tn { background:#fff3d1; }
+  .rv-medal .disc.rv-tn, .tierbtn .d.rv-tn { color:#8a6400; border:2px dashed #d9a521; }
+  .rv-sec { margin:16px 0 7px; display:flex; align-items:baseline; gap:9px; } .rv-sec:before { content:""; width:16px; height:2px; background:#c9a646; align-self:center; border-radius:2px; flex:none; }
+  .rv-sec h2 { margin:0; font:700 17px/1.2 Newsreader,Georgia,serif; color:#0f1d2e; } .rv-sec span { font-size:11px; color:#3f4e61; }
+  .rv-box { background:#ffffff; border:1px solid #e3e9e6; border-radius:14px; box-shadow:0 1px 2px rgba(15,29,46,.04); }
+  .rv-tier { display:grid; grid-template-columns:130px 1fr; gap:18px; align-items:center; padding:14px 18px; margin-top:12px; }
+  .rv-tier .rv-medal .disc { width:84px; height:84px; font-size:40px; line-height:76px; border-width:4px; margin-bottom:5px; } .rv-tier .rv-medal b { color:#0f1d2e; font:700 16px Newsreader,Georgia,serif; } .rv-tier .rv-medal small { color:#3f4e61; font-size:10.5px; }
+  .rv-score { font:700 34px/1 Newsreader,Georgia,serif; } .rv-score small { font:400 12.5px Inter,sans-serif; color:#3f4e61; }
+  .rv-scalewrap { position:relative; margin-top:26px; } .rv-scale { display:flex; height:14px; border-radius:99px; overflow:hidden; } .rv-scale i { display:block; height:100%; }
+  .rv-pin { position:absolute; top:-18px; width:60px; margin-left:-30px; text-align:center; font-size:10.5px; font-weight:700; } .rv-pin i { display:block; width:3px; height:22px; background:#0f1d2e; margin:1px auto 0; border-radius:2px; }
+  .rv-ticks { position:relative; height:14px; margin-top:5px; font-size:9.5px; color:#3f4e61; } .rv-ticks span { position:absolute; white-space:nowrap; }
+  .rv-next { margin-top:8px; font-size:12px; } .rv-adj { display:inline-block; background:#fdf3d7; color:#7a5a08; border-radius:99px; padding:1px 9px; font-weight:600; font-size:11px; }
+  .rv-gauges { display:grid; gap:10px; } .rv-g { padding:10px 8px; text-align:center; } .rv-g svg { width:100%; max-width:170px; height:auto; display:block; margin:0 auto; }
+  .rv-g b { display:block; font-size:12.5px; } .rv-g small { display:block; color:#3f4e61; font-size:10.5px; } .rv-g .pts { font:700 19px Newsreader,Georgia,serif; margin-top:-4px; } .rv-g .pts small { display:inline; font:400 11px Inter,sans-serif; }
+  .rv-checks { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; } .rv-chk { padding:8px 11px; border-left:4px solid #15803d; } .rv-chk.no { border-left-color:#b91c1c; } .rv-chk.na { border-left-color:#9aa5b1; }
+  .rv-chk b { display:block; font-size:12px; } .rv-chk small { color:#3f4e61; font-size:10.5px; display:block; }
+  .rv-kv { display:grid; gap:10px; margin-top:12px; } .rv-sec + .rv-kv { margin-top:0; } .rv-kv div { padding:9px 12px; } .rv-kv b { display:block; font:700 23px/1.15 Newsreader,Georgia,serif; } .rv-kv small { color:#3f4e61; font-size:10.5px; display:block; }
+  .rv-tb { padding:4px 10px 6px; } .rv-tb table { width:100%; border-collapse:collapse; font-size:11.3px; }
+  .rv-tb th { text-align:left; font-weight:700; color:#3f4e61; font-size:9.5px; letter-spacing:.04em; text-transform:uppercase; border-bottom:1.5px solid #e3e9e6; padding:5px; white-space:nowrap; }
+  .rv-tb td { border-bottom:1px solid #e3e9e6; padding:4.5px 5px; vertical-align:middle; } .rv-tb tr:last-child td { border-bottom:0; } .rv-tb .n { text-align:right; white-space:nowrap; }
+  .rv-tb .bad { color:#b91c1c; font-weight:600; } .rv-tb .good { color:#15803d; font-weight:600; } .rv-tb .mute { color:#6b7785; }
+  .rv-mini { display:inline-block; vertical-align:middle; width:54px; height:6px; background:#e3ebe8; border-radius:99px; overflow:hidden; margin-left:6px; } .rv-mini i { display:block; height:100%; background:#177466; border-radius:99px; }
+  .rv-ln + .rv-ln { margin-top:3px; padding-top:3px; border-top:1px dotted #d5dfdc; }
+  .rv-tp { display:inline-block; white-space:nowrap; padding:1px 9px; border-radius:99px; font-weight:600; font-size:10.5px; }
+  .rv-tp.p4 { background:#d6ecff; color:#0f4fa8; } .rv-tp.p3 { background:#ffe9a8; color:#6f4a00; } .rv-tp.p2 { background:#dfe7f0; color:#34465c; box-shadow:inset 0 0 0 1px #b4c2d2; } .rv-tp.p1 { background:#f6d7bd; color:#7a3c10; }
+  .rv-tp.p0 { background:#2f3640; color:#ffffff; } .rv-tp.pn { background:#fff3d1; color:#8a6400; box-shadow:inset 0 0 0 1px #e3c36a; }
+  .rv-note { font-size:10.5px; color:#3f4e61; padding:5px 10px 8px; } .rv-two { display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; } .rv-two > div { min-width:0; }
+  .rv-cols { display:flex; align-items:flex-end; gap:9px; height:118px; padding:16px 12px 0; border-bottom:1.5px solid #e3e9e6; } .rv-cols div { flex:1; border-radius:6px 6px 0 0; position:relative; background:#177466; min-height:2px; }
+  .rv-cols.sm { height:88px; }
+  .rv-cols div.e { background:#e3ebe8; } .rv-cols div.w { background:#b45309; } .rv-cols div span { position:absolute; top:-15px; left:-10px; right:-10px; text-align:center; font-size:10px; font-weight:700; color:#0f1d2e; }
+  .rv-colx { display:flex; gap:9px; padding:3px 12px 6px; font-size:10px; color:#3f4e61; } .rv-colx span { flex:1; text-align:center; }
+  .rv-stack { display:flex; height:24px; border-radius:99px; overflow:hidden; margin:12px 12px 8px; background:#e3ebe8; } .rv-stack i { display:block; height:100%; }
+  .rv-leg { display:flex; flex-wrap:wrap; gap:4px 14px; padding:0 12px 10px; font-size:11px; } .rv-leg i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:5px; }
+  .rv-c-good { background:#177466; } .rv-c-warn { background:#b98a16; } .rv-c-bad { background:#b91c1c; } .rv-c-mute { background:#9aa5b1; }
+  .rv-grid { width:100%; border-collapse:separate; border-spacing:0; font-size:.86rem; } .rv-grid th, .rv-grid td { border-bottom:1px solid var(--line); padding:.35rem .45rem; text-align:left; vertical-align:middle; }
+  .rv-grid th { font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; color:var(--mute); background:var(--soft); position:sticky; top:0; } .rv-grid input, .rv-grid select { max-width:100%; }
+  .rv-grid input[type=number] { width:76px; } .rv-grid td[colspan] input[type=number] { width:130px; } .rv-grid td[colspan] select { min-width:150px; } .rv-need { background:#fdecec; color:#b91c1c; border-radius:99px; padding:1px 8px; font-size:.72rem; font-weight:700; white-space:nowrap; }
+  .rv-panel { max-width:1100px; margin:0 auto; background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1rem; color:var(--ink); overflow:auto; }
+  .tierbtn { display:flex; align-items:center; gap:.4rem; flex:1 0 100%; border:1px solid var(--line); background:var(--soft); color:var(--ink); border-radius:10px; padding:.3rem .5rem; font-size:.76rem; font-weight:700; cursor:pointer; text-align:left; }
+  .tierbtn:hover { border-color:#c9a24b; } [data-n] > canvas { position:absolute; left:0; top:0; width:100%; height:100%; display:block; }
+  .tierbtn .d { position:relative; width:24px; height:24px; border-radius:50%; color:#fff; font:700 13px/20px Newsreader,Georgia,serif; text-align:center; flex:none; border:2px solid rgba(255,255,255,.4); box-sizing:border-box; }
+  .tierbtn small { display:block; font-weight:500; color:var(--mute); font-size:.68rem; } .whoami.tiered { flex-wrap:wrap; row-gap:.35rem; }
+  .rv-flow .rv-tb { overflow-x:auto; -webkit-overflow-scrolling:touch; } .rv-flow .rv-tb.wide table { min-width:560px; }
+  @media (max-width:760px) {
+    .tierbtn { flex:0 0 auto; padding:.2rem; border:0; background:none; } .tierbtn span { display:none; }
+    .rv-scroll { padding:.6rem .5rem 2rem; } .rv-bar { padding:.5rem .6rem; } .rv-bar b { font-size:.95rem; }
+    .rv-flow { font-size:13.5px; } .rv-flow .rv-band { flex-wrap:wrap; padding:14px; gap:10px; } .rv-flow .rv-band h1 { font-size:22px; } .rv-flow .rv-band img { width:44px; height:44px; }
+    .rv-flow .rv-band .meta { flex:1 0 100%; text-align:left; white-space:normal; order:5; } .rv-flow .rv-band.slim .meta { display:none; }
+    .rv-flow .rv-gauges, .rv-flow .rv-kv { grid-template-columns:repeat(2,1fr) !important; } .rv-flow .rv-checks, .rv-flow .rv-two { grid-template-columns:1fr; }
+    .rv-flow .rv-tier { grid-template-columns:1fr; gap:8px; padding:12px; } .rv-flow .rv-ticks span { font-size:8.5px; } .rv-flow .rv-ticks span:nth-child(2), .rv-flow .rv-ticks span:nth-child(4) { display:none; }
+    .rv-flow .rv-sec { flex-wrap:wrap; } .rv-flow .rv-cols { gap:5px; padding:16px 6px 0; } .rv-flow .rv-colx { gap:5px; padding:3px 6px 6px; font-size:9px; } .rv-flow .rv-cols div span { left:-3px; right:-3px; font-size:9px; }
+    .rv-panel { padding:.7rem; } .rv-stus { grid-template-columns:1fr 1fr; } .rv-card { padding:.8rem; }
+  }
+  .rp-subs { display:flex; gap:.25rem; border-bottom:1px solid var(--line); margin-bottom:.9rem; overflow-x:auto; }
+  .rp-sub { border:0; background:none; padding:.55rem 1rem; font-weight:600; color:var(--mute); border-bottom:3px solid transparent; cursor:pointer; white-space:nowrap; }
+  .rp-sub.on { color:var(--ink); border-color:var(--accent); }
+  .rv-afilter { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:.8rem; } .rv-afilter select { width:auto; } .rv-afilter input { flex:1; min-width:180px; max-width:340px; }
+  .rv-alist { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); overflow:hidden; }
+  .rv-arow { display:flex; align-items:center; gap:.6rem; padding:.3rem .7rem .3rem .3rem; border-top:1px solid var(--line); } .rv-arow:first-child { border-top:0; }
+  .rv-aopen { flex:1; min-width:0; display:flex; align-items:center; gap:.75rem; border:0; background:none; color:var(--ink); text-align:left; padding:.45rem .5rem; border-radius:10px; cursor:pointer; }
+  .rv-aopen:hover { background:var(--soft); }
+  .rv-akind { flex:none; width:68px; text-align:center; font-size:.72rem; font-weight:700; border-radius:8px; padding:.3rem 0; background:var(--soft); border:1px solid var(--line); }
+  .rv-akind.k-campus { color:#115f54; } .rv-akind.k-year { color:#8a6400; } .rv-akind.k-class { color:#1d5fa8; } .rv-akind.k-student { color:#7a3f8f; }
+  [data-bs-theme="dark"] .rv-akind.k-campus { color:#7fd9c6; } [data-bs-theme="dark"] .rv-akind.k-year { color:#ecc56a; } [data-bs-theme="dark"] .rv-akind.k-class { color:#8fc1f5; } [data-bs-theme="dark"] .rv-akind.k-student { color:#d9a7ea; }
+  .rv-aname { flex:1; min-width:0; } .rv-aname b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .rv-aname small, .rv-awho small { display:block; color:var(--mute); font-size:.78rem; }
+  .rv-awho { flex:none; text-align:right; font-size:.8rem; color:var(--mute); white-space:nowrap; }
+  .rv-kept { max-width:816px; margin:0 auto .7rem; padding:.5rem .8rem; border-radius:10px; background:#fff4dc; color:#6b4a05; border:1px solid #f0d48a; font-size:.86rem; }
+  @media (max-width:760px) { .rv-awho { display:none; } .rv-akind { width:58px; } .rv-arow .btn { padding:.5rem .6rem; } .rv-aopen { min-height:44px; } .rv-bar .btn { padding:.45rem .6rem; } }
+</style>
+
+<div id="rv_over" class="rv-over" hidden>
+  <div class="rv-bar"><b id="rv_title">Report</b><span id="rv_tools" class="d-flex gap-2"></span><button class="btn btn-outline-dark btn-sm" onclick="RPT.close()">Close</button></div>
+  <div class="rv-scroll" id="rv_scroll"></div>
+</div>
+
+<script>
+/* The reports page. Everything it shows comes from the server as a list of blocks; this file only draws them. */
+(function () {
+  var S = { ci: 0, hifz: false, asked: false, opt: null, preset: 'year', from: '', to: '', doc: null, last: null, q: '', exam: null, tiers: null, mine: null, busy: false, tab: 'gen', arch: null, af: { campus: '', kind: '', search: '' } };
+  var TN = ['No tier', 'Bronze', 'Silver', 'Gold', 'Diamond'];
+  function el(id) { return document.getElementById(id); }
+  function e(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function num(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function say(m, bad) { if (window.toast) window.toast(m, bad); }
+  function logo() { var l = document.querySelector('.brand .logo'); return l ? l.src : ''; }
+  function tcls(n) { return n === null || n === undefined || n < 0 ? 'n' : String(n); }
+  function call(fn, args, ok, fail) { var g = GS().withSuccessHandler(ok).withFailureHandler(function (x) { if (fail) fail(x); else say(x.message, true); }); g[fn].apply(g, args || []); }
+
+  /* ---------------------------------------------------------------- drawing one block */
+  var RIB = '<svg class="rib" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 78 C 90 30, 190 108, 410 22" fill="none" stroke="#c9a646" stroke-opacity=".5" stroke-width="1.2"/><path d="M-10 26 C 120 92, 250 -8, 410 70" fill="none" stroke="#c9a646" stroke-opacity=".32" stroke-width="1"/></svg>';
+  function sec(b) { return b.title ? '<div class="rv-sec"><h2>' + e(b.title) + '</h2>' + (b.sub ? '<span>' + e(b.sub) + '</span>' : '') + '</div>' : ''; }
+  function medal(t, big) {
+    var n = t.n, txt = t.kind === 'hifz' ? 'H' : t.kind === 'pending' ? '?' : n ? n : '0';
+    return '<div class="rv-medal"><div class="disc rv-t' + tcls(n) + '" data-n="' + txt + '" role="img" aria-label="' + e(t.label) + '"><canvas></canvas></div><b>' + e(t.label) + (t.adjusted && !big ? ' *' : '') + '</b>' + (t.sub ? '<small>' + e(t.sub) + '</small>' : '') + '</div>';
+  }
+  function gauge(g) {
+    var p = g.pts === null || g.pts === undefined ? 0 : Math.max(0, Math.min(1, g.pts / g.max)), len = 157.08;
+    return '<div class="rv-g rv-box"><svg viewBox="0 0 120 70"><path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke="#e3ebe8" stroke-width="10" stroke-linecap="round"/>' +
+      (p > 0 ? '<path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke="#177466" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + (p * len).toFixed(1) + ' 400"/>' : '') +
+      '<text x="60" y="58" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#0f1d2e">' + (g.pts === null || g.pts === undefined ? '' : Math.round(p * 100) + '%') + '</text></svg>' +
+      '<div class="pts">' + (g.pts === null || g.pts === undefined ? 'not entered' : num(g.pts) + ' <small>/ ' + g.max + '</small>') + '</div><b>' + e(g.name) + '</b><small>' + e(g.note || '') + '</small>' + (g.adjusted ? '<span class="rv-adj">Adjusted</span>' : '') + '</div>';
+  }
+  function cell(c, isNum) {
+    var cls = isNum ? 'n' : '', v = c, extra = '';
+    if (c && typeof c === 'object') {
+      if (c.lines) return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + c.lines.map(function (x) { return '<div class="rv-ln">' + e(x) + '</div>'; }).join('') + '</td>';
+      v = c.v; if (c.c) cls += ' ' + c.c;
+      if (c.bar !== undefined) extra = '<span class="rv-mini"><i style="width:' + Math.round(Math.max(0, Math.min(1, c.bar)) * 100) + '%"></i></span>';
+      if (c.tier !== undefined) return '<td><span class="rv-tp p' + tcls(c.tier) + '">' + e(v) + '</span></td>';
+    }
+    return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + e(v) + extra + '</td>';
+  }
+  function block(b) {
+    var h = '', i;
+    if (b.t === 'hero') {
+      return '<div class="rv-band">' + RIB + '<img alt="" src="' + logo() + '"><div class="who"><small class="k">' + e(b.kind) + '</small><h1>' + e(b.title) + '</h1><small>' + e(b.sub) + '</small></div>' +
+        '<div class="meta"><b>' + e(b.range) + '</b>' + e(b.dates) + '<br>Academic year ' + e(b.year) + '</div>' + (b.tier ? medal(b.tier) : '') + '</div>';
+    }
+    if (b.t === 'title') return '<div class="rv-band slim">' + RIB + '<img alt="" src="' + logo() + '"><div class="who"><h1>' + e(b.title) + '</h1></div><div class="meta">' + e(b.sub) + '</div></div>';
+    if (b.t === 'scale') {
+      var segs = [[240, '#4a5463'], [360, '#c2702f'], [300, '#a3b4c7'], [200, '#e8b020'], [100, '#2389ea']], pos = Math.max(0, Math.min(100, b.tcs / 12));
+      var t = { n: b.tier, kind: b.kind, label: b.kind === 'pending' ? 'Tier pending' : (b.tier ? 'Tier ' + b.tier + ', ' + TN[b.tier] : 'No tier'), sub: b.kind === 'adjusted' ? 'set by the administration' : b.kind === 'rule' ? 'held here by a rule' : '' };
+      h = '<div class="rv-tier rv-box">' + medal(t, true) + '<div><div class="rv-score">' + num(b.tcs) + ' <small>of 1,200 points (Tier Composite Score)</small></div><div class="rv-scalewrap"><div class="rv-pin" style="left:' + pos + '%">' + num(b.tcs) + '<i></i></div><div class="rv-scale">';
+      for (i = 0; i < segs.length; i++) h += '<i style="width:' + (segs[i][0] / 12) + '%;background:' + segs[i][1] + '"></i>';
+      h += '</div></div><div class="rv-ticks"><span style="left:0">No tier</span><span style="left:20%">Bronze, 240</span><span style="left:50%">Silver, 600</span><span style="left:75%">Gold, 900</span><span style="right:0">Diamond, 1,100</span></div>' +
+        '<div class="rv-next">' + (b.adjusted ? '<span class="rv-adj">Adjusted</span> ' : '') + e(b.why || '') + ' ' + (b.next ? '<b>' + e(b.next) + '</b>' : '') + (b.note ? ' ' + e(b.note) : '') + '</div></div></div>';
+      return h;
+    }
+    if (b.t === 'gauges') return sec(b) + '<div class="rv-gauges" style="grid-template-columns:repeat(' + b.items.length + ',1fr)">' + b.items.map(gauge).join('') + '</div>';
+    if (b.t === 'rules') return sec(b) + '<div class="rv-checks">' + b.items.map(function (r) { return '<div class="rv-chk rv-box ' + (r.ok === false ? 'no' : r.ok === null ? 'na' : '') + '"><b>' + (r.ok === false ? 'Not met: ' : '') + e(r.title) + '</b><small>' + e(r.text) + '</small></div>'; }).join('') + '</div>';
+    if (b.t === 'kpis') return sec(b) + '<div class="rv-kv" style="grid-template-columns:repeat(' + b.items.length + ',1fr)">' + b.items.map(function (k) { return '<div class="rv-box"><b>' + e(k.v) + '</b><small>' + e(k.l) + '</small></div>'; }).join('') + '</div>';
+    if (b.t === 'table') {
+      var nm = b.num || [];
+      h = sec(b) + '<div class="rv-box rv-tb' + (b.head.length > 5 ? ' wide' : '') + '"><table><thead><tr>' + b.head.map(function (x, j) { return '<th' + (nm.indexOf(j) > -1 ? ' class="n"' : '') + '>' + e(x) + '</th>'; }).join('') + '</tr></thead><tbody>';
+      if (!b.rows.length) h += '<tr><td colspan="' + b.head.length + '" style="color:#3f4e61">Nothing to show.</td></tr>';
+      b.rows.forEach(function (r) { h += '<tr>' + r.map(function (c, j) { return cell(c, nm.indexOf(j) > -1); }).join('') + '</tr>'; });
+      return h + '</tbody></table></div>' + (b.note ? '<div class="rv-note">' + e(b.note) + '</div>' : '');
+    }
+    if (b.t === 'cols') {
+      var mx = b.max || 0; b.items.forEach(function (x) { if (x.v > mx) mx = x.v; }); mx = mx || 1;
+      h = sec(b) + '<div class="rv-box"><div class="rv-cols' + (b.small ? ' sm' : '') + '">' + b.items.map(function (x) { return x.none ? '<div class="e" style="height:8%"><span>blank</span></div>' : '<div class="' + (b.warn ? 'w' : '') + '" style="height:' + Math.max(1, Math.round(x.v / mx * 100)) + '%"><span>' + num(x.v) + '</span></div>'; }).join('') +
+        '</div><div class="rv-colx">' + b.items.map(function (x) { return '<span>' + e(x.l) + '</span>'; }).join('') + '</div>' + (b.note ? '<div class="rv-note">' + e(b.note) + '</div>' : '') + '</div>';
+      return h;
+    }
+    if (b.t === 'split') {
+      var tot = 0; b.items.forEach(function (x) { tot += x.n; });
+      var col = function (x) { return x.c ? 'rv-c-' + x.c : 'rv-t' + tcls(x.tier); };
+      return sec(b) + '<div class="rv-box"><div class="rv-stack">' + b.items.filter(function (x) { return x.n; }).map(function (x) { return '<i class="' + col(x) + '" style="width:' + (x.n / (tot || 1) * 100) + '%"></i>'; }).join('') +
+        '</div><div class="rv-leg">' + b.items.filter(function (x) { return x.n || x.tier === undefined || x.tier > 0; }).map(function (x) { return '<span><i class="' + col(x) + '"></i>' + e(x.l) + ', ' + x.n + (x.x ? ' (' + e(x.x) + ')' : '') + '</span>'; }).join('') + '</div>' + (b.note ? '<div class="rv-note">' + e(b.note) + '</div>' : '') + '</div>';
+    }
+    if (b.t === 'note') return '<div class="rv-note">' + e(b.text) + '</div>';
+    return '';
+  }
+  /** Blocks become nodes; two "half" blocks in a row sit side by side. */
+  function nodes(blocks) {
+    var out = [], i, d;
+    for (i = 0; i < blocks.length; i++) {
+      var b = blocks[i]; if (b.t === 'foot') continue;
+      if (b.t === 'break') { out.push(null); continue; }
+      d = document.createElement('div');
+      if (b.half && blocks[i + 1] && blocks[i + 1].half) { d.className = 'rv-two'; d.innerHTML = '<div>' + block(b) + '</div><div>' + block(blocks[i + 1]) + '</div>'; i++; }
+      else d.innerHTML = block(b);
+      out.push(d);
+    }
+    return out;
+  }
+  function pages(doc, host) {
+    var foot = doc.blocks.filter(function (b) { return b.t === 'foot'; })[0] || { text: '', name: '' }, list = [], cur = null;
+    function add() { var p = document.createElement('div'); p.className = 'rv-page'; p.innerHTML = '<div class="rv-body"></div><div class="rv-foot"><span></span><span></span></div>'; host.appendChild(p); cur = p.firstChild; list.push(p); }
+    function over() { return cur.scrollHeight > cur.clientHeight + 1; }
+    /* A long table that runs off the sheet carries its last rows over to the next one, under the same heading. */
+    function split(n) {
+      var tb = n.querySelector('tbody'); if (!tb || n.className === 'rv-two' || tb.rows.length < 6) return null;
+      var c = n.cloneNode(true), ctb = c.querySelector('tbody'); while (ctb.firstChild) ctb.removeChild(ctb.firstChild);
+      while (tb.rows.length > 3 && over()) ctb.insertBefore(tb.rows[tb.rows.length - 1], ctb.firstChild);
+      if (over() || !ctb.rows.length) { while (ctb.firstChild) tb.appendChild(ctb.firstChild); return null; }
+      var note = n.querySelector('.rv-note'), h2 = c.querySelector('.rv-sec h2'), sp = c.querySelector('.rv-sec span');
+      if (note) note.parentNode.removeChild(note); if (h2) h2.textContent += ' (continued)'; if (sp) sp.parentNode.removeChild(sp);
+      return c;
+    }
+    function place(n) {
+      cur.appendChild(n); if (!over()) return;
+      var rest = split(n); if (rest) { add(); place(rest); return; }
+      if (cur.children.length > 1) { cur.removeChild(n); add(); place(n); }
+    }
+    add();
+    nodes(doc.blocks).forEach(function (n) { if (n === null) { if (cur.children.length) add(); return; } place(n); });
+    list.forEach(function (p, i) { var f = p.lastChild.children; f[0].textContent = foot.text; f[1].textContent = foot.name + ', page ' + (i + 1) + ' of ' + list.length; });
+    center(host);
+    return list.length;
+  }
+  /* The number inside a tier circle. Text set by the browser sits where the typeface's line puts it, which for these numerals is above the
+     middle (and a PDF capture places it differently again). So the number is drawn: its ink is measured and put in the exact middle. */
+  function center(root) {
+    [].forEach.call((root || document).querySelectorAll('[data-n] > canvas'), function (cv) {
+      var d = cv.parentNode, W = d.clientWidth, H = d.clientHeight; if (!W || !H) return;
+      var cs = getComputedStyle(d), font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily, txt = d.getAttribute('data-n'), k = 4;
+      var go = function () {
+        cv.width = W * k; cv.height = H * k; var c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H);
+        c.font = font; c.fillStyle = cs.color; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+        var m = c.measureText(txt), x = W / 2 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, y = H / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+        c.fillText(txt, x, y);
+      };
+      go();
+      try { if (document.fonts && !document.fonts.check(font)) document.fonts.load(font).then(function () { if (cv.isConnected) go(); }, function () {}); } catch (x) {}
+    });
+  }
+  function fit() { var w = el('rv_pages'); if (!w) return; var z = Math.min(1, (el('rv_scroll').clientWidth - 24) / 816); w.style.zoom = z > 0 ? z : 1; }
+
+  /* ---------------------------------------------------------------- the viewer */
+  function show(title, tools) { el('rv_title').textContent = title; el('rv_tools').innerHTML = tools || ''; el('rv_over').hidden = false; document.body.style.overflow = 'hidden'; }
+  function close() { if (S.busy) return; el('rv_over').hidden = true; el('rv_scroll').innerHTML = ''; document.body.style.overflow = ''; S.doc = null; }
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !el('rv_over').hidden) close(); });
+  function wait(msg) { el('rv_scroll').innerHTML = '<div class="rv-msg"><div class="skel"><i></i><i></i><i></i></div><div class="mt-3">' + e(msg) + '</div></div>'; }
+  function oops(x) { el('rv_scroll').innerHTML = '<div class="rv-msg text-danger"><b>' + e((x && x.message) || 'Something went wrong') + '</b></div>'; }
+  function range() { return S.preset === 'custom' ? { from: S.from, to: S.to } : { preset: S.preset }; }
+  function gen(kind, q) {
+    if (S.preset === 'custom' && (!S.from || !S.to)) { say('Choose the first and last date.', true); return; }
+    var a = range(); Object.keys(q || {}).forEach(function (k) { a[k] = q[k]; }); if (S.hifz) a.hifz = true;
+    show('Building the report', ''); wait('Working out the report. A whole campus can take a few seconds.');
+    call('rpReport', [kind, a], function (doc) { S.last = { kind: kind, q: a }; paper(doc, S.opt && S.opt.canSave); }, oops);
+  }
+  /* Puts a report on the screen. keep: offer Save To Archive (a report opened from the archive is already there). */
+  function paper(doc, keep) {
+    S.doc = doc;
+    show(doc.title, (keep ? '<button id="rv_keep" class="btn btn-outline-dark btn-sm" onclick="RPT.keep()" title="Keeps this report as it stands today. Later changes do not alter it.">Save To Archive</button>' : '') + '<button id="rv_pdf" class="btn btn-dark btn-sm" onclick="RPT.pdf()">Download PDF</button>');
+    if (el('rv_scroll').clientWidth < 700) flow(doc);                         // a phone: one readable column; the PDF is still made of full sheets
+    else { el('rv_scroll').innerHTML = '<div id="rv_pages"></div>'; pages(doc, el('rv_pages')); fit(); }
+    if (doc.saved) { var n = document.createElement('div'); n.className = 'rv-kept'; n.textContent = 'Saved to the archive by ' + doc.saved.by + ' on ' + when(doc.saved.at) + '. It shows the figures as they stood then.'; el('rv_scroll').insertBefore(n, el('rv_scroll').firstChild); }
+    el('rv_scroll').scrollTop = 0;
+  }
+  function keep() {
+    var b = el('rv_keep'); if (!S.last || !b || b.disabled) return; b.disabled = true; b.textContent = 'Saving';
+    call('rpArchiveSave', [S.last.kind, S.last.q], function () { b.textContent = 'Saved To Archive'; S.arch = null; say('Saved to the archive'); }, function (x) { b.disabled = false; b.textContent = 'Save To Archive'; say(x.message, true); });
+  }
+  function flow(doc) {
+    var h = document.createElement('div'); h.className = 'rv-flow';
+    nodes(doc.blocks).forEach(function (n) { if (n) { n.style.marginBottom = '4px'; h.appendChild(n); } });
+    var f = doc.blocks.filter(function (b) { return b.t === 'foot'; })[0]; if (f) { var d = document.createElement('div'); d.className = 'rv-foot'; d.textContent = f.text; h.appendChild(d); }
+    el('rv_scroll').innerHTML = ''; el('rv_scroll').appendChild(h); el('rv_scroll').scrollTop = 0; center(h);
+  }
+  function lib(src, test, cb) { if (test()) return cb(); var s = document.createElement('script'); s.src = src; s.onload = function () { cb(); }; s.onerror = function () { cb(new Error('The PDF tools could not be loaded. Check your internet connection and try again.')); }; document.head.appendChild(s); }
+  function pdf() {
+    if (!S.doc || S.busy) return; var btn = el('rv_pdf'), stage = null, name = S.doc.title.replace(/[^\w ,.-]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
+    if (!document.querySelector('#rv_pages .rv-page')) {                      // the phone view has no sheets on screen: lay them out off to the side
+      stage = document.createElement('div'); stage.style.cssText = 'position:absolute;left:-10000px;top:0;width:816px'; stage.innerHTML = '<div id="rv_pages"></div>'; document.body.appendChild(stage); pages(S.doc, stage.firstChild);
+    }
+    var list = [].slice.call(document.querySelectorAll('#rv_pages .rv-page'));
+    var done = function (x) { S.busy = false; if (stage && stage.parentNode) stage.parentNode.removeChild(stage); if (btn) { btn.disabled = false; btn.textContent = 'Download PDF'; } if (x) say(x.message || String(x), true); };
+    S.busy = true; if (btn) { btn.disabled = true; btn.textContent = 'Preparing the PDF'; }
+    lib('/vendor/html2canvas.min.js', function () { return !!window.html2canvas; }, function (x1) {
+      if (x1) return done(x1);
+      lib('/vendor/jspdf.umd.min.js', function () { return !!(window.jspdf && window.jspdf.jsPDF); }, function (x2) {
+        if (x2) return done(x2);
+        var out = new window.jspdf.jsPDF({ unit: 'pt', format: 'letter', compress: true }), i = 0;
+        (function next() {
+          if (i >= list.length) { try { out.save(name); } catch (x) { return done(x); } say('The PDF was saved'); return done(); }
+          if (btn) btn.textContent = 'Page ' + (i + 1) + ' of ' + list.length;
+          window.html2canvas(list[i], { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: 1200, onclone: function (d) { var w = d.getElementById('rv_pages'); if (w) w.style.zoom = 1; [].forEach.call(d.querySelectorAll('.rv-page'), function (p) { p.style.boxShadow = 'none'; p.style.margin = '0'; }); } })
+            .then(function (cv) { if (i) out.addPage(); out.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 612, 792); i++; setTimeout(next, 30); }, done);
+        })();
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- the Generate Reports page
+     One card. Pick the campus (when there is more than one), then one of four tiles: the whole campus, a year, a class or a student.
+     Choosing from a list builds the report at once, so nothing needs a second click and nothing is spread over the page. */
+  function host() { return el('rp_gen'); }
+  function open() {
+    if (!host()) return; if (S.opt) return draw();
+    host().innerHTML = '<div class="skel"><i></i><i></i><i></i></div>';
+    call('rpOptions', [], function (o) { S.opt = o; S.ci = 0; draw(); }, function (x) { S.none = x.message; host().innerHTML = '<div class="rv-card"><b>' + e(x.message) + '</b></div>'; });
+  }
+  function setRange(k) { S.preset = k; draw(); }
+  function nice(d) { var p = String(d).split('-'); return (+p[2]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] + ' ' + p[0]; }
+  function groups(list, by, opt) { var ys = [], h = ''; list.forEach(function (x) { if (ys.indexOf(x[by]) < 0) ys.push(x[by]); }); ys.forEach(function (y) { h += '<optgroup label="' + e(y) + '">' + list.filter(function (x) { return x[by] === y; }).map(opt).join('') + '</optgroup>'; }); return h; }
+  function draw() {
+    var o = S.opt, h = '', pre = o.presets.filter(function (p) { return p.k === S.preset; })[0], ci = Math.min(S.ci || 0, Math.max(o.campuses.length - 1, 0)), c = o.campuses[ci];
+    h += '<div class="rv-pills">' + o.presets.map(function (p) { return '<button class="rv-pill' + (S.preset === p.k ? ' on' : '') + '" onclick="RPT.setRange(\'' + p.k + '\')">' + e(p.label) + '</button>'; }).join('') +
+      '<button class="rv-pill' + (S.preset === 'custom' ? ' on' : '') + '" onclick="RPT.setRange(\'custom\')">Custom Dates</button>';
+    if (S.preset === 'custom') h += '<input type="date" class="form-control form-control-sm" style="width:auto" value="' + e(S.from) + '" onchange="RPT.setDate(\'from\', this.value)" aria-label="First date"><span class="small mute">to</span><input type="date" class="form-control form-control-sm" style="width:auto" value="' + e(S.to) + '" onchange="RPT.setDate(\'to\', this.value)" aria-label="Last date">';
+    h += '<span class="small mute ms-1">' + (pre ? e(nice(pre.from) + ' to ' + nice(pre.to)) : 'inside the ' + e(o.year) + ' academic year') + '</span></div>';
+    if (!c) { host().innerHTML = h + '<div class="rv-card"><b>Nothing to report on yet.</b><div class="small mute">' + (o.teacher ? 'You are not on the teaching grid for any class period. Ask your Principal. They will escalate it and get it taken care of.' : 'No campus roster is in your scope.') + '</div></div>'; return; }
+    if (o.campuses.length > 1) h += '<div class="rv-tabs">' + o.campuses.map(function (x, i) { return '<button class="rv-pill' + (i === ci ? ' on' : '') + '" onclick="RPT.campus(' + i + ')">' + e(x.campus) + '</button>'; }).join('') + '</div>';
+    var stu = c.students.filter(function (x) { return S.hifz || x.year !== 'Hifz'; }), years = c.years.filter(function (y) { return y.label !== 'Hifz'; });
+    h += '<div class="rv-card"><div class="d-flex flex-wrap gap-2 align-items-baseline"><h3 class="me-auto">' + e(c.campus) + ' Campus</h3><span class="small mute">Live figures</span></div>';
+    h += '<div class="small mute rv-roster">' + (years.length ? 'On the roster: ' + years.map(function (y) { return e(y.label) + ' <b>' + y.n + '</b>'; }).join(', ') + '.' : 'No Jamia students are on the roster of this campus.') + '</div>';
+    if ((c.excused || []).length) h += '<div class="small mute">Excused days this year, left out of the counts: ' + c.excused.slice(0, 6).map(function (x) { return e((x.end > x.start ? nice(x.start) + ' to ' + nice(x.end) : nice(x.start)) + ((x.note || x.programs) ? ' (' + [x.note, x.programs ? x.programs + ' only' : ''].filter(Boolean).join(', ') + ')' : '')); }).join('; ') + (c.excused.length > 6 ? '; and ' + (c.excused.length - 6) + ' more' : '') + '.</div>';
+    h += '<div class="rv-pick">';
+    if (!o.teacher) h += '<div class="rv-tile"><b>Whole Campus</b><button class="btn btn-dark btn-sm" onclick="RPT.gen(\'campus\', { campus: RPT.c().campus })">Campus Report</button></div>';
+    if (!o.teacher && years.length) h += '<div class="rv-tile"><b>A Year</b><select class="form-select form-select-sm" aria-label="Year report" onchange="RPT.pick(\'year\', this)"><option value="">Choose a year</option>' + years.map(function (y) { return '<option value="' + e(y.grade) + '">' + e(y.label + ' (' + y.n + ')') + '</option>'; }).join('') + '</select></div>';
+    if (c.classes.length) h += '<div class="rv-tile"><b>' + (o.teacher ? 'One of Your Classes' : 'A Class') + '</b><select class="form-select form-select-sm" aria-label="Class report" onchange="RPT.pick(\'class\', this)"><option value="">Choose a class</option>' + groups(c.classes, 'year', function (k) { return '<option value="' + e(k.key) + '">' + e(k.period + (k.subject ? ': ' + k.subject : '')) + '</option>'; }) + '</select></div>';
+    h += '<div class="rv-tile"><b>' + (o.teacher ? 'One of Your Students' : 'A Student') + '</b><select class="form-select form-select-sm" aria-label="Student report" onchange="RPT.pick(\'student\', this)"><option value="">' + (stu.length ? 'Choose a student' : 'No students') + '</option>' + groups(stu, 'year', function (x) { return '<option value="' + e(x.id) + '">' + e(x.name) + '</option>'; }) + '</select></div>';
+    h += '</div><div class="rv-tools">';
+    if (o.canExam) h += '<button class="btn btn-outline-dark btn-sm" onclick="RPT.exam(' + ci + ')">Exam Scores</button>';
+    if (!o.teacher) h += '<button class="btn btn-outline-dark btn-sm" onclick="RPT.tiers(' + ci + ')">Tiers and Adjustments</button>';
+    if (o.excusedDev) h += '<button class="btn btn-outline-dark btn-sm" onclick="RPT.excused()" title="Days that are not holidays but are left out of every count. Developer only. The list is kept in Settings.">Excused Days</button>';
+    if (o.hifzOk) h += '<label class="small ms-auto" style="cursor:pointer"><input type="checkbox" class="form-check-input me-1"' + (S.hifz ? ' checked' : '') + ' onchange="RPT.hifz(this.checked)">Include Hifz students</label>';
+    h += '</div></div><div class="small mute mt-2">Attendance and what was filled in follow the dates above. Points and tiers are always for the ' + e(o.year) + ' year so far, from ' + e(o.source) + ' for the Islamic Curriculum. Every figure is worked out at the moment a report is opened, from what has been entered in the portal.</div>';
+    host().innerHTML = h;
+  }
+  function pick(kind, sel) {
+    var v = sel.value; if (!v) return; sel.value = '';
+    gen(kind, kind === 'year' ? { campus: S.opt.campuses[S.ci || 0].campus, grade: v } : kind === 'class' ? { key: v } : { id: v });
+  }
+
+  /* ---------------------------------------------------------------- exam scores
+     One column for each class of the year (its period name, or its subject): the columns come from the teaching grid and cannot be added here.
+     A student whose tier or score was adjusted is locked until the adjustment is removed, so the two can never disagree. */
+  function exam(ci, grade, sem) {
+    var c = S.opt.campuses[ci], years = c.years.filter(function (y) { return y.label !== 'Hifz'; }); if (!years.length) { say('There is no year to enter scores for.', true); return; }
+    grade = grade || years[0].grade; sem = sem || '1';
+    show('Exam Scores, ' + c.campus, ''); wait('Opening the scores');
+    call('rpExamGet', [c.campus, grade, sem], function (d) { S.exam = { ci: ci, d: d, years: years }; drawExam(); }, oops);
+  }
+  function drawExam() {
+    var x = S.exam, d = x.d, locked = d.students.filter(function (st) { return st.locked; }).length;
+    var h = '<div class="rv-panel"><div class="d-flex flex-wrap gap-2 align-items-center mb-2"><b class="me-auto">Final examination scores, ' + e(d.academicYear) + '</b>' +
+      '<select class="form-select form-select-sm" style="width:auto" onchange="RPT.exam(' + x.ci + ', this.value, \'' + d.sem + '\')">' + x.years.map(function (y) { return '<option value="' + e(y.grade) + '"' + (y.grade === d.grade ? ' selected' : '') + '>' + e(y.label) + '</option>'; }).join('') + '</select>' +
+      '<select class="form-select form-select-sm" style="width:auto" onchange="RPT.exam(' + x.ci + ', RPT.examGrade(), this.value)"><option value="1"' + (d.sem === '1' ? ' selected' : '') + '>Semester 1</option><option value="2"' + (d.sem === '2' ? ' selected' : '') + '>Semester 2</option></select></div>';
+    if (!d.cols.length) { el('rv_scroll').innerHTML = h + '<div class="rv-warn"><b>No class is on the teaching grid for ' + e(d.year) + ' in Semester ' + e(d.sem) + '.</b> The columns here are the classes of that year. Add the subjects on the teaching grid (Roles &amp; Users), give each period its name there, then come back.</div></div>'; return; }
+    h += '<div class="small mute mb-2">One column for each class of this year, named as on the teaching grid. Type each student\'s score; leave a box empty when there is no score. The Islamic Curriculum points (out of 600) are worked out from these by themselves: both semesters entered, the average of the two; one entered, that one alone.' + (locked ? ' <b>' + locked + (locked === 1 ? ' student is' : ' students are') + ' locked</b> because their tier or score was adjusted: remove the adjustment under Tiers and Adjustments to change their scores.' : '') + '</div>';
+    h += '<div style="overflow:auto"><table class="rv-grid"><thead><tr><th>Student</th>' + d.cols.map(function (c, i) { return '<th>' + e(c.name) + '<br><span class="fw-normal" style="text-transform:none;letter-spacing:0">' + e(c.period) + ', out of </span><input type="number" min="1" class="form-control form-control-sm d-inline-block" style="width:64px" value="' + c.outOf + '" data-out="' + i + '"' + (d.canEdit ? '' : ' disabled') + '></th>'; }).join('') + '</tr></thead><tbody>';
+    d.students.forEach(function (st, r) {
+      h += '<tr' + (st.locked ? ' title="Adjusted under Tiers and Adjustments. Remove the adjustment to change these scores."' : '') + '><td>' + e(st.name) + (st.locked ? ' <span class="rv-adj">Adjusted, locked</span>' : '') + '</td>' + d.cols.map(function (c, i) { var v = st.scores[c.id]; return '<td><input type="number" min="0" step="any" class="form-control form-control-sm" data-r="' + r + '" data-c="' + i + '" value="' + (v === null || v === undefined ? '' : v) + '"' + (st.locked || !d.canEdit ? ' disabled' : '') + '></td>'; }).join('') + '</tr>';
+    });
+    if (!d.students.length) h += '<tr><td colspan="' + (d.cols.length + 1) + '" class="mute">No student is on the roster for this year.</td></tr>';
+    h += '</tbody></table></div><div class="d-flex flex-wrap gap-2 align-items-center mt-3"><span class="small mute">A column missing or named wrongly? It is changed on the teaching grid, not here.</span>' +
+      (d.canEdit ? '<button id="rv_exsave" class="btn btn-dark btn-sm ms-auto" onclick="RPT.examSave()">Save Scores</button>' : '<span class="small mute ms-auto">Your role can view these scores but not change them.</span>') + '</div></div>';
+    el('rv_scroll').innerHTML = h;
+  }
+  function examSave() {
+    var d = S.exam.d, scores = {}, btn = el('rv_exsave');
+    [].forEach.call(el('rv_scroll').querySelectorAll('[data-out]'), function (i) { d.cols[+i.dataset.out].outOf = i.value === '' ? '' : +i.value; });
+    [].forEach.call(el('rv_scroll').querySelectorAll('[data-r]'), function (i) { d.students[+i.dataset.r].scores[d.cols[+i.dataset.c].id] = i.value === '' ? null : +i.value; });
+    d.students.forEach(function (st) { if (!st.locked) scores[st.id] = st.scores; });
+    btn.disabled = true; btn.textContent = 'Saving';
+    call('rpExamSave', [{ campus: d.campus, grade: d.grade, sem: d.sem, cols: d.cols.map(function (c) { return { id: c.id, outOf: c.outOf }; }), scores: scores }],
+      function (r) { btn.disabled = false; btn.textContent = 'Save Scores'; say('Saved ' + r.saved + (r.saved === 1 ? ' score' : ' scores') + '. Those students see their tier as it now stands' + (r.locked ? '. ' + r.locked + ' locked by an adjustment were left as they were' : '')); },
+      function (x) { btn.disabled = false; btn.textContent = 'Save Scores'; say(x.message, true); });
+  }
+
+  /* ---------------------------------------------------------------- tiers and adjustments
+     Each line shows what the portal works out and, when it was adjusted, what stands instead. Saving changes that one line only:
+     the student's boxes are held while it is being worked out, and the rest of the list stays as it is. */
+  function tiers(ci) {
+    var c = S.opt.campuses[ci]; show('Tiers and Adjustments, ' + c.campus, ''); wait('Working out the tiers');
+    call('rpTiers', [c.campus], function (d) { S.tiers = { ci: ci, d: d, open: '', busy: {} }; drawTiers(); }, oops);
+  }
+  function both(calc, now, changed, max) {
+    var f = function (v) { return v === null || v === undefined ? 'not entered' : num(v); };
+    return changed ? '<span class="rv-old">' + f(calc) + '</span><span class="rv-new">' + f(now) + '</span>' : (calc === null || calc === undefined ? '<span class="mute">not entered</span>' : num(calc));
+  }
+  function tierRow(r, i, d, x) {
+    var a = r.adj || {}, has = function (k) { return a[k] !== null && a[k] !== undefined; }, busy = !!x.busy[r.id], tierSet = !!r.adj && has('tier');
+    var h = '<tr data-row="' + i + '"' + (busy ? ' class="rv-lock"' : '') + '><td>' + e(r.name) + (r.need ? ' <span class="rv-need">Needs exception</span>' : '') + '</td><td>' + e(r.year) + '</td>' +
+      ['ic', 'ac', 'pd', 'bc'].map(function (k) { return '<td>' + both(r.calc[k], r[k], !!r.adj && has(k)) + '</td>'; }).join('') +
+      '<td>' + (r.calc.kind === 'pending' && r.kind === 'pending' ? '<span class="mute">pending</span>' : both(r.calc.tcs, r.tcs, !!r.adj && Math.round(r.calc.tcs) !== Math.round(r.tcs))) + '</td><td>' +
+      (r.adj && r.calc.label !== r.label ? '<span class="rv-tp p' + tcls(r.calc.tier) + '" style="opacity:.6;text-decoration:line-through">' + e(r.calc.label) + '</span> ' : '') + '<span class="rv-tp p' + tcls(r.tier) + '">' + e(r.label) + '</span>' + (r.adj ? ' <span class="rv-adj">Adjusted</span>' : '') +
+      '<div class="small mute">' + e(busy ? 'Working it out' : r.adj ? (r.calc.why ? 'Worked out: ' + r.calc.why + ' ' : '') + (a.note ? 'Note: ' + a.note : '') : r.why || '') + '</div></td><td class="text-end">' + (d.canAdjust ? '<button class="btn btn-outline-dark btn-sm" onclick="RPT.adjOpen(' + i + ')"' + (busy ? ' disabled' : '') + '>' + (r.adj ? 'Change' : 'Adjust') + '</button>' : '') + '</td></tr>';
+    if (x.open === r.id && !busy) {
+      var v = function (k) { return has(k) ? a[k] : ''; };
+      h += '<tr data-form="' + i + '"><td colspan="9" style="background:var(--soft)"><div class="d-flex flex-wrap gap-2 align-items-end">' +
+        '<label class="small">Tier <span class="mute">(worked out: ' + e(r.calc.label) + ')</span><select id="rv_a_tier" class="form-select form-select-sm"><option value="">As worked out</option>' + [4, 3, 2, 1, 0].map(function (n) { return '<option value="' + n + '"' + (a.tier === n ? ' selected' : '') + '>' + (n ? 'Tier ' + n + ', ' + TN[n] : 'No tier') + '</option>'; }).join('') + '</select></label>' +
+        [['ic', 'Islamic', 600], ['ac', 'Academic', 360], ['pd', 'Development', 180], ['bc', 'Conduct', 60]].map(function (k) { var c = r.calc[k[0]]; return '<label class="small">' + k[1] + ', of ' + k[2] + ' <span class="mute">(worked out: ' + (c === null || c === undefined ? 'not entered' : Math.round(c)) + ')</span><input id="rv_a_' + k[0] + '" type="number" min="0" max="' + k[2] + '" step="any" class="form-control form-control-sm" placeholder="keep ' + (c === null || c === undefined ? 'as is' : Math.round(c)) + '" value="' + v(k[0]) + '"></label>'; }).join('') +
+        '<label class="small flex-grow-1">Why (kept with the adjustment, not shown to the student)<input id="rv_a_note" class="form-control form-control-sm" maxlength="400" value="' + e(a.note || '') + '"></label>' +
+        '<button class="btn btn-dark btn-sm" onclick="RPT.adjSave(' + i + ', false)">Save Adjustment</button>' + (r.adj ? '<button class="btn btn-outline-danger btn-sm" onclick="RPT.adjSave(' + i + ', true)">Remove Adjustment</button>' : '') + '</div>' +
+        '<div class="small mute mt-1">Leave a box empty to keep what the portal works out. While an adjustment stands, this student\'s exam scores are locked.' + (r.adj ? ' Last changed by ' + e(a.by) + (a.at ? ', ' + e(a.at) : '') + '.' : '') + '</div></td></tr>';
+    }
+    return h;
+  }
+  function drawTiers() {
+    var x = S.tiers, d = x.d, need = d.rows.filter(function (r) { return r.need; }).length, top = el('rv_scroll').scrollTop;
+    var h = '<div class="rv-panel"><div class="d-flex flex-wrap gap-2 align-items-start mb-2"><div class="me-auto"><b>' + e(d.campus) + ' Campus, ' + e(d.year) + '</b><div class="small mute">The tier each student stands at for the year so far, worked out now from what has been entered. ' + (need ? need + (need === 1 ? ' student is' : ' students are') + ' held at Bronze by the 90% attendance rule and can be given an exception. ' : '') + 'Where a line was adjusted, the figure worked out is struck through and the adjusted one stands beside it. The student is told it was adjusted.</div></div>' +
+      '</div>' +
+      '<div style="overflow:auto"><table class="rv-grid"><thead><tr><th>Student</th><th>Year</th><th>Islamic</th><th>Academic</th><th>Development</th><th>Conduct</th><th>Composite</th><th>Tier</th><th></th></tr></thead><tbody id="rv_trows">';
+    d.rows.forEach(function (r, i) { h += tierRow(r, i, d, x); });
+    el('rv_scroll').innerHTML = h + '</tbody></table></div></div>'; el('rv_scroll').scrollTop = top;
+  }
+  function adjOpen(i) { var r = S.tiers.d.rows[i]; S.tiers.open = S.tiers.open === r.id ? '' : r.id; drawTiers(); }
+  function adjSave(i, remove) {
+    var x = S.tiers, r = x.d.rows[i], g = function (k) { return remove ? '' : el('rv_a_' + k).value; }, q = { id: r.id, tier: g('tier'), ic: g('ic'), ac: g('ac'), pd: g('pd'), bc: g('bc'), note: g('note') };
+    if (!remove && !q.note.trim() && (q.tier !== '' || q.ic !== '' || q.ac !== '' || q.pd !== '' || q.bc !== '')) { say('Add a short note saying why.', true); return; }
+    x.busy[r.id] = 1; drawTiers();                                               // this student's boxes are held; every other line stays usable
+    call('rpAdjustSave', [q], function (res) {
+      delete x.busy[r.id]; if (res.row) x.d.rows[i] = res.row; if (x.open === r.id) x.open = '';
+      if (S.tiers === x && !el('rv_over').hidden) drawTiers();
+      say(res.removed ? r.name + ': the adjustment was removed' : r.name + ': adjusted. The student sees it now');
+    }, function (err) { delete x.busy[r.id]; if (S.tiers === x && !el('rv_over').hidden) drawTiers(); say(err.message, true); });
+  }
+
+  /* ---------------------------------------------------------------- a student's own overview, and the tier in the top-left card */
+  function mineDoc(d) {
+    var b = [{ t: 'hero', kind: 'My Overview', title: d.name, sub: d.campus + ' Campus, ' + d.year, range: 'This year so far', dates: 'Worked out now', year: d.academicYear,
+      tier: { n: d.tier.n, kind: d.tier.kind, label: d.tier.label, sub: d.hifz ? d.tier.why : 'for the ' + d.academicYear + ' year so far', adjusted: d.tier.adjusted, why: d.tier.why } }];
+    if (!d.hifz) b.push({ t: 'scale', tcs: d.tcs, tier: d.tier.n, kind: d.tier.kind, next: d.tier.next, why: d.tier.why, adjusted: d.tier.adjusted, note: '' });
+    b.push({ t: 'gauges', title: 'The four programs', sub: 'points earned this year, of the points each one carries', items: d.gauges });
+    if (d.rules && d.rules.length) b.push({ t: 'rules', title: 'Tier rules checked', items: d.rules });
+    b.push({ t: 'foot', text: 'Worked out from what has been entered in the portal up to this moment.', name: d.name });
+    return { title: 'My Overview', blocks: b, data: { tier: d.tier, tcs: d.tcs, adjusted: d.tier.adjusted, hifz: d.hifz } };
+  }
+  function badge(me) {
+    var box = el('whoami'); if (!box || !me || me.rowScope !== 'own' || me.alumni || (me.isOwner && !me.previewing)) return;
+    var paint = function (doc) {
+      S.mine = doc; var old = box.querySelector('.tierbtn'); if (old) old.remove(); if (!doc || !doc.data || !doc.data.tier) return;
+      var t = doc.data.tier, b = document.createElement('button'); b.type = 'button'; b.className = 'tierbtn'; b.title = 'My Overview'; b.onclick = mine;
+      b.innerHTML = '<span class="d rv-t' + tcls(t.n) + '" style="display:block" data-n="' + (t.kind === 'hifz' ? 'H' : t.kind === 'pending' ? '?' : t.n || '0') + '"><canvas></canvas></span><span>' + e(t.label) + (doc.data.adjusted ? ' (adjusted)' : '') + '<small>' + (t.kind === 'hifz' ? 'My Overview' : num(doc.data.tcs) + ' of 1,200. Open My Overview') + '</small></span>';
+      box.appendChild(b); box.classList.add('tiered'); center(b);
+    };
+    /* Asked from the server every time the portal opens, so an adjustment or a mark entered a minute ago is what the student sees.
+       Nothing about the tier is kept in the browser. */
+    api('rpMine').then(function (d) { paint(d ? mineDoc(d) : null); if (d && !el('rv_over').hidden && el('rv_title').textContent === 'My Overview') flow(S.mine); }, function () {});
+  }
+  function mine() {
+    if (!S.mine) return; show('My Overview', ''); flow(S.mine);
+    api('rpMine').then(function (d) { if (!d) return; S.mine = mineDoc(d); if (!el('rv_over').hidden && el('rv_title').textContent === 'My Overview') flow(S.mine); }, function () {});
+  }
+  window.addEventListener('resize', fit);
+  /* ---------------------------------------------------------------- the archive
+     Reports saved with Save To Archive, kept as they stood that day. Principals and above see their campuses; a teacher sees his own. */
+  var KIND = { campus: 'Campus', year: 'Year', 'class': 'Class', student: 'Student' };
+  function when(s) { var m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String(s || '')); if (!m) return String(s || ''); var h = +m[2]; return nice(m[1]) + ', ' + ((h + 11) % 12 + 1) + ':' + m[3] + (h < 12 ? ' AM' : ' PM'); }
+  function archOpen(again) {
+    var box = el('rp_arch'); if (!box) return; if (S.arch && !again) return archDraw();
+    if (!S.arch) box.innerHTML = '<div class="skel"><i></i><i></i><i></i></div>';
+    var f = S.af, mark = (S.archAsk = (S.archAsk || 0) + 1);
+    call('rpArchiveList', [{ campus: f.campus, kind: f.kind, search: f.search }], function (d) { if (mark !== S.archAsk) return; S.arch = d; archDraw(); }, function (x) { box.innerHTML = '<div class="rv-card"><b>' + e(x.message) + '</b></div>'; });
+  }
+  function archDraw() {
+    var d = S.arch, f = S.af, box = el('rp_arch'), had = document.activeElement && document.activeElement.id === 'rp_asearch';
+    var h = '<div class="rv-afilter">' + (d.campuses.length > 1 ? '<select class="form-select form-select-sm" aria-label="Campus" onchange="RPT.archSet(\'campus\', this.value)"><option value="">All campuses</option>' + d.campuses.map(function (c) { return '<option' + (f.campus === c ? ' selected' : '') + '>' + e(c) + '</option>'; }).join('') + '</select>' : '') +
+      '<select class="form-select form-select-sm" aria-label="Kind of report" onchange="RPT.archSet(\'kind\', this.value)"><option value="">Every kind</option>' + Object.keys(KIND).map(function (k) { return '<option value="' + k + '"' + (f.kind === k ? ' selected' : '') + '>' + KIND[k] + ' reports</option>'; }).join('') + '</select>' +
+      '<input id="rp_asearch" type="search" class="form-control form-control-sm" placeholder="Search by name" aria-label="Search the archive" value="' + e(f.search) + '" oninput="RPT.archFind(this.value)"></div>';
+    if (!d.rows.length) h += '<div class="rv-card"><b>' + (f.campus || f.kind || f.search ? 'No saved report matches.' : 'No report has been saved yet.') + '</b><div class="small mute">' + (d.canSave ? 'Open a report under Generate Reports and press Save To Archive. It is kept here exactly as it stood that day.' : 'Reports saved to the archive appear here.') + '</div></div>';
+    else {
+      h += '<div class="rv-alist">' + d.rows.map(function (r) {
+        return '<div class="rv-arow"><button type="button" class="rv-aopen" onclick="RPT.archView(' + r.id + ')"><span class="rv-akind k-' + e(r.kind) + '">' + (KIND[r.kind] || '') + '</span><span class="rv-aname"><b>' + e(r.subject || r.title) + '</b><small>' + e([r.range, r.year, d.campuses.length > 1 ? r.campus : '', r.islamic ? 'Islamic Studies only' : ''].filter(Boolean).join(', ')) + '</small></span>' +
+          '<span class="rv-awho">Saved ' + e(when(r.at)) + '<small>by ' + e(r.by) + '</small></span></button>' + (r.canDelete ? '<button type="button" class="btn btn-outline-danger btn-sm" onclick="RPT.archDrop(' + r.id + ')" aria-label="Remove ' + e(r.title) + ' from the archive">Remove</button>' : '') + '</div>';
+      }).join('') + '</div><div class="small mute mt-2">' + d.rows.length + (d.rows.length === 1 ? ' saved report' : ' saved reports') + (d.more ? '. Showing the newest 300: narrow the list to find an older one.' : '.') + (d.own ? ' You see the reports you saved yourself.' : '') + '</div>';
+    }
+    box.innerHTML = h; if (had) { var i = el('rp_asearch'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  }
+  function archView(id) { show('Opening the report', ''); wait('Opening the saved report'); call('rpArchiveGet', [id], function (doc) { S.last = null; paper(doc, false); }, oops); }
+  function archDrop(id) {
+    var r = (S.arch.rows || []).filter(function (x) { return x.id === id; })[0]; if (!r) return;
+    JTM.confirm('Remove "' + r.title + '" from the archive? It cannot be brought back. The figures it was made from are not touched.', { title: 'Remove Saved Report', ok: 'Remove', danger: true }).then(function (yes) {
+      if (!yes) return;
+      call('rpArchiveDelete', [id], function () { S.arch.rows = S.arch.rows.filter(function (x) { return x.id !== id; }); archDraw(); say('Removed from the archive'); });
+    });
+  }
+  var findT = 0;
+  function archFind(v) { S.af.search = v; clearTimeout(findT); findT = setTimeout(function () { archOpen(true); }, 350); }
+
+  /* ---------------------------------------------------------------- page 9 */
+  function tab(t) {
+    S.tab = t; var g = el('rp_gen'), a = el('rp_arch'); if (!g) return;
+    g.hidden = t !== 'gen'; a.hidden = t !== 'arch';
+    el('rp_t_gen').className = 'rp-sub' + (t === 'gen' ? ' on' : ''); el('rp_t_arch').className = 'rp-sub' + (t === 'arch' ? ' on' : '');
+    el('rp_t_gen').setAttribute('aria-selected', t === 'gen'); el('rp_t_arch').setAttribute('aria-selected', t === 'arch');
+    if (t === 'gen') open(); else archOpen(false);
+  }
+  JTM.page(9, {
+    mount: function (pg) {
+      pg.innerHTML = '<div class="mb-3"><h2 class="mb-0" style="font-size:1.5rem">Progress Reports</h2><div class="small mute">Generate a report for a campus, a year, a class or a student, enter exam scores, and keep reports in the archive.</div></div>' +
+        '<div class="rp-subs" role="tablist"><button type="button" role="tab" id="rp_t_gen" class="rp-sub on" onclick="RPT.tab(\'gen\')">Generate Reports</button><button type="button" role="tab" id="rp_t_arch" class="rp-sub" onclick="RPT.tab(\'arch\')">Archive</button></div>' +
+        '<div id="rp_gen"></div><div id="rp_arch" hidden></div>';
+    },
+    open: function () { tab(S.tab); },
+    warm: function () { if (!S.opt) api('rpOptions').then(function (o) { if (!S.opt) { S.opt = o; S.ci = 0; } }, function () {}); }
+  });
+  window.RPT = { open: open, gen: gen, pdf: pdf, close: close, setRange: setRange, setDate: function (k, v) { S[k] = v; }, pick: pick, keep: keep, tab: tab, archSet: function (k, v) { S.af[k] = v; archOpen(true); }, archFind: archFind, archView: archView, archDrop: archDrop, campus: function (i) { S.ci = i; draw(); }, hifz: function (on) { S.hifz = !!on; draw(); },
+    c: function (i) { return S.opt.campuses[i === undefined ? (S.ci || 0) : i]; }, exam: exam, examSave: examSave, examGrade: function () { return S.exam.d.grade; }, tiers: tiers, adjOpen: adjOpen, adjSave: adjSave, badge: badge, mine: mine, center: center,
+    stale: function () { S.opt = null; },                                              // the excused days changed in Settings: the page asks again when it is next opened
+    excused: function () {                                                             // the list lives in Settings, beside the holidays
+      close(); window.go(3);
+      var n = 0, t = setInterval(function () { var x = document.getElementById('exc_card'); if (x && !x.hidden && x.offsetParent) { clearInterval(t); x.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else if (++n > 60) clearInterval(t); }, 150);
+    } };
+  if (window.ME) badge(window.ME);
+})();
+</script>

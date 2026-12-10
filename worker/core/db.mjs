@@ -162,6 +162,12 @@ export const MIGRATIONS = [
     `CREATE TABLE tier_adjust (year TEXT NOT NULL, student_id INTEGER NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, tier INTEGER, ic REAL, ac REAL, pd REAL, bc REAL, note TEXT NOT NULL DEFAULT '', by_name TEXT NOT NULL DEFAULT '',
        at TEXT NOT NULL DEFAULT '', PRIMARY KEY (year, student_id))`,
     `CREATE INDEX tier_adjust_campus ON tier_adjust(campus, year)`
+  ] },
+  { v: 8, sql: [
+    // the report archive: a report kept exactly as it stood on the day it was saved
+    `CREATE TABLE report_archive (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, ref TEXT NOT NULL DEFAULT '', subject TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, range_label TEXT NOT NULL DEFAULT '',
+       d_from TEXT NOT NULL DEFAULT '', d_to TEXT NOT NULL DEFAULT '', mode TEXT NOT NULL DEFAULT 'full', year TEXT NOT NULL DEFAULT '', doc TEXT NOT NULL, saved_by TEXT NOT NULL DEFAULT '' COLLATE NOCASE, saved_name TEXT NOT NULL DEFAULT '', saved_at TEXT NOT NULL)`,
+    `CREATE INDEX report_archive_campus ON report_archive(campus, saved_at)`
   ] }
 ];
 
@@ -219,6 +225,7 @@ export const TABLE_NOTES = {
   missed_log: { about: 'Campus Status: attendance that was due, was never entered, and is now more than a month old.', guard: 'log' },
   att_roll: { about: 'Reports: each student\'s attendance counted month by month (kind isl a class period, ac Academic Coursework, pd a Personal Development kind). Worked out again by the portal whenever attendance is saved, so changing it by hand does not last.', guard: 'system' },
   exam_scores: { about: 'Reports: final examination scores, one line per student, semester and class.' },
+  report_archive: { about: 'Reports: a report saved to the archive, kept exactly as it stood on the day it was saved. doc holds the whole report.' },
   tier_adjust: { about: 'Reports: a tier or a score set by the administration for one student for one academic year, with the note saying why.' },
   gb_log: { about: 'Gradebook: every mark that was changed after it was first entered, and every column removed.', guard: 'log' },
   gb_history: { about: 'Gradebook: each student\'s overall result week by week, for the trend line.', guard: 'system' }
