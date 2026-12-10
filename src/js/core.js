@@ -28,6 +28,57 @@ window.tm = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }
   };
   /* A QUESTION IN THE PAGE ITSELF, instead of the browser's own grey box. -> a promise of true (the button was pressed) or false.
      o: { title, ok: the button's words, danger: a red button, type: a word that must be typed first, cancel } */
+  /* Puts the cursor in a box a moment after a card opens, unless the person has already put it in a box themselves.
+     On a slow phone the moment can be a long one, and pulling the cursor away then sends what they type into the wrong box. */
+  window.JTM.focusSoon = function (el, ms) {
+    setTimeout(function () {
+      try {
+        const a = document.activeElement;
+        if (!el || a === el || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.offsetParent !== null)) return;
+        el.focus();
+      } catch (e) {}
+    }, ms || 0);
+  };
+  /* A form that fades in takes the cursor for itself once the fade ends, which would pull it out of a box the person (or
+     focusSoon) had already put it in. This remembers the box and hands the cursor back. */
+  (function () {
+    let box = null;
+    document.addEventListener('focusin', function (e) {
+      const t = e.target; if (!t || !t.tagName) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) box = t; else if (!(t.classList && t.classList.contains('modal'))) box = null;
+    }, true);
+    document.addEventListener('shown.bs.modal', function (e) {
+      const m = e.target;
+      try { if (box && m && m.contains(box) && document.activeElement === m && box.offsetParent !== null) box.focus(); } catch (x) {}
+    });
+  })();
+  /* A form takes about a third of a second to fade in or out, and longer on a slow phone. Asked to close while it is still
+     fading in (Save pressed quickly), or to open while it is still fading out, it would do nothing at all: the form stayed
+     on screen after a save, and a second press saved the same thing twice. Now the request waits for the fade and then runs. */
+  (function () {
+    const M = window.bootstrap && window.bootstrap.Modal; if (!M || M.prototype._jtmPatient) return;
+    const hide = M.prototype.hide, show = M.prototype.show; M.prototype._jtmPatient = true;
+    M.prototype.hide = function () {
+      const self = this, el = this._element;
+      if (el && this._isShown === true && this._isTransitioning === true) {
+        self._jtmOpenNext = null;
+        if (!self._jtmCloseNext) { self._jtmCloseNext = true; el.addEventListener('shown.bs.modal', function () { if (self._jtmCloseNext) { self._jtmCloseNext = false; hide.call(self); } }, { once: true }); }
+        return;
+      }
+      self._jtmOpenNext = null;
+      return hide.call(this);
+    };
+    M.prototype.show = function (from) {
+      const self = this, el = this._element;
+      if (el && this._isShown === false && this._isTransitioning === true) {
+        const first = !self._jtmOpenNext; self._jtmOpenNext = { from: from };
+        if (first) el.addEventListener('hidden.bs.modal', function () { const o = self._jtmOpenNext; self._jtmOpenNext = null; if (o) show.call(self, o.from); }, { once: true });
+        return;
+      }
+      self._jtmCloseNext = false;
+      return show.call(this, from);
+    };
+  })();
   window.JTM.confirm = function (text, o) {
     o = o || {};
     return new Promise(function (done) {

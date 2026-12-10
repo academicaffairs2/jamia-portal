@@ -869,7 +869,7 @@
     modal('Period Name', '<div class="small mute mb-2">One name for this period, whatever subjects are in it, in both semesters. It is shown in place of the subject in attendance, lists, reports, exam scores and the gradebook.' + (subs.length > 1 ? ' This period has ' + subs.length + ' subjects, so each class shows as the name followed by its subject.' : '') + ' Leave it empty to show the subject.</div>' +
       '<input id="gb_gname" class="form-control" maxlength="60" placeholder="Type a name for this period" value="' + h(nm) + '" onkeydown="if(event.key===\'Enter\')GBK.gridSaveName(\'' + h(k) + '\')">',
       '<button class="btn btn-dark btn-sm" data-k="' + h(k) + '" onclick="GBK.gridSaveName(this.dataset.k)">Save Name</button>');
-    setTimeout(function () { var i = el('gname'); if (i) i.focus(); }, 60);
+    JTM.focusSoon(el('gname'), 60);
   }
   function gridSaveName(k) {
     var v = (el('gname') || {}).value || '';

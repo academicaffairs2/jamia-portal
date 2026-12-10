@@ -7,9 +7,9 @@
   "main": "worker/index.mjs",
   // The pages are plain HTML, CSS and JavaScript in ./src. Only addresses that start with /api/ reach the server code.
   "assets": { "directory": "./src", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
-  // The database. The id is filled in when the database is made on Cloudflare (see README).
+  // The database: portal-db on Cloudflare (made 10 Dec 2026, eastern North America).
   "d1_databases": [
-    { "binding": "DB", "database_name": "portal-db", "database_id": "00000000-0000-0000-0000-000000000000" }
+    { "binding": "DB", "database_name": "portal-db", "database_id": "2471a26e-e3de-4d70-be19-7e4b056b080d" }
   ],
   // Timed jobs (at most 5 on the free plan): every 5 minutes, and once an hour.
   "triggers": { "crons": ["*/5 * * * *", "7 * * * *"] }

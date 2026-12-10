@@ -298,7 +298,7 @@
     $i('a_cat').innerHTML = optList(gt.map(t => t.name), 'Not graded', e.category || ''); $i('a_pts').value = e.category ? (e.points || '') : '';
     clsOptions(e); clsPick(true);
     $i('a_note').textContent = e.id ? 'The updated version replaces the old post. Its original posted time is kept.' : ''; $i('a_err').hidden = true;
-    if (!S.modal) S.modal = new bootstrap.Modal(mEl(), { backdrop: 'static', keyboard: false }); S.modal.show(); setTimeout(() => $i('a_title').focus(), 250);
+    if (!S.modal) S.modal = new bootstrap.Modal(mEl(), { backdrop: 'static', keyboard: false }); S.modal.show(); JTM.focusSoon($i('a_title'), 250);
   }
   /* The class decides the rest: a class with a subject can be graded (a new post starts as Homework); a class with no subject in the
      Gradebook yet asks for the subject and is not graded; a whole year or campus asks for the campus, year and subject and is not graded. */

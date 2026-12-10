@@ -21,7 +21,7 @@
     g('h').textContent = m === 'change' ? 'Change your password' : m === 'setup' ? 'Set up the portal' : m === 'opening' ? 'Welcome' + (name ? ', ' + name : '') : 'Sign in';
     g('sub').textContent = m === 'change' ? (name ? 'Signed in as ' + name : '') : m === 'setup' ? 'This is done once. It makes the Developer account.' : m === 'opening' ? 'Opening your portal' : 'Jamia tul Madinah Portal';
     if (m === 'opening') { S.openAt = Date.now(); return; }
-    setTimeout(function () { var el = m === 'change' ? g('cur') : m === 'setup' ? g('su_code') : g('user'); if (el) { try { el.focus(); } catch (e) {} } }, 120);
+    JTM.focusSoon(m === 'change' ? (S.forced && S.lastPass ? g('new') : g('cur')) : m === 'setup' ? g('su_code') : g('user'), 120);   // never pulls the cursor out of a box the person is already typing in
   }
   function hideBootScreen() { var bs = document.getElementById('bootScreen'); if (bs) bs.style.display = 'none'; }
   function busy(btn, on, working, idle) { S.busy = on; var b = g(btn); if (b) { b.disabled = on; b.textContent = on ? working : idle; } }
@@ -108,7 +108,6 @@
     hideBootScreen();
     msg(forced ? 'Your password was set for you. Choose your own now.' : '', forced ? 'info' : '');
     show(true); mode('change');
-    if (forced && S.lastPass) setTimeout(function () { try { g('new').focus(); } catch (e) {} }, 140);
   }
   function cancelChange(ev) { if (ev) ev.preventDefault(); if (S.forced) return false; show(false); msg(''); return false; }
   function change(ev) {

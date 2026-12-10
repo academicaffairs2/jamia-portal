@@ -1,0 +1,96 @@
+# Jamia tul Madinah Portal (Cloudflare)
+
+A copy of the Jamia tul Madinah Portal that runs on Cloudflare: one Worker for the server side, one D1 database for
+the records, plain HTML, CSS and JavaScript for the pages. The Apps Script portal is not touched by anything here.
+
+`PLAN.md` is the record of the build: the decisions, the reasons, and the log. Read it before changing anything.
+
+## What is where
+
+| Folder | What it holds |
+|---|---|
+| `src/` | The pages. `index.html` is the frame; each page is a file in `src/views/`, fetched the first time it is opened |
+| `src/js/` | `core.js` (calls, files, dialogs), `shell.js` (menu, page registry), `login.js`, `theme.js`, `waves.js` |
+| `src/vendor/` | Libraries kept inside the site (calendar, PDF maker). Nothing loads from another website |
+| `worker/index.mjs` | The server's front door. It imports every module in `worker/mod/` |
+| `worker/core/` | Database and migrations (`db.mjs`), sign-in (`auth.mjs`), sessions, roles, the call gateway (`api.mjs`) |
+| `worker/mod/` | One file per area: rosters, attendance, gradebook, programs, conduct, reports, year end, alumni, resources, help, importer, database page |
+| `worker/seed/` | What a brand-new site starts with (the Help Center guide) |
+| `tools/` | One-time scripts that carried each page over from the old portal, and `check_views.py` |
+| `test/` | Server checks (`api*.mjs`) and browser walks (`ui_*.py`) |
+
+## Run it on your own computer
+
+Needs Node 20 or newer. The browser walks also need Python 3 with Playwright (`pip install playwright && playwright install chromium`).
+
+```
+npm install
+sh test/serve.sh          # a clean copy with an empty database on http://localhost:8788
+```
+
+The first visit shows the set-up screen. The secret phrase for the local copy is in `.dev.vars` (made by `serve.sh`).
+
+## Check it
+
+```
+sh test/all.sh            # every server check, each on a clean copy (about 3 minutes)
+sh test/all.sh ui         # the same, then every browser walk (about 20 minutes)
+python3 test/ui_sweep.py  # one walk by itself: run sh test/serve.sh first
+```
+
+A check that stops before its last line is reported as STOPPED, so a crash cannot look like a pass.
+`near the limit:` lines name any call that used more than 40 database statements (the free plan allows 50).
+Tests use made-up people at `@example.test` only. Never put a real person in a test.
+
+## Put it on Cloudflare (once)
+
+1. Make an empty private GitHub repository named `jamia-portal` and push this folder to it.
+2. In the Cloudflare dashboard: Workers & Pages, Create, Import a repository, choose `jamia-portal`, name the Worker `portal`.
+   The build command stays empty; the deploy command is `npx wrangler deploy`.
+3. Make the database: Storage & Databases, D1, Create, name `portal-db`. Copy its id into `wrangler.jsonc`
+   in place of the row of zeros, and push. (If the id in `wrangler.jsonc` is already a real one, this step is done.)
+4. On the Worker: Settings, Variables and Secrets, add a **Secret** named `PORTAL_SECRET`. Use a long phrase of your own,
+   keep a copy somewhere safe, and never change it afterwards: it seals every password, so changing it locks everyone out.
+5. Open the site's address. The set-up screen asks for that phrase once and makes the first account, the Developer.
+   The tables are made by themselves on that first visit (the page may say "wait" for a few seconds while it does).
+
+After that, every push to the repository's main branch publishes by itself.
+
+## Bring the old portal's set-up across
+
+Sign in as the Developer, open **Database**, choose **Bring In The Old Portal**. Copy rows out of the old settings
+workbook and rosters with their row of headings, paste, press **Check** (changes nothing), then **Bring In**.
+Keep to this order, because each step looks up what the one before it made:
+
+1. Roles, 2. Role Access, 3. Role Features, 4. People (Staff), 5. each Roster (keeps every Student ID),
+6. Alumni, 7. Holidays, 8. Periods And Teachers, 9. Gradebook Classes.
+
+- Passwords are not brought over. Set one for each person under Roles & Users; students get theirs from Rosters.
+- History (attendance, marks, evaluations, conduct scores, exam scores) is not part of this. Start the new portal at the
+  start of a term or year, or load history later as its own piece of work.
+- Do not copy the Credentials tab, the Access tab's tokens or the Bridge Token. The new portal has no use for them.
+- Real records should move only after the data-protection check is done and the Director has said so.
+
+## The free plan's limits, and how the code stays inside them
+
+| Limit | What the code does |
+|---|---|
+| 10 ms of processor time per request | Passwords are hashed slowly in the browser, not on the server. Sums are done in SQL. Files travel as text so the server never handles bytes |
+| 50 database statements per request | Bulk saves are one statement fed by `json_each(?1)`, never a loop. Largest call measured: 26 |
+| 100,000 requests a day | Pages are static files (free, not counted). One call per screen where possible |
+| D1: 5 million rows read, 100,000 written a day; 500 MB | Every list uses an index. Resource Center files: 20 MB each, 250 MB in all; bigger things go in as links |
+| 5 timed jobs | Two are used: every 5 minutes, and once an hour |
+
+If the school outgrows these, the Workers Paid plan (5 US dollars a month at the time of writing; check the current price)
+lifts the processor and statement limits, and R2 storage is the place for a larger file library. Nothing has to be rebuilt.
+
+## Rules that must be kept when changing the code
+
+- A new server call is registered with a rule: `'session'`, `'dev'`, or `[page, 'view' | 'edit']`. A call that changes
+  anything is marked `write`, so it is refused while someone is being previewed.
+- No loop of database statements. No reading of file bytes on the server.
+- Migrations are only ever added to the end of `MIGRATIONS` in `worker/core/db.mjs`. Never edit one that has run.
+- Wording: "Jamia tul Madinah"; "1st Year" for Islamic Studies classes; buttons in Title Case; no mention of sheets,
+  workbooks or deploys anywhere a person can read.
+- Student records are handled with the same care a school gives them under FERPA: least access, every Developer
+  change on the Database page is recorded and can be undone, password hashes and file contents are sealed from that page.

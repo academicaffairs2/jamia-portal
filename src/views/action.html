@@ -178,7 +178,7 @@
     g('title').value = ''; g('bodyf').value = ''; g('due').value = ''; g('err').hidden = true;
     S.busy = false; g('go').disabled = false; toChanged();
     if (!S.mc) S.mc = new bootstrap.Modal(g('m'), { backdrop: 'static', keyboard: false });
-    S.mc.show(); setTimeout(function () { g('title').focus(); }, 250);
+    S.mc.show(); JTM.focusSoon(g('title'), 250);
   }
   function toChanged() {
     var v = g('to').value || '';

@@ -7,5 +7,7 @@ def rep(a, b, n=1):
     s = s.replace(a, b)
 rep("Your email is not on the Users list, so there is nothing addressed to you yet. Ask your Principal: they will escalate it and get you added.", "You are not on the people list yet, so there is nothing addressed to you. Ask your Principal. They will escalate it and get it taken care of.")
 rep("return window.toast('Add your email in Roles and Users first', true);", "return window.toast('You are not on the people list yet. Ask your Principal. They will escalate it and get it taken care of.', true);")
+# The cursor goes to the first box only if the person has not already put it somewhere (a slow phone could pull it away mid-word).
+rep("setTimeout(function () { g('title').focus(); }, 250);", "JTM.focusSoon(g('title'), 250);")
 s = "<!-- THE ACTION CENTER. Carried over from the old portal by tools/port_action.py. -->\n" + s.rstrip() + "\n<script>JTM.page(JTM.NUM['Action Center'], { open: ACT.open, warm: ACT.warm });</script>\n"
 io.open('src/views/action.html', 'w', encoding='utf-8').write(s)

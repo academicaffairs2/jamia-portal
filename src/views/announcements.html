@@ -186,7 +186,7 @@
     g('note').textContent = e.id ? 'The update replaces the old post and its Planner entries right away. Its original posted time is kept.' : '';
     drawDayChips();
     if (!S.modal) S.modal = new bootstrap.Modal(g('m'), { backdrop: 'static', keyboard: false });
-    S.modal.show(); setTimeout(function () { g('title').focus(); }, 250);
+    S.modal.show(); JTM.focusSoon(g('title'), 250);
   }
   function newPost() { if (!S.D) return loadList(function () { openForm({}); }); openForm({}); }
   function editPost(id) { var a = S.D && S.D.items.find(function (x) { return x.id === id; }); if (a && a.locked) return toast('Only the person who posted it, or someone in a higher role, can change it.', true); if (a) openForm(a); }

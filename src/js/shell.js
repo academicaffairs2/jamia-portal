@@ -77,7 +77,7 @@
     const pg = $('pg' + n), lib = VIEW[n] && VIEW[n].lib, files = VIEW[n] && !lib ? [].concat(VIEW[n]) : null;
     if (!files && !lib) { pg.innerHTML = maintenance(n); return (JTM.loaded[n] = Promise.resolve()); }
     pg.innerHTML = '<div class="skel" aria-label="Loading"><i></i><i></i><i></i></div>';
-    const get = function (file) { return fetch('/views/' + file + '.html', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('The page could not be loaded (' + r.status + ').'); return r.text(); }); };
+    const get = function (file) { return fetch('/views/' + file, { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('The page could not be loaded (' + r.status + ').'); return r.text(); }); };
     const frag = function (html) { return document.createRange().createContextualFragment(html); };
     if (lib) {                                                          // the shared file is fetched once, kept out of sight, and asked to draw this page
       return (JTM.loaded[n] = JTM.lib(lib).then(function () { pg.innerHTML = ''; const h = JTM.pages[n]; if (h && h.mount) h.mount(pg); }).catch(function (e) { return broke(n, pg, e); }));
@@ -93,7 +93,7 @@
   JTM.ensure = function (n) { return ensureView(n); };
   /* A shared file: fetched once, kept out of sight. Pages are drawn from it, and a part of the frame may use it without any page being open. */
   JTM.lib = function (lib) {
-    if (!LIBS[lib]) LIBS[lib] = fetch('/views/' + lib + '.html', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('The page could not be loaded (' + r.status + ').'); return r.text(); })
+    if (!LIBS[lib]) LIBS[lib] = fetch('/views/' + lib, { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('The page could not be loaded (' + r.status + ').'); return r.text(); })
       .then(function (html) { const box = document.createElement('div'); box.id = 'lib_' + lib; document.body.appendChild(box); box.appendChild(document.createRange().createContextualFragment(html)); }, function (e) { LIBS[lib] = null; throw e; });
     return LIBS[lib];
   };
@@ -186,7 +186,7 @@
     p.dataset.kind = 'people'; p.hidden = false;
     p.innerHTML = '<div class="ph pcount">Your Team</div><input class="pf" type="search" placeholder="Search by name, email, role or campus" autocomplete="off"><div class="pbody"><div class="pe">Loading...</div></div>';
     var f = p.querySelector('.pf');
-    var show = function (list) { paintPeople(p, list, f.value); f.oninput = function () { paintPeople(p, list, f.value); }; if (list.length > 8) setTimeout(function () { try { f.focus(); } catch (e) {} }, 30); };
+    var show = function (list) { paintPeople(p, list, f.value); f.oninput = function () { paintPeople(p, list, f.value); }; if (list.length > 8) JTM.focusSoon(f, 30); };
     if (window.PEOPLE && Date.now() - window.PEOPLE_AT < 5 * 60000) { show(window.PEOPLE); return; }
     GS().withFailureHandler(function (e) { var box = p.querySelector('.pbody'); if (box) box.innerHTML = '<div class="pe">' + (e.message || 'Could not load') + '</div>'; })
       .withSuccessHandler(function (d) { window.setPeople(d); show((d && d.people) || []); }).getPeopleBelow();

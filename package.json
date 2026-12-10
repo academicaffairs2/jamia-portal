@@ -5,9 +5,9 @@
   "description": "Jamia tul Madinah Portal (Cloudflare)",
   "type": "module",
   "scripts": {
-    "build": "node tools/build.mjs && node test/unit.mjs",
-    "dev": "wrangler dev --port 8788 --local",
-    "test": "npm run build && sh test/serve.sh && node test/api.mjs"
+    "dev": "sh test/serve.sh",
+    "test": "sh test/all.sh",
+    "test:ui": "sh test/all.sh ui"
   },
   "devDependencies": {
     "wrangler": "^4"

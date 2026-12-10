@@ -132,9 +132,50 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
     - No email: notices live in the Action Center. "Check and send alerts now" and "Send test email" are gone.
     - Planner: no monthly archive (every month stays); announcements keep the wording Grades.
     - Old "Morning Attendance" monitors were switched off in the old portal, so they are not carried over.
-  STILL TO DO, in order:
-  Settings PAGE (port SettingsView: sections, categories, holidays card, excused days, Classes card, auto-notify card, Gradebook
-    set-up mount, plus a Developer card for Attendance Days / deadlines); ID card maker on Rosters; year-end and alumni parts
-    inside roles.html still speak of sheets (Stage 6).
-  Stage 6 reports, tiers, exam scores, year-end close, Alumni. Stage 7 Resource Center, Progress Reports, Help Center,
-    import from the old portal. Stage 8 whole-product check, limits, README, publish.
+  (The "still to do" list that stood here is finished: see the entries below.)
+
+- 10 Dec (night): Stages 6 and 7 done.
+  Stage 6: reports.mjs + reportdocs.mjs (live tiers, exam scores, adjustments, the report document in three modes, the archive
+  kept inside the portal, Past Years), yearend.mjs (the close as an ordered list of steps: backup, records, rosters, switch,
+  accounts), alumni.mjs (own role, own page, card, one account per person), ID cards from the Rosters page (idcard.html).
+  Stage 7: resources.mjs (the portal's own file store: files travel as base64 text in parts of 720,000 bytes so the server
+  never handles bytes; 20 MB a file, 250 MB in all; links for anything larger), help.mjs (the guide kept as data, 160 entries
+  seeded from the old Help tab; reports with a status and a reply; a Developer inbox), importer.mjs (Bring In The Old Portal on
+  the Database page: roles, access, features, staff, rosters with their Student IDs, alumni, holidays, periods, gradebook classes).
+  Settings page, the Classes card, the excused-days card and the Developer's attendance-days card were finished with them.
+
+- 10 Dec (late night): Stage 8, the whole-product check.
+  * db.mjs counts the statements of each request; api.mjs writes "MANY QUERIES" to the log above 40 (the free limit is 50) and
+    test/all.sh prints any such line. Largest measured: 26 (rpReport), 25 (rpArchiveSave).
+  * test/ui_sweep.py signs in as each of the eight kinds of person at 1366 and 390 pixels and opens every page on their menu:
+    it fails on a page that does not finish loading, a maintenance card (Admissions aside), wording from the old portal,
+    sideways overflow, an empty page or any script error.
+  * FOUND BY RUNNING THE WALKS MANY TIMES, AND FIXED: a card that opens moved the cursor to its first box a moment later, even
+    if the person had already started typing in another box. On a slow device that sent a password into the username box, or
+    an announcement's message into its title. One helper now does this everywhere, JTM.focusSoon (core.js), and it leaves the
+    cursor alone once it is in a box. test/ui_lib.py now reports the screen and the last server calls when a wait runs out.
+  * FOUND THE SAME WAY, AND FIXED: a form asked to close while it was still fading in (Save pressed quickly, or a slow phone
+    where the fade takes a second) did nothing, so it stayed open after a save and a second press saved the same thing twice.
+    The form library ignores a close or an open during a fade. core.js now makes both wait for the fade and then run, for
+    every form in the portal. Measured before: 10 of 40 quick saves left the form open. After: 0 of 40.
+    test/ui_cursor.py holds both findings so they cannot come back.
+  * Pages are asked for at /views/<name> (no .html): the address with .html answers with a redirect, which cost a second trip.
+  * The database exists on Cloudflare: portal-db, id in wrangler.jsonc, empty. The Worker is not published: that needs the
+    GitHub repository and the secret (see "What only Zishan can do").
+  * Final count on clean copies (sh test/all.sh ui): 14 server suites, 4,621 checks; 16 browser walks, 396 checks; all pass.
+    The Planner walk, which caught both findings, then passed ten times in a row.
+
+## Decisions made on the way, for the Director to confirm or change
+
+1. No email anywhere. Notices, help reports and replies live inside the portal.
+2. Admissions stays "Under Maintenance", as in the old portal.
+3. The hierarchy (who is above whom) is the Developer's to change.
+4. Expected attendance days follow the old Monitors tab; a Developer card in Settings changes them.
+5. Conduct is one line per student per half-month; scoring the same half again replaces it.
+6. Evaluations are rows in the database, not text files in Drive.
+7. The Planner keeps every month; there is no monthly archive step.
+8. The old Morning Attendance monitors were already off and are not carried over.
+9. Files: 20 MB each, 250 MB in all on the free plan. Larger things are links. R2 storage is the growth path.
+10. History (attendance, marks, evaluations, conduct, exam scores) is not imported. Cut over at the start of a term or year,
+    or load history as a separate piece of work once moving real records has been approved.
+11. Passwords are not carried over (the old ones cannot be read, by design). Everyone is given a new one.

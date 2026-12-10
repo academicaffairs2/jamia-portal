@@ -28,6 +28,8 @@ rep("/* Runs f once every mark typed so far has reached the sheet: sending marks
 rep("the same sums as gbCalc_ in Gradebook.gs (t37.js holds the two to the same answers)", "the same sums as calc in worker/mod/gradebook.mjs (test/calc.mjs holds the two to the same answers)")
 rep("reports, exam scores and the gradebook workbook.", "reports, exam scores and the gradebook.")
 rep("// refused: the cells go back to what the sheet holds", "// refused: the cells go back to what was saved")
+# The cursor goes to the first box only if the person has not already put it somewhere (a slow phone could pull it away mid-word).
+rep("setTimeout(function () { var i = el('gname'); if (i) i.focus(); }, 60);", "JTM.focusSoon(el('gname'), 60);")
 s = "<!-- THE GRADEBOOK: classes, the marks grid, marks to enter, a student's page, the campus overview and the set-up card.\n     It usually sits inside Islamic Studies (beside Assignments); on its own page only for someone without that page. -->\n" + s.rstrip() + \
     "\n<script>JTM.page(JTM.NUM['Gradebook'], { open: function () { GBK.open(); }, warm: function () { GBK.warm(); } });</script>\n"
 io.open('src/views/gradebook.html', 'w', encoding='utf-8').write(s)
