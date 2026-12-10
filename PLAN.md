@@ -1,0 +1,85 @@
+# Jamia tul Madinah Portal on Cloudflare: the plan and the record
+
+This file is the working memory of the build. It says what is being built, the decisions already made and why,
+what is finished, and what comes next. Read it first when picking the work up again.
+
+## The brief (Zishan, 10 Dec 2026)
+
+- Leave the Apps Script portal exactly as it is. Build a copy on Cloudflare, reworked where needed, with scale in mind.
+- The Developer account must be able to open and edit the database directly from the portal.
+- Stay on the free plan as far as possible.
+- A finished product, checked so that there are no bugs in the final run. No hand-overs of half-finished pieces.
+
+Source being copied: `/mnt/user-data/outputs/*.gs` and `*.html` (the Apps Script portal, 18,000 lines, 102 callable functions).
+Sister project with the same stack, proven on his free plan: `/home/claude/jamia-courses` (the courses site).
+
+## Standing rules carried over from the Apps Script portal
+
+- Spelling: "Jamia tul Madinah". Islamic Studies classes are "1st Year", "2nd Year" (never "Grade") in the portal's own words.
+- Buttons in Title Case. No em dashes or curly quotes in code. Grey helper text must be easy to read.
+- Escalation wording: "Ask your Principal. They will escalate it and get it taken care of."
+- Tests use `@example.test` accounts only. Never real people.
+- Only a higher role may edit or delete another person's entries. A preview of another person never allows changes.
+- Student data is handled with FERPA-level care: least access, every admin change recorded.
+
+## Architecture
+
+| Piece | Choice | Why |
+|---|---|---|
+| Pages | Plain HTML, CSS, JavaScript in `src/`, no framework | Same as the old portal and the courses site; static files are free and unlimited |
+| Views | One file per page in `src/views/`, fetched the first time a page is opened | The old portal sent all 7,700 lines up front; this makes the first paint small |
+| Server | One Worker, `worker/index.mjs`, split into `worker/core/*` and `worker/mod/*` | One deploy, one set of rules |
+| Data | One D1 database, `portal-db` | 87 students today: well inside one 500 MB database for many years |
+| Calls | `POST /api/call` with `{fn, args}`; the page side is `GS()` exactly as before | Old page code keeps working with few edits |
+| Secrets | One Worker secret, `PORTAL_SECRET` | First-time setup code and the key that seals password hashes |
+| Sign-in | Username and password. The browser does the slow hash (PBKDF2, 600,000 rounds); the server seals it with the secret | Fits the free plan's 10 ms of computing per request |
+| Sessions | Random id in an HttpOnly cookie; only its hash is stored | Nothing readable by page scripts, nothing in the address |
+| Jobs | Cron Triggers (at most 5 on the free plan) | Status checks, notices, housekeeping |
+
+### Free-plan budget (per day, shared with the courses site)
+
+- 100,000 requests to the Worker. Target for the portal: under 30,000 with 120 people.
+- 10 ms computing per request. Rule: no request builds a report for a whole school in one go; heavy work is cut into steps or precomputed by a job.
+- D1: 5 million rows read, 100,000 rows written. Rule: every list query uses an index and a LIMIT; counts come from small summary tables where a scan would be large.
+- 50 database queries per request on the free plan. Rule: batch.
+
+## Rework decisions (where the copy deliberately differs)
+
+1. **No Google Sheets behind it.** Rosters, attendance, gradebook and settings are tables. Sheets can be produced as exports.
+2. **Class period attendance is native.** One table replaces 108 spreadsheets and the separate Period Attendance app.
+3. **The three program pages are native forms and tables** instead of embedded Apps Script forms and live sheet viewers.
+4. **The Developer's Database page** replaces "open the settings workbook": browse, search, edit, add, delete, run a query, export, import, undo.
+5. **No Google sign-in.** Everyone signs in with a username and password. The Developer role is the owner.
+6. **Links fixed in code** stay fixed (decision of 6 Dec). Files move to the Resource Center's own store, or stay as Drive links.
+7. **Email** is optional: off on the free plan (Cloudflare only mails verified addresses for free). Notices live in the Action Center.
+
+## Stages
+
+1. Foundations: project, schema and migrations, setup, sign-in, sessions, roles engine, API gateway, audit, Database page, shell, sign-in screen.
+2. People and set-up: Roles & Users, teaching grid, Rosters, Add A Batch, Settings, holidays and excused days, classes.
+3. Islamic Studies: class attendance, subjects and books, assignments, gradebook.
+4. Academic Coursework, Personal Development, Behavior & Conduct.
+5. Campus Status, automatic notices (30-day rule, log), Action Center, Planner, Announcements.
+6. Reports, tiers, exam scores, adjustments, year-end close, Alumni.
+7. Resource Center, Progress Reports, Help Center, and the import from the old portal.
+8. Whole-product check as every role, phone and laptop, limits measured, publish.
+
+## How each module is built
+
+1. Read the old `.gs` and its view. List every callable function and its answer's shape.
+2. Design the tables. Write the migration.
+3. Write the handlers under the same function names where the shape can be kept.
+4. Port the view into `src/views/`.
+5. API tests in `test/api.mjs` (run against a clean local copy), then a browser walk in `test/walk_*.py`.
+6. Record it in the log below.
+
+## What only Zishan can do (asked once, not blocking the build)
+
+- Create an empty private GitHub repository named `jamia-portal` and connect a new Cloudflare Worker named `portal` to it
+  (the same steps as the courses site). Until then the work lives in `/home/claude/jamia-portal`.
+- Add the Worker secret `PORTAL_SECRET` in the Cloudflare dashboard (any long phrase; never change it afterwards).
+- Say when real records may be moved across (after the data-protection check).
+
+## Log
+
+- 10 Dec 2026: project created; plan written; stage 1 started.

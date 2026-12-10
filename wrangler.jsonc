@@ -1,0 +1,16 @@
+{
+  // Cloudflare settings for the portal.
+  // "name" must stay the same as the site's name in the Cloudflare dashboard.
+  "name": "portal",
+  "compatibility_date": "2026-11-01",
+  // The server side: sign-in, roles and every page's data.
+  "main": "worker/index.mjs",
+  // The pages are plain HTML, CSS and JavaScript in ./src. Only addresses that start with /api/ reach the server code.
+  "assets": { "directory": "./src", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // The database. The id is filled in when the database is made on Cloudflare (see README).
+  "d1_databases": [
+    { "binding": "DB", "database_name": "portal-db", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  // Timed jobs (at most 5 on the free plan): every 5 minutes, and once an hour.
+  "triggers": { "crons": ["*/5 * * * *", "7 * * * *"] }
+}

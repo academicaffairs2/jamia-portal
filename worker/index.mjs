@@ -1,0 +1,17 @@
+/* The server. Pages are plain files in ./src and never come through here: only addresses that start with /api/ do. */
+import { handleApi, runJobs } from './core/api.mjs';
+import { json } from './core/util.mjs';
+import './mod/session.mjs';
+import './mod/dbadmin.mjs';
+import './mod/people.mjs';
+
+export default {
+  async fetch(req, env) {
+    const path = new URL(req.url).pathname;
+    if (path.indexOf('/api/') === 0) return handleApi(env, req);
+    return json({ ok: false, error: 'Not found.' }, 404);
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runJobs(env, event.cron === '*/5 * * * *' ? 'five' : 'hourly'));
+  }
+};
