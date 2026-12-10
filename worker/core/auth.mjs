@@ -158,7 +158,7 @@ export async function login(c, username, clientHash) {
   await issue(c, u.id);
   await c.db.run('UPDATE users SET last_seen = ?1 WHERE id = ?2', nowIso(c.now), u.id);
   await authLog(c, u.username, 'OK', '');
-  return { ok: true, name: u.name, mustChange: !!u.must_change };
+  return { ok: true, name: u.name, username: u.username, mustChange: !!u.must_change };
 }
 export const ESCALATE = 'Ask your Principal. They will escalate it and get it taken care of.';
 
@@ -188,7 +188,7 @@ export async function changePassword(c, o) {
     o.clientSalt, salt, await seal(c.env, salt, o.clientHash), nowIso(c.now), c.user.id);
   const ended = await endSessions(c, c.user.id, c.sessionHash);
   await authLog(c, c.user.username, 'PASSWORD CHANGED', ended ? ended + ' other session(s) ended' : '');
-  return { ok: true };
+  return { ok: true, otherSessionsEnded: ended > 0 };
 }
 
 /** An administrator sets or resets someone's password (the page hashes it; see the top of this file).

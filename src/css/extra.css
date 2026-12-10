@@ -1,0 +1,14 @@
+/* Styles for the parts that are new in this copy of the portal. The older pages' styles are in app.css. */
+#toast.act { pointer-events:auto; display:flex; align-items:center; gap:.8rem; }
+#toast button { border:0; border-radius:8px; padding:.25rem .65rem; font:inherit; font-weight:700; background:var(--card); color:var(--ink); cursor:pointer; }
+#toast button:hover, #toast button:focus-visible { background:var(--accent); color:#fff; outline:0; }
+
+#jtmAsk { position:fixed; inset:0; z-index:5200; display:grid; place-items:center; padding:1rem; background:rgba(8,16,24,.48); backdrop-filter:blur(3px); animation:askIn .14s ease-out; }
+#jtmAsk .ask-card { width:min(440px,100%); background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow-lg); padding:1.3rem 1.4rem 1.1rem; }
+#jtmAsk h4 { font-family:Newsreader,Georgia,serif; font-size:1.25rem; margin:0 0 .45rem; }
+#jtmAsk .ask-text { color:var(--mute); font-size:.92rem; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
+#jtmAsk .ask-type { display:block; margin-top:.9rem; font-size:.8rem; font-weight:600; color:var(--mute); }
+#jtmAsk .ask-type input { margin-top:.3rem; }
+#jtmAsk .ask-foot { display:flex; justify-content:flex-end; gap:.5rem; margin-top:1.1rem; }
+@keyframes askIn { from { opacity:0; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) { #jtmAsk { animation:none; } }

@@ -1,7 +1,7 @@
 /* PEOPLE: passwords set by an administrator, and (from stage 2) the Roles & Users page. */
 import { fail, lower, nowIso } from '../core/util.mjs';
 import { register, audit } from '../core/api.mjs';
-import { whoIs, roleData, userBy, allUsers, levelOf, isDev } from '../core/roles.mjs';
+import { whoIs, roleData, userBy, allUsers, levelOf, isDev, subordinates, standing } from '../core/roles.mjs';
 import { putPassword, endSessions, authLog } from '../core/auth.mjs';
 
 /** The person an administrator is about to act on, after checking the administrator stands over them.
@@ -54,3 +54,19 @@ register({
       locked: cr && cr.locked_until > c.now ? 'until ' + nowIso(cr.locked_until) : '' }; }) };
   } }
 });
+
+/* ------------------------------------------------------------------ my team */
+const gradeOrd = (g) => { const m = /(\d+)/.exec(String(g || '')); return m ? Number(m[1]) : 99; };
+/** Everyone the signed-in person stands over, for the My Team list in the menu. Principals and above only. */
+async function getPeopleBelow(c) {
+  const me = await whoIs(c);
+  if (!me.known || me.level > 4) return { level: me.level, roles: me.roles, people: [] };
+  const rd = await roleData(c), users = await allUsers(c);
+  const people = subordinates(me, rd, users).map((u) => {
+    const top = standing(u.roles.map((n) => rd.byName[String(n).toLowerCase()]));   // their highest role, or Student when they are a student as well
+    return { email: u.email, name: u.name || u.email, role: top ? top.role : '', short: top ? String(top.role).split('(')[0].trim() : '',
+      campus: top ? top.campus : '', level: top ? top.level : 99, grade: top && top.scope === 'own' ? String(u.grade || '') : '' };
+  }).sort((a, b) => a.level - b.level || String(a.campus).localeCompare(String(b.campus)) || gradeOrd(a.grade) - gradeOrd(b.grade) || a.name.localeCompare(b.name));
+  return { level: me.level, roles: me.roles, people: people };
+}
+register({ getPeopleBelow: { rule: 'session', run: getPeopleBelow } });

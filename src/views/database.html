@@ -1,0 +1,350 @@
+<!-- THE DATABASE PAGE. For the Developer alone. Opens every table of the portal directly: look, search, change a cell,
+     add a line, remove a line, ask a question in SQL, take a copy out, put lines in. Every change is recorded and can be undone. -->
+<style>
+  .db-top { display:flex; flex-wrap:wrap; align-items:flex-end; gap:.6rem 1rem; margin-bottom:1rem; }
+  .db-top h2 { font-size:1.5rem; margin:0; }
+  .db-top p { margin:.15rem 0 0; color:var(--mute); font-size:.88rem; max-width:64ch; }
+  .db-modes { display:flex; gap:.35rem; margin-left:auto; flex-wrap:wrap; }
+  .db-wrap { display:grid; grid-template-columns:232px minmax(0,1fr); gap:1rem; align-items:start; }
+  .db-list { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:.45rem; position:sticky; top:.8rem; max-height:calc(100vh - 1.6rem); overflow:auto; }
+  .db-list h3 { font:700 .72rem Inter,sans-serif; color:var(--mute); margin:.5rem .55rem .35rem; }
+  .db-t { display:flex; width:100%; align-items:baseline; gap:.5rem; border:0; background:none; color:var(--ink); text-align:left; padding:.42rem .55rem; border-radius:9px; font-size:.88rem; cursor:pointer; }
+  .db-t:hover { background:var(--soft); } .db-t:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .db-t.on { background:color-mix(in srgb,var(--accent) 14%,transparent); font-weight:600; }
+  .db-t span { margin-left:auto; color:var(--mute); font-size:.76rem; font-variant-numeric:tabular-nums; }
+  .db-t i { font-style:normal; font-size:.68rem; color:var(--wait); font-weight:700; }
+  .db-pick { display:none; margin-bottom:.8rem; }
+  .db-main { min-width:0; }
+  .db-card { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); }
+  .db-head { padding:.85rem 1rem .7rem; border-bottom:1px solid var(--line); }
+  .db-head h3 { font-size:1.15rem; margin:0; display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+  .db-head .about { color:var(--mute); font-size:.85rem; margin-top:.15rem; }
+  .db-tag { font:700 .68rem Inter,sans-serif; padding:.12rem .45rem; border-radius:999px; background:color-mix(in srgb,var(--wait) 16%,transparent); color:var(--wait); }
+  .db-bar { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; padding:.6rem 1rem; border-bottom:1px solid var(--line); }
+  .db-bar .form-control, .db-bar .form-select { width:auto; min-width:0; font-size:.85rem; padding:.3rem .6rem; }
+  .db-bar .grow { flex:1 1 180px; }
+  .db-scroll { overflow:auto; max-height:max(360px,calc(100vh - 330px)); }
+  table.db-grid { border-collapse:separate; border-spacing:0; width:100%; font-size:.84rem; }
+  .db-grid th { position:sticky; top:0; z-index:2; background:var(--soft); text-align:left; white-space:nowrap; padding:0; border-bottom:1px solid var(--line); font-weight:600; }
+  .db-grid th button { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:.3rem; width:100%; padding:.45rem .65rem; cursor:pointer; }
+  .db-grid th button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .db-grid th small { color:var(--mute); font-weight:500; font-size:.7rem; }
+  .db-grid th .ar { margin-left:auto; color:var(--accent); font-size:.7rem; }
+  .db-grid td { padding:.38rem .65rem; border-bottom:1px solid var(--line); max-width:340px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:top; }
+  .db-grid tr:hover td { background:color-mix(in srgb,var(--accent) 5%,transparent); }
+  .db-grid td.ed { cursor:text; } .db-grid td.ed:hover { box-shadow:inset 0 0 0 1px var(--accent); }
+  .db-grid td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .db-grid td.nil { color:var(--mute); font-style:italic; opacity:.75; }
+  .db-grid td.act { width:1%; padding:.2rem .4rem; position:sticky; right:0; background:var(--card); }
+  .db-grid td.editing { padding:0; overflow:visible; white-space:normal; }
+  .db-grid td.editing textarea { display:block; width:100%; min-width:180px; border:0; outline:2px solid var(--accent); background:var(--card); color:var(--ink); font:inherit; padding:.36rem .63rem; resize:vertical; }
+  .db-x { border:0; background:none; color:var(--mute); border-radius:7px; padding:.15rem .4rem; cursor:pointer; line-height:1; font-size:1rem; }
+  .db-x:hover, .db-x:focus-visible { color:#fff; background:var(--bad); outline:0; }
+  .db-foot { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; padding:.55rem 1rem; color:var(--mute); font-size:.82rem; }
+  .db-foot .pager { margin-left:auto; display:flex; gap:.35rem; align-items:center; }
+  .db-empty { padding:2.2rem 1rem; text-align:center; color:var(--mute); }
+  .db-form { padding:1rem; display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.7rem .9rem; border-bottom:1px solid var(--line); background:color-mix(in srgb,var(--accent) 4%,transparent); }
+  .db-form label { font-size:.78rem; font-weight:600; color:var(--mute); display:block; }
+  .db-form label small { font-weight:500; }
+  .db-form .form-control { font-size:.86rem; margin-top:.2rem; }
+  .db-form .go { grid-column:1/-1; display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+  .db-sql { padding:1rem; }
+  .db-sql textarea { width:100%; min-height:132px; font:.86rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; border:1px solid var(--line); border-radius:10px; padding:.7rem .8rem; background:var(--bg); color:var(--ink); resize:vertical; }
+  .db-sql textarea:focus { outline:2px solid var(--accent); border-color:transparent; }
+  .db-sql .row2 { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-top:.6rem; }
+  .db-sql .hint { color:var(--mute); font-size:.82rem; }
+  .db-msg { margin:.8rem 1rem 0; padding:.6rem .8rem; border-radius:10px; font-size:.86rem; background:color-mix(in srgb,var(--bad) 12%,transparent); color:var(--bad); }
+  .db-msg.good { background:color-mix(in srgb,var(--ok) 12%,transparent); color:var(--ok); }
+  .db-h { padding:.7rem 1rem; border-bottom:1px solid var(--line); display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.2rem .8rem; font-size:.86rem; }
+  .db-h:last-child { border-bottom:0; }
+  .db-h .w { color:var(--mute); font-size:.78rem; }
+  .db-h .d { grid-column:1/-1; font:.78rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--mute); overflow-wrap:anywhere; }
+  .db-h .d b { color:var(--ink); font-weight:600; }
+  .db-h .d del { color:var(--bad); text-decoration:none; } .db-h .d ins { color:var(--ok); text-decoration:none; }
+  .db-h.undone { opacity:.6; }
+  @media (max-width: 900px) { .db-wrap { grid-template-columns:1fr; } .db-list { display:none; } .db-pick { display:block; } .db-modes { margin-left:0; } }
+</style>
+
+<div class="db-top">
+  <div><h2>Database</h2><p>Every table the portal keeps, opened directly. Each change made here is recorded and can be undone from History.</p></div>
+  <div class="db-modes" role="tablist" aria-label="Database views">
+    <button type="button" class="btn btn-sm btn-dark" data-db-mode="tables" role="tab">Tables</button>
+    <button type="button" class="btn btn-sm btn-outline-dark" data-db-mode="sql" role="tab">Ask Or Change In SQL</button>
+    <button type="button" class="btn btn-sm btn-outline-dark" data-db-mode="history" role="tab">History</button>
+  </div>
+</div>
+<div class="db-wrap">
+  <aside class="db-list" id="db_list" aria-label="Tables"></aside>
+  <div class="db-main">
+    <select class="form-select db-pick" id="db_pick" aria-label="Table"></select>
+    <div id="db_body"><div class="skel"><i></i><i></i><i></i></div></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const S = { tables: [], table: '', mode: 'tables', o: { page: 1, find: '', sort: '', dir: 'asc', col: '', is: '' }, data: null, adding: false, sqlText: '', sqlKind: 'ask', hPage: 1, seq: 0 };
+  const body = () => $('db_body');
+  const tOf = (n) => S.tables.filter((t) => t.name === n)[0] || null;
+  const GUARD = { secret: ['Sealed', 'Passwords and sessions are sealed. A line can be removed, but nothing in it can be read in full or changed.'], log: ['Read only', 'The portal writes this log itself. It can be read here, not changed.'], system: ['Read only', 'The portal keeps this table for itself. It can be read here, not changed.'] };
+  const fmt = (v) => v === null || v === undefined ? '' : String(v);
+  const isNum = (c) => /INT|REAL|FLOA|DOUB|NUM/.test(c.type);
+  const when = (iso) => { const d = new Date(iso); return isNaN(d) ? String(iso || '') : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+
+  /* ---------------------------------------------------------------- the list of tables */
+  function drawList() {
+    const groups = [['Tables', (t) => !t.guard], ['Kept By The Portal', (t) => !!t.guard]];
+    $('db_list').innerHTML = groups.map(function (g) {
+      const list = S.tables.filter(g[1]); if (!list.length) return '';
+      return '<h3>' + g[0] + '</h3>' + list.map(function (t) {
+        return '<button type="button" class="db-t' + (t.name === S.table && S.mode === 'tables' ? ' on' : '') + '" data-db-t="' + esc(t.name) + '" title="' + esc(t.about) + '">' + esc(t.name) + (t.guard === 'secret' ? ' <i>sealed</i>' : '') + '<span>' + t.rows.toLocaleString() + '</span></button>';
+      }).join('');
+    }).join('');
+    $('db_pick').innerHTML = S.tables.map(function (t) { return '<option value="' + esc(t.name) + '"' + (t.name === S.table ? ' selected' : '') + '>' + esc(t.name) + ' (' + t.rows.toLocaleString() + ')</option>'; }).join('');
+    $('db_pick').hidden = S.mode !== 'tables';
+  }
+  function loadTables(then) {
+    api('dbTables').then(function (d) {
+      S.tables = d.tables || [];
+      if (!tOf(S.table)) S.table = (S.tables.filter(function (t) { return !t.guard; })[0] || S.tables[0] || {}).name || '';
+      drawList(); if (then) then();
+    }).catch(function (e) { body().innerHTML = '<div class="db-card"><div class="db-empty">' + esc(e.message) + '</div></div>'; });
+  }
+  function setMode(m) {
+    S.mode = m;
+    document.querySelectorAll('[data-db-mode]').forEach(function (b) { const on = b.dataset.dbMode === m; b.classList.toggle('btn-dark', on); b.classList.toggle('btn-outline-dark', !on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    drawList();
+    if (m === 'tables') openTable(S.table, true); else if (m === 'sql') drawSql(); else loadHistory(1);
+  }
+
+  /* ---------------------------------------------------------------- one table */
+  function openTable(name, keep) {
+    if (!name) { body().innerHTML = '<div class="db-card"><div class="db-empty">There are no tables yet.</div></div>'; return; }
+    if (name !== S.table || !keep) S.o = { page: 1, find: '', sort: '', dir: 'asc', col: '', is: '' };
+    S.table = name; S.adding = false; S.mode = 'tables'; drawList(); loadRows(true);
+  }
+  /* What is sent to the server: a column is narrowed only once a value has been typed for it. */
+  function ask() { const o = Object.assign({}, S.o); if (o.is === '') o.col = ''; return o; }
+  function loadRows(fresh) {
+    const seq = ++S.seq;
+    if (fresh) body().innerHTML = '<div class="skel"><i></i><i></i><i></i></div>';
+    api('dbRows', S.table, ask()).then(function (d) { if (seq !== S.seq || S.mode !== 'tables') return; S.data = d; const t = tOf(S.table); if (t && !S.o.find && !S.o.col) t.rows = d.total; drawTable(); })
+      .catch(function (e) { if (seq === S.seq) body().innerHTML = '<div class="db-card"><div class="db-empty">' + esc(e.message) + '</div></div>'; });
+  }
+  function drawTable() {
+    const d = S.data, o = S.o, ro = !!d.guard, canDel = !d.guard || d.guard === 'secret', pages = Math.max(1, Math.ceil(d.total / d.size)), keepFocus = document.activeElement && document.activeElement.id === 'db_find';
+    const g = GUARD[d.guard];
+    let h = '<div class="db-card"><div class="db-head"><h3>' + esc(d.table) + (g ? '<span class="db-tag">' + g[0] + '</span>' : '') + '</h3><div class="about">' + esc(d.about || '') + (g ? ' ' + esc(g[1]) : '') + '</div></div>';
+    h += '<div class="db-bar"><input id="db_find" type="search" class="form-control grow" placeholder="Find in any column" value="' + esc(o.find) + '" aria-label="Find in any column">' +
+      '<select id="db_col" class="form-select" aria-label="Narrow by column"><option value="">Any column</option>' + d.cols.map(function (c) { return '<option value="' + esc(c.name) + '"' + (c.name === o.col ? ' selected' : '') + '>' + esc(c.name) + ' is</option>'; }).join('') + '</select>' +
+      '<input id="db_is" class="form-control" placeholder="exactly this" value="' + esc(o.is) + '" aria-label="Exact value"' + (o.col ? '' : ' hidden') + '>' +
+      (ro ? '' : '<button type="button" class="btn btn-dark btn-sm" data-db="add">Add A Line</button><button type="button" class="btn btn-outline-dark btn-sm" data-db="import">Add Lines From A File</button>') +
+      (d.guard === 'secret' ? '' : '<button type="button" class="btn btn-outline-dark btn-sm" data-db="export">Download A Copy</button>') +
+      '<input id="db_file" type="file" accept=".csv,text/csv" hidden></div>';
+    if (S.adding) h += addForm(d);
+    h += '<div id="db_note"></div>';
+    if (!d.rows.length) h += '<div class="db-empty">' + (o.find || o.col ? 'No line matches. Clear the search to see everything.' : 'This table is empty.') + '</div>';
+    else {
+      h += '<div class="db-scroll"><table class="db-grid"><thead><tr>' + d.cols.map(function (c) {
+        return '<th scope="col"><button type="button" data-db-sort="' + esc(c.name) + '" title="Sort by ' + esc(c.name) + '">' + esc(c.name) + ' <small>' + esc(c.pk ? 'key' : c.type.toLowerCase()) + '</small>' + (o.sort === c.name ? '<span class="ar">' + (o.dir === 'desc' ? '&#9660;' : '&#9650;') + '</span>' : '') + '</button></th>';
+      }).join('') + (canDel ? '<th scope="col"><span class="visually-hidden">Remove</span></th>' : '') + '</tr></thead><tbody>' + d.rows.map(function (r) {
+        return '<tr data-id="' + r._id + '">' + d.cols.map(function (c) {
+          const v = r[c.name], nil = v === null || v === undefined || v === '';
+          return '<td class="' + (ro ? '' : 'ed') + (isNum(c) ? ' num' : '') + (nil ? ' nil' : '') + '" data-c="' + esc(c.name) + '"' + (ro ? '' : ' tabindex="0"') + ' title="' + esc(nil ? '' : fmt(v).slice(0, 600)) + '">' + (nil ? 'empty' : esc(fmt(v).slice(0, 200))) + '</td>';
+        }).join('') + (canDel ? '<td class="act"><button type="button" class="db-x" data-db="del" aria-label="Remove this line" title="Remove this line">&times;</button></td>' : '') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+    }
+    const from = d.total ? (d.page - 1) * d.size + 1 : 0, to = Math.min(d.total, d.page * d.size);
+    h += '<div class="db-foot"><span>' + (d.total ? from.toLocaleString() + ' to ' + to.toLocaleString() + ' of ' + d.total.toLocaleString() + (d.total === 1 ? ' line' : ' lines') : 'No lines') + '</span>' +
+      (ro ? '' : '<span>Click a cell to change it. Enter saves, Esc leaves it as it was.</span>') +
+      '<span class="pager"><button type="button" class="btn btn-outline-dark btn-sm" data-db="prev"' + (d.page <= 1 ? ' disabled' : '') + '>Previous</button><span>Page ' + d.page + ' of ' + pages + '</span><button type="button" class="btn btn-outline-dark btn-sm" data-db="next"' + (d.page >= pages ? ' disabled' : '') + '>Next</button></span></div></div>';
+    body().innerHTML = h;
+    if (keepFocus) { const f = $('db_find'); f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} }
+    drawList();
+  }
+  function addForm(d) {
+    return '<form class="db-form" id="db_add" autocomplete="off">' + d.cols.map(function (c) {
+      const auto = c.pk && /INT/.test(c.type);
+      return '<label>' + esc(c.name) + ' <small>' + esc(auto ? 'filled in automatically' : c.type.toLowerCase() + (c.notNull ? ', needed' : '')) + '</small><input class="form-control" name="' + esc(c.name) + '"' + (isNum(c) ? ' inputmode="decimal"' : '') + (auto ? ' placeholder="automatic"' : '') + '></label>';
+    }).join('') + '<div class="go"><button type="submit" class="btn btn-dark btn-sm">Add This Line</button><button type="button" class="btn btn-outline-dark btn-sm" data-db="add-cancel">Cancel</button><span class="small mute">A box left empty takes the table\'s own starting value.</span></div></form>';
+  }
+  function note(text, good) { const n = $('db_note'); if (n) n.innerHTML = text ? '<div class="db-msg' + (good ? ' good' : '') + '" role="alert" style="margin-bottom:.8rem">' + esc(text) + '</div>' : ''; }
+  function undoThen(id) { return { label: 'Undo', run: function () { api('dbUndo', id).then(function () { toast('Put back.'); refresh(); }).catch(fail); } }; }
+  function refresh() { loadTables(function () { if (S.mode === 'tables') loadRows(false); else if (S.mode === 'history') loadHistory(S.hPage); }); }
+
+  /* Changing one cell where it sits. */
+  function editCell(td) {
+    if (td.classList.contains('editing')) return;
+    const tr = td.parentNode, id = +tr.dataset.id, col = td.dataset.c, row = S.data.rows.filter(function (r) { return r._id === id; })[0]; if (!row) return;
+    const was = fmt(row[col]), ta = document.createElement('textarea');
+    ta.value = was; ta.rows = Math.min(8, Math.max(1, was.split('\n').length, Math.ceil(was.length / 60))); ta.setAttribute('aria-label', col);
+    td.classList.add('editing'); td.textContent = ''; td.appendChild(ta); ta.focus(); ta.select();
+    let done = false;
+    const finish = function (save) {
+      if (done) return; done = true;
+      const now = ta.value;
+      if (!save || now === was) { drawTable(); return; }
+      ta.disabled = true;
+      const ch = {}; ch[col] = now;
+      api('dbSaveRow', S.table, id, ch).then(function (r) {
+        Object.assign(row, r.row); drawTable();
+        toast('Saved.', false, undoThen(r.undo));
+      }).catch(function (e) { drawTable(); note(e.message); });
+    };
+    ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+      else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finish(true); }   // Shift+Enter starts a new line inside the cell
+    });
+    ta.addEventListener('blur', function () { finish(true); });
+  }
+  function removeRow(tr) {
+    const id = +tr.dataset.id, d = S.data, row = d.rows.filter(function (r) { return r._id === id; })[0]; if (!row) return;
+    const first = d.cols.slice(0, 3).map(function (c) { return c.name + ': ' + (fmt(row[c.name]).slice(0, 40) || 'empty'); }).join('\n');
+    JTM.confirm(first + (d.guard === 'secret' ? '\n\nA sealed line cannot be put back once it is removed.' + (d.table === 'sessions' ? ' Removing a session signs that browser out.' : ' Removing this line takes that person\'s password away.') : '\n\nYou can put it back from History.'), { title: 'Remove this line from ' + d.table + '?', ok: 'Remove The Line', danger: true }).then(function (yes) {
+      if (!yes) return;
+      api('dbDeleteRow', S.table, id).then(function (r) { toast('Removed.', false, r.undo ? undoThen(r.undo) : null); refresh(); }).catch(function (e) { note(e.message); });
+    });
+  }
+  /* A whole table, taken out a piece at a time and handed over as one CSV file. */
+  function exportTable(btn) {
+    const name = S.table; let text = '', from = 0, head = '';
+    btn.disabled = true; btn.textContent = 'Preparing...';
+    const step = function () {
+      api('dbExport', name, from).then(function (r) {
+        if (!from) head = r.head;
+        if (r.text) text += (text ? '\n' : '') + r.text;
+        if (!r.done && r.last) { from = r.last; step(); return; }
+        btn.disabled = false; btn.textContent = 'Download A Copy';
+        JTM.csv.save(name + '-' + new Date().toISOString().slice(0, 10) + '.csv', head + '\n' + text + '\n');
+      }).catch(function (e) { btn.disabled = false; btn.textContent = 'Download A Copy'; note(e.message); });
+    };
+    step();
+  }
+  /* Lines from a CSV file whose first line names the columns. Sent 200 at a time; each 200 go in whole or not at all. */
+  function importFile(file) {
+    const d = S.data, name = S.table; if (!file) return;
+    if (file.size > 5000000) { note('That file is too large (5 MB at most).'); return; }
+    file.text().then(function (text) {
+      const rows = JTM.csv.parse(text); if (rows.length < 2) { note('The file needs a first line with the column names, then at least one line.'); return; }
+      const head = rows[0].map(function (h) { return String(h).trim(); }), have = {}; d.cols.forEach(function (c) { have[c.name] = 1; });
+      const bad = head.filter(function (h) { return !have[h]; });
+      if (bad.length) { note('The file has ' + (bad.length === 1 ? 'a column' : 'columns') + ' this table does not: ' + bad.join(', ') + '. The first line must use the table\'s own column names.'); return; }
+      const lines = rows.slice(1).map(function (r) { const o = {}; head.forEach(function (h, i) { let v = r[i] === undefined ? '' : r[i]; if (/^'[=+\-@]/.test(v)) v = v.slice(1); o[h] = v; }); return o; });
+      JTM.confirm(lines.length.toLocaleString() + (lines.length === 1 ? ' line' : ' lines') + ' from "' + file.name + '" will be added to ' + name + '.\nNothing already in the table is changed.', { title: 'Add these lines?', ok: 'Add The Lines' }).then(function (yes) {
+        if (!yes) return;
+        let at = 0, added = 0;
+        const step = function () {
+          if (at >= lines.length) { toast(added.toLocaleString() + (added === 1 ? ' line added.' : ' lines added.')); refresh(); return; }
+          const part = lines.slice(at, at + 200);
+          note('Adding lines ' + (at + 1) + ' to ' + (at + part.length) + ' of ' + lines.length + '...', true);
+          api('dbImport', name, part).then(function (r) { added += r.added; at += part.length; step(); })
+            .catch(function (e) { refresh(); setTimeout(function () { note((added ? added.toLocaleString() + ' line(s) were added, then it stopped at lines ' + (at + 1) + ' to ' + (at + part.length) + '. ' : '') + e.message); }, 400); });
+        };
+        step();
+      });
+    }).catch(function () { note('That file could not be read.'); });
+  }
+
+  /* ---------------------------------------------------------------- a question or a change written as SQL */
+  function drawSql(result) {
+    const ask = S.sqlKind === 'ask';
+    body().innerHTML = '<div class="db-card"><div class="db-head"><h3>' + (ask ? 'Ask A Question' : 'Run A Change') + '</h3><div class="about">' +
+      (ask ? 'A SELECT statement. It can only read, and at most 500 lines come back. The sealed tables cannot be asked about.' : 'One INSERT, UPDATE or DELETE on an ordinary table. It is recorded in History, but it cannot be undone from here, so take a copy of the table first.') + '</div></div>' +
+      '<div class="db-sql"><div class="row2" style="margin:0 0 .6rem"><button type="button" class="btn btn-sm ' + (ask ? 'btn-dark' : 'btn-outline-dark') + '" data-db="kind-ask">Ask A Question</button><button type="button" class="btn btn-sm ' + (ask ? 'btn-outline-dark' : 'btn-dark') + '" data-db="kind-change">Run A Change</button></div>' +
+      '<textarea id="db_sql" spellcheck="false" aria-label="SQL statement" placeholder="' + (ask ? 'SELECT name, tz FROM campuses ORDER BY sort' : 'UPDATE campuses SET sort = 5 WHERE name = \'Chicago\'') + '">' + esc(S.sqlText) + '</textarea>' +
+      '<div class="row2"><button type="button" class="btn btn-dark btn-sm" data-db="run">' + (ask ? 'Ask' : 'Run The Change') + '</button><span class="hint">Tables: ' + S.tables.filter(function (t) { return t.guard !== 'secret'; }).map(function (t) { return esc(t.name); }).join(', ') + '</span></div></div>' +
+      '<div id="db_res">' + (result || '') + '</div></div>';
+  }
+  function runSql() {
+    const sql = $('db_sql').value; S.sqlText = sql;
+    if (!sql.trim()) { $('db_res').innerHTML = '<div class="db-msg" style="margin-bottom:1rem">Type a statement first.</div>'; return; }
+    const show = function (html) { const r = $('db_res'); if (r) r.innerHTML = html; };
+    const oops = function (e) { show('<div class="db-msg" role="alert" style="margin-bottom:1rem">' + esc(e.message) + '</div>'); };
+    if (S.sqlKind === 'ask') {
+      api('dbQuery', sql).then(function (d) {
+        if (!d.rows.length) { show('<div class="db-empty">No lines came back.</div>'); return; }
+        show('<div class="db-scroll" style="border-top:1px solid var(--line)"><table class="db-grid"><thead><tr>' + d.cols.map(function (c) { return '<th scope="col"><button type="button" tabindex="-1" style="cursor:default">' + esc(c) + '</button></th>'; }).join('') + '</tr></thead><tbody>' +
+          d.rows.map(function (r) { return '<tr>' + d.cols.map(function (c) { const v = r[c], nil = v === null || v === undefined || v === ''; return '<td class="' + (typeof v === 'number' ? 'num' : '') + (nil ? ' nil' : '') + '" title="' + esc(nil ? '' : fmt(v).slice(0, 600)) + '">' + (nil ? 'empty' : esc(fmt(v).slice(0, 200))) + '</td>'; }).join('') + '</tr>'; }).join('') +
+          '</tbody></table></div><div class="db-foot"><span>' + d.rows.length.toLocaleString() + (d.rows.length === 1 ? ' line' : ' lines') + (d.more ? '. There are more: only the first 500 are shown.' : '') + '</span><span class="pager"><button type="button" class="btn btn-outline-dark btn-sm" data-db="res-csv">Download These Lines</button></span></div>');
+        S.lastRes = d;
+      }).catch(oops);
+      return;
+    }
+    const everyLine = !/^\s*insert\b/i.test(sql) && !/\bwhere\b/i.test(sql.replace(/'(?:[^']|'')*'/g, "''")), word = everyLine ? 'CHANGE EVERY LINE' : 'CHANGE';
+    JTM.confirm(sql.trim().slice(0, 400) + (everyLine ? '\n\nThis statement has no WHERE, so it changes every line of the table.' : '') + '\n\nIt cannot be undone from this page.', { title: 'Run this change?', ok: 'Run The Change', danger: true, type: word }).then(function (yes) {
+      if (!yes) return;
+      api('dbExec', sql, word).then(function (r) { show('<div class="db-msg good" style="margin-bottom:1rem">Done. ' + r.changed.toLocaleString() + (r.changed === 1 ? ' line was changed.' : ' lines were changed.') + '</div>'); loadTables(); }).catch(oops);
+    });
+  }
+
+  /* ---------------------------------------------------------------- what has been changed, and putting it back */
+  function loadHistory(page) {
+    S.hPage = page; body().innerHTML = '<div class="skel"><i></i><i></i><i></i></div>';
+    api('dbHistory', page).then(function (d) {
+      if (S.mode !== 'history') return;
+      const WORD = { update: 'Changed', insert: 'Added', 'delete': 'Removed', sql: 'Ran a change', 'import': 'Added lines', undo: 'Put back' };
+      const pair = function (r) {
+        if (r.action === 'update') return Object.keys(r.after || {}).map(function (k) { return '<b>' + esc(k) + '</b> <del>' + esc(fmt((r.before || {})[k]).slice(0, 120) || 'empty') + '</del> &rarr; <ins>' + esc(fmt(r.after[k]).slice(0, 120) || 'empty') + '</ins>'; }).join('<br>');
+        const o = r.after || r.before; if (!o) return esc(r.note || '');
+        return Object.keys(o).slice(0, 8).map(function (k) { return '<b>' + esc(k) + '</b> ' + esc(fmt(o[k]).slice(0, 60) || 'empty'); }).join(' &nbsp; ') + (r.note ? '<br>' + esc(r.note) : '');
+      };
+      body().innerHTML = '<div class="db-card"><div class="db-head"><h3>History</h3><div class="about">Every change made on this page, newest first. A change to one line can be put back once.</div></div>' +
+        (d.rows.length ? d.rows.map(function (r) {
+          return '<div class="db-h' + (r.undone ? ' undone' : '') + '"><div><b>' + (WORD[r.action] || esc(r.action)) + '</b>' + (r.table ? ' in ' + esc(r.table) : '') + (r.row ? ', line ' + esc(r.row) : '') + (r.undone ? ' (put back)' : '') + '<div class="w">' + esc(when(r.at)) + ' by ' + esc(r.by || 'someone') + '</div></div>' +
+            '<div>' + (r.canUndo ? '<button type="button" class="btn btn-outline-dark btn-sm" data-db-undo="' + r.id + '">Undo</button>' : '') + '</div><div class="d">' + pair(r) + '</div></div>';
+        }).join('') : '<div class="db-empty">Nothing has been changed from this page yet.</div>') +
+        '<div class="db-foot"><span class="pager"><button type="button" class="btn btn-outline-dark btn-sm" data-db="h-prev"' + (d.page <= 1 ? ' disabled' : '') + '>Newer</button><span>Page ' + d.page + '</span><button type="button" class="btn btn-outline-dark btn-sm" data-db="h-next"' + (d.rows.length < 50 ? ' disabled' : '') + '>Older</button></span></div></div>';
+    }).catch(function (e) { body().innerHTML = '<div class="db-card"><div class="db-empty">' + esc(e.message) + '</div></div>'; });
+  }
+
+  /* ---------------------------------------------------------------- what the page listens for */
+  const root = $('pg' + JTM.NUM['Database']);
+  let findT = 0;
+  root.addEventListener('click', function (e) {
+    const m = e.target.closest('[data-db-mode]'); if (m) return setMode(m.dataset.dbMode);
+    const t = e.target.closest('[data-db-t]'); if (t) { document.querySelectorAll('[data-db-mode]').forEach(function (b) { const on = b.dataset.dbMode === 'tables'; b.classList.toggle('btn-dark', on); b.classList.toggle('btn-outline-dark', !on); }); return openTable(t.dataset.dbT); }
+    const s = e.target.closest('[data-db-sort]'); if (s) { const c = s.dataset.dbSort; if (S.o.sort === c) { if (S.o.dir === 'asc') S.o.dir = 'desc'; else { S.o.sort = ''; S.o.dir = 'asc'; } } else { S.o.sort = c; S.o.dir = 'asc'; } S.o.page = 1; return loadRows(false); }
+    const u = e.target.closest('[data-db-undo]'); if (u) { u.disabled = true; return api('dbUndo', +u.dataset.dbUndo).then(function () { toast('Put back.'); loadTables(); loadHistory(S.hPage); }).catch(function (x) { u.disabled = false; fail(x); }); }
+    const b = e.target.closest('[data-db]');
+    if (b) {
+      const k = b.dataset.db;
+      if (k === 'add') { S.adding = !S.adding; drawTable(); const f = root.querySelector('#db_add input:not([placeholder=automatic])'); if (f) f.focus(); }
+      else if (k === 'add-cancel') { S.adding = false; drawTable(); }
+      else if (k === 'del') removeRow(b.closest('tr'));
+      else if (k === 'prev') { S.o.page = Math.max(1, S.o.page - 1); loadRows(false); }
+      else if (k === 'next') { S.o.page++; loadRows(false); }
+      else if (k === 'export') exportTable(b);
+      else if (k === 'import') $('db_file').click();
+      else if (k === 'kind-ask' || k === 'kind-change') { S.sqlText = $('db_sql').value; S.sqlKind = k === 'kind-ask' ? 'ask' : 'change'; drawSql(); }
+      else if (k === 'run') runSql();
+      else if (k === 'res-csv' && S.lastRes) JTM.csv.save('question-' + new Date().toISOString().slice(0, 10) + '.csv', [S.lastRes.cols.map(JTM.csv.cell).join(',')].concat(S.lastRes.rows.map(function (r) { return S.lastRes.cols.map(function (c) { const v = fmt(r[c]); return JTM.csv.cell(/^[=+\-@]/.test(v) ? "'" + v : v); }).join(','); })).join('\n') + '\n');
+      else if (k === 'h-prev') loadHistory(Math.max(1, S.hPage - 1));
+      else if (k === 'h-next') loadHistory(S.hPage + 1);
+      return;
+    }
+    const td = e.target.closest('td.ed'); if (td && !td.classList.contains('editing')) editCell(td);
+  });
+  root.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.matches && e.target.matches('td.ed')) { e.preventDefault(); editCell(e.target); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && e.target.id === 'db_sql') { e.preventDefault(); runSql(); }
+  });
+  root.addEventListener('input', function (e) {
+    if (e.target.id === 'db_find') { clearTimeout(findT); const v = e.target.value; findT = setTimeout(function () { S.o.find = v; S.o.page = 1; loadRows(false); }, 300); }
+    if (e.target.id === 'db_is') { clearTimeout(findT); const v = e.target.value; findT = setTimeout(function () { S.o.is = v; S.o.page = 1; const seq = ++S.seq; api('dbRows', S.table, ask()).then(function (d) { if (seq !== S.seq) return; S.data = d; drawTable(); const f = $('db_is'); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (x) {} } }).catch(fail); }, 300); }
+  });
+  root.addEventListener('change', function (e) {
+    if (e.target.id === 'db_pick') openTable(e.target.value);
+    if (e.target.id === 'db_col') { const had = S.o.is !== ''; S.o.col = e.target.value; S.o.is = ''; S.o.page = 1; if (had) loadRows(false); else { drawTable(); const f = $('db_is'); if (f && !f.hidden) f.focus(); } }
+    if (e.target.id === 'db_file') { const f = e.target.files && e.target.files[0]; e.target.value = ''; importFile(f); }
+  });
+  root.addEventListener('submit', function (e) {
+    if (!e.target.matches('#db_add')) return;                          // not .id: the table may have a column called id, and a form hands back its box of that name instead
+    e.preventDefault();
+    const vals = {}; Array.prototype.forEach.call(e.target.elements, function (el) { if (el.name && el.value !== '') vals[el.name] = el.value; });
+    api('dbAddRow', S.table, vals).then(function (r) { S.adding = false; toast('Line added.', false, undoThen(r.undo)); refresh(); }).catch(function (x) { note(x.message); });
+  });
+
+  let opened = false;
+  JTM.page(JTM.NUM['Database'], { open: function () { if (!opened) { opened = true; loadTables(function () { openTable(S.table, true); }); } else if (S.mode === 'tables') refresh(); } });
+})();
+</script>

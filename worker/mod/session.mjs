@@ -12,6 +12,9 @@ export const MENU = [
   { label: 'General', items: ['Announcements', 'Progress Reports', 'Gradebook', 'Settings', 'Resource Center', 'Help Center'] }
 ];
 
+/** (c, me) => { 'Page name': count } functions, added by the pages that have something to count. */
+export const badgeCounters = [];
+
 async function meOut(c) {
   const me = await whoIs(c);
   return Object.assign({}, me, { dev: !me.previewing && (me.isOwner || me.level <= 1) });
@@ -73,5 +76,12 @@ register({
     const top = target.roles.map((n) => rd.byName[n.toLowerCase()]).filter((r) => r && r.active).sort((a, b) => a.level - b.level)[0];
     return { previewing: (target.name || who) + (top ? ' (' + top.role + ')' : '') };
   } },
-  featureList: { rule: 'session', run: async () => FEATURES }
+  featureList: { rule: 'session', run: async () => FEATURES },
+  /** The count circles on the menu: { 'Page name': how many things are waiting there }. Each page adds its own counter
+   *  to badgeCounters as it is built; one that fails is left out and never stops the others. */
+  getNavBadges: { rule: 'session', run: async (c) => {
+    const me = await whoIs(c), out = {};
+    for (const f of badgeCounters) { try { Object.assign(out, (await f(c, me)) || {}); } catch (e) { console.error('badge counter failed', e && e.stack ? e.stack : e); } }
+    return out;
+  } }
 });

@@ -1,0 +1,56 @@
+
+  /* ---- the sign-in scene: a night-green hall, a blurred skyline in the haze, and ribbons of fine gold lines that flow in slow waves, with light travelling along them.
+          The scene keeps its own colours in light and dark mode; only the card follows the theme. ---- */
+  #lg_wrap { --lg-night:#041a18; --lg-deep:#07302c; --lg-teal:#0c4a43; --lg-gold:#c9a24b; --lg-pale:#f1dc9c;
+    position:fixed; inset:0; z-index:4600; display:none; place-items:center; background:var(--lg-night); padding:1rem; overflow:auto; }
+  #lg_wrap.on { display:grid; animation:lgIn .5s ease both; }
+  @keyframes lgIn { from { opacity:0; } to { opacity:1; } }
+  .lg-scene { position:fixed; inset:0; overflow:hidden; pointer-events:none; background:linear-gradient(180deg, #021512 0%, #042824 40%, #0a4a42 74%, #062f2a 86%, #021512 100%); }
+  .lg-scene > * { position:absolute; }
+  .lg-glow { inset:28% 0 0 0; background:radial-gradient(62% 46% at 50% 66%, rgba(226,190,110,.42) 0%, rgba(30,150,132,.26) 42%, transparent 74%); }
+  .lg-sky { left:0; right:0; bottom:-6px; width:100%; height:min(44vh,400px); }
+  .lg-sky.far { filter:blur(8px); opacity:.75; height:min(50vh,450px); }
+  .lg-sky.near { filter:blur(3px); }
+  .lg-orb { width:var(--d); height:var(--d); left:var(--x); top:var(--y); border-radius:50%; background:radial-gradient(circle, var(--c) 0%, transparent 68%); filter:blur(10px); opacity:var(--o); animation:lgDrift var(--t) ease-in-out infinite alternate; will-change:transform; }
+  @keyframes lgDrift { from { transform:translate3d(0,0,0) scale(1); } to { transform:translate3d(var(--dx),var(--dy),0) scale(1.12); } }
+  .lg-lat { inset:0; }
+  .lg-lat canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .lg-vig { inset:0; background:radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, rgba(2,12,11,.55) 100%); }
+  .lg-card { position:relative; z-index:1; width:100%; max-width:400px; background:var(--card);
+    border:1px solid color-mix(in srgb,var(--lg-gold) 45%,var(--line)); border-radius:22px; box-shadow:0 36px 90px -34px rgba(0,0,0,.8), 0 2px 0 rgba(255,255,255,.05) inset; padding:1.9rem 1.6rem 1.5rem; animation:rise .45s cubic-bezier(.2,.8,.2,1) both; overflow:hidden; }
+  .lg-card::before { content:''; position:absolute; inset:0 0 auto 0; height:3px; background:linear-gradient(90deg, transparent, var(--lg-gold) 22%, var(--lg-pale) 50%, var(--lg-gold) 78%, transparent); }
+  .lg-card .form-control { padding:.65rem .85rem; }
+  .lg-card .logo { width:54px; height:54px; display:block; margin:0 auto .7rem; object-fit:contain; }
+  .lg-card h1 { font-family:Newsreader,Georgia,serif; font-size:1.35rem; text-align:center; margin:0 0 .2rem; }
+  .lg-card .sub { text-align:center; color:var(--mute); font-size:.85rem; margin-bottom:1.2rem; }
+  .lg-card label { font-size:.78rem; font-weight:600; display:block; margin-bottom:.2rem; }
+  .lg-card .fld { margin-bottom:.8rem; }
+  .lg-card .pw { position:relative; }                                   /* the field and its SHOW / HIDE button share one box, so they line up whatever sits below */
+  .lg-card .pw .form-control { padding-right:4.2rem; }
+  .lg-card .pw .form-control::-ms-reveal, .lg-card .pw .form-control::-ms-clear { display:none; }
+  .lg-card .peek { position:absolute; right:.45rem; top:50%; transform:translateY(-50%); height:1.9rem; line-height:1.9rem; border:0; background:none; color:var(--mute); font-size:.7rem; font-weight:700; letter-spacing:.04em; cursor:pointer; padding:0 .5rem; border-radius:7px; }
+  .lg-card .peek:hover { color:var(--ink); background:var(--soft); }
+  .lg-msg { font-size:.82rem; border-radius:10px; padding:.5rem .7rem; margin-bottom:.8rem; }
+  .lg-msg.bad { background:color-mix(in srgb,var(--bad) 16%,transparent); color:var(--bad); }
+  .lg-msg.good { background:color-mix(in srgb,var(--ok) 16%,transparent); color:var(--ok); }
+  .lg-msg.info { background:var(--soft); color:var(--mute); }
+  .lg-foot { text-align:center; font-size:.76rem; color:var(--mute); margin-top:1rem; line-height:1.5; }
+  /* "Welcome, <name>": once signed in the card turns to dark glass, so the scene and its ribbons show through it.
+     The opening / signing-out screen (#bootScreen .bcard, Index.html) wears the same look. */
+  .lg-card.opening { background:linear-gradient(165deg, rgba(16,78,69,.58) 0%, rgba(6,38,34,.72) 58%, rgba(3,22,20,.80) 100%); -webkit-backdrop-filter:blur(16px) saturate(1.25); backdrop-filter:blur(16px) saturate(1.25);
+    border-color:rgba(201,162,75,.55); box-shadow:0 36px 90px -34px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.10) inset; padding:1.6rem 1.6rem 2.1rem; animation:lgGlass .45s ease both; }
+  @keyframes lgGlass { from { opacity:0; transform:scale(.97); } to { opacity:1; transform:none; } }
+  /* A clean copy of the portal that opens right after a sign-in shows this same card at once (no fade, no grow), and every
+     moving part is timed off the clock (--t0), so the card on the page underneath and the card on the copy are one picture. */
+  #lg_wrap.on.now, #lg_wrap.now .lg-card.opening { animation:none; }
+  .lg-card.opening::after, .lg-card.opening .logo, .lg-card.opening h1::before, .lg-card.opening #lg_sub::after { animation-delay:var(--t0, 0s); }
+  .lg-card.opening::after { content:''; position:absolute; left:0; right:0; bottom:0; height:2px; background:linear-gradient(90deg, transparent, rgba(241,220,156,.95), transparent) no-repeat; background-size:42% 100%; animation:lgSweep 2.4s ease-in-out infinite; }   /* a soft light that glides along the foot of the card while the portal opens */
+  @keyframes lgSweep { from { background-position:-75% 0; } to { background-position:175% 0; } }
+  .lg-card.opening .logo { width:64px; height:64px; transform-origin:50% 100%; animation:ballDrop 1.15s infinite; margin:4.4rem auto 0; filter:drop-shadow(0 10px 18px rgba(0,0,0,.5)); }   /* room above for the bounce */
+  .lg-card.opening h1::before { content:''; display:block; width:74px; height:14px; margin:-5px auto .75rem; border-radius:50%; background:radial-gradient(ellipse at center, rgba(241,220,156,.55), rgba(241,220,156,0) 70%); animation:ballShadow 1.15s infinite; }   /* the gold glow the crest lands on */
+  .lg-card.opening h1 { color:#f6ecd2; font-size:1.5rem; }
+  .lg-card.opening .sub { color:#a9cfc5; margin-bottom:0; letter-spacing:.03em; }
+  .lg-card.opening #lg_sub::after { content:''; display:inline-block; width:1.2em; text-align:left; animation:dots 1.4s steps(4,end) infinite; }
+  @media (prefers-reduced-motion: reduce) { .lg-card.opening, .lg-card.opening::after { animation:none; } .lg-card.opening::after { background-position:50% 0; } }
+  .lg-meter { height:5px; border-radius:99px; background:var(--soft); overflow:hidden; margin-top:.35rem; }
+  .lg-meter i { display:block; height:100%; width:0; background:var(--bad); transition:width .2s, background .2s; }
