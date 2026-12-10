@@ -27,7 +27,7 @@ export function sessionHours(set) { const n = Number(set['Session Hours'] || 6);
 export function idleMinutes(set) { const n = Number(set['Idle Minutes'] || 60); return n >= 5 && n <= 1440 ? n : 60; }
 
 export function secretOf(env) {
-  const s = String(env.PORTAL_SECRET || '');
+  const s = String(env.PORTAL_SECRET || '').trim();                      // a space or line break pasted in with the phrase must not lock the owner out
   if (s.length < 12) fail('The site is not finished being set up: the PORTAL_SECRET is missing in Cloudflare.', 503);
   return s;
 }
