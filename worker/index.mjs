@@ -8,6 +8,9 @@ import './mod/students.mjs';
 import './mod/classes.mjs';
 import './mod/rolesadmin.mjs';
 import './mod/settings.mjs';
+import './mod/gradebook.mjs';
+import './mod/islamic.mjs';
+import './mod/attendance.mjs';
 
 export default {
   async fetch(req, env) {

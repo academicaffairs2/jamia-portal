@@ -94,3 +94,36 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
   Server calls keep the old names and answer shapes wherever a page is carried over, so the old page scripts need few edits.
   Still to wire as their stages arrive: peekWork (the Quick Look card), badge counters (session.mjs: badgeCounters).
   Backup of the whole project: /mnt/user-data/outputs/jamia-portal-cloudflare.bundle (git bundle, refreshed at each milestone).
+
+- 10 Dec (evening): Stage 2 is mostly done. Rosters (students, Student IDs JTM-<campus no>-<n>-<Luhn>, batches, accounts
+  that follow), Roles & Users (hierarchy, people, passwords, student passwords, what-someone-sees, previews), the teaching
+  grid, the classes (108 seeded, off) and the server side of Settings, holidays and excused days are built and tested.
+  Checks: sh test/all.sh (api 120, rosters 54, roles 70) and the browser walks test/ui_stage1.py (53), ui_rosters.py (15),
+  ui_roles.py (24). Run one walk at a time: sh test/serve.sh && python3 test/ui_x.py.
+
+  HOW THE WORK IS DONE (keep to this):
+  * A page is carried over with a one-time script, tools/port_<page>.py: it reads the old file from /mnt/user-data/outputs,
+    replaces exact strings (each replacement asserts it matched) and writes src/views/<page>.html. Then the page's number is
+    added to VIEW in src/js/shell.js. Server calls keep the old names and answer shapes. tools/calls.py lists a page's calls.
+  * Server modules live in worker/mod and are imported in worker/index.mjs. Each registers its calls with a rule.
+    Hooks instead of cross-imports: auth.setupHooks (new site), rolesadmin.purgeHooks / saveHooks (person removed / saved),
+    session.badgeCounters (menu circles), settings.settingsExtras / extraShared / daysOffChanged.
+  * THE FREE PLAN'S LIMITS SHAPE THE CODE: at most 50 statements a request (so bulk writes are ONE statement fed by
+    json_each(?1), never a loop), 100 bound values a statement, LIKE patterns under 50 bytes, 10 ms of processor time
+    (so sums and averages are done in SQL, not in JavaScript). Migrations run one per request (code 'wait').
+  * Wording: no sheets, tabs of a workbook, Google sign-in or deploys are mentioned anywhere a person can read.
+    "1st Year" for Islamic Studies classes; rosters keep "1st Grade" ... "Dora Tul Hadith".
+  * Old pages use confirm(); browser walks accept dialogs with pg.on('dialog', ...).
+
+  STILL TO DO, in order:
+  Stage 2 leftovers: the Settings PAGE (SettingsView: sections, categories, holidays card, excused days, Classes card,
+    auto-notify card) once the Planner exists; ID card maker on the Rosters page (old code: /mnt/user-data/outputs/rosters/
+    ids_Houston_Code.gs, ID_CARD_HTML_); the year-end and alumni parts inside roles.html still speak of sheets (Stage 6).
+  Stage 3 Islamic Studies: subjects and books (Islamic.gs getIslamic/saveCurriculum/copyCurriculum/addSubject/deleteSubject),
+    NATIVE class attendance (new page part, replaces PeriodsView and the Period Attendance app: tables att_days, att_marks,
+    att_changes; statuses Present, Tardy (time), Absent (reason), Excused (reason); a resubmission overwrites and logs the
+    change), assignments, the Gradebook (Gradebook.gs 1184 lines, GradebookView 926).
+  Stage 4 Academic Coursework, Personal Development, Behavior & Conduct as native forms (old: SystemView + campus scripts in
+    /mnt/user-data/outputs/campus). Stage 5 Campus Status, notices, Action Center, Planner, Announcements, Settings page.
+  Stage 6 reports, tiers, exam scores, year-end close, Alumni. Stage 7 Resource Center, Progress Reports, Help Center,
+    import from the old portal. Stage 8 whole-product check, limits, README, publish.

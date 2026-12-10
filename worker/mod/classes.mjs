@@ -24,8 +24,10 @@ const clsName = (r) => [r.campus, r.year, r.period].join(' ');
 
 /** Every class, in campus order, then year, then period. */
 export async function classRows(c) {
-  const rows = await c.db.all(`SELECT k.id, k.key, k.campus, k.year, k.period, k.grade, k.name, k.active, COALESCE(p.sort, 999) AS cs FROM classes k LEFT JOIN campuses p ON p.name = k.campus`);
-  return rows.sort((a, b) => a.cs - b.cs || String(a.campus).localeCompare(String(b.campus)) || numOrd(a.year, b.year) || numOrd(a.period, b.period));
+  if (c.classRows) return c.classRows.slice();
+  const rows = await c.db.all(`SELECT k.*, COALESCE(p.sort, 999) AS cs FROM classes k LEFT JOIN campuses p ON p.name = k.campus`);
+  c.classRows = rows.sort((a, b) => a.cs - b.cs || String(a.campus).localeCompare(String(b.campus)) || numOrd(a.year, b.year) || numOrd(a.period, b.period));
+  return c.classRows.slice();
 }
 /** The periods a new class may be given: the ones in use, and the next two after the highest ("7th Period", "8th Period"). */
 function periodChoices(rows) {
@@ -67,6 +69,7 @@ async function setClassOn(c, keys, on) {
   const found = await c.db.all('SELECT k.id, k.key, k.active FROM classes k JOIN json_each(?1) j ON k.key = j.value', JSON.stringify(keys));
   if (found.length !== keys.length) fail('One of those classes is no longer in the list. Reload the page.');
   const r = await c.db.run('UPDATE classes SET active = ?2 WHERE key IN (SELECT value FROM json_each(?1)) AND active <> ?2', JSON.stringify(keys), on ? 1 : 0);
+  c.classRows = null;
   await audit(c, on ? 'class.on' : 'class.off', 'classes', '', null, { keys: keys }, r.changes + ' changed');
   await bumpRoles(c);
   return { on: on, changed: r.changes, checks: [], note: '', list: await getClasses(c) };
@@ -83,6 +86,7 @@ async function addClass(c, o) {
   const key = newKey();
   try { await c.db.run('INSERT INTO classes (key, campus, year, period, grade, active) VALUES (?1, ?2, ?3, ?4, ?5, 1)', key, camp.name, year, period, yg[year]); }
   catch (e) { fail('That class was added a moment ago. Reload the page.'); }
+  c.classRows = null;
   await audit(c, 'class.add', 'classes', key, null, { campus: camp.name, year: year, period: period }, '');
   await bumpRoles(c);
   return { name: [camp.name, year, period].join(' '), key: key, ok: true, check: 'Ready. Its students are the ' + yg[year] + ' students on the ' + camp.name + ' roster.', archive: true, list: await getClasses(c) };

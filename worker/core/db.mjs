@@ -66,6 +66,40 @@ export const MIGRATIONS = [
        campuses TEXT NOT NULL DEFAULT '', programs TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT '')`,
     `CREATE INDEX days_off_day ON days_off(day)`,
     `CREATE TABLE user_settings (user_id INTEGER NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL DEFAULT '', PRIMARY KEY (user_id, key))`
+  ] },
+  /* v3: Islamic Studies. Subjects and books, assignments, class attendance, and the gradebook. */
+  { v: 3, sql: [
+    `CREATE TABLE subjects (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, sort INTEGER NOT NULL DEFAULT 0)`,
+    `CREATE TABLE curriculum (id INTEGER PRIMARY KEY, campus TEXT NOT NULL COLLATE NOCASE, grade TEXT NOT NULL, subject TEXT NOT NULL, book TEXT NOT NULL DEFAULT '', link TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0)`,
+    `CREATE INDEX curriculum_where ON curriculum(campus, grade)`,
+    `CREATE TABLE assignments (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', deadline TEXT NOT NULL, campus TEXT NOT NULL DEFAULT '', grade TEXT NOT NULL DEFAULT '',
+       subject TEXT NOT NULL DEFAULT '', posted TEXT NOT NULL, updated TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT '', points REAL NOT NULL DEFAULT 0, periods TEXT NOT NULL DEFAULT '',
+       by_email TEXT NOT NULL DEFAULT '', year TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX assignments_year ON assignments(year)`,
+    `CREATE TABLE att_days (id INTEGER PRIMARY KEY, class_id INTEGER NOT NULL, day TEXT NOT NULL, taken_by TEXT NOT NULL DEFAULT '', taken_at TEXT NOT NULL, updated_by TEXT NOT NULL DEFAULT '',
+       updated_at TEXT NOT NULL DEFAULT '', present INTEGER NOT NULL DEFAULT 0, tardy INTEGER NOT NULL DEFAULT 0, absent INTEGER NOT NULL DEFAULT 0, excused INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0,
+       UNIQUE (class_id, day))`,
+    `CREATE INDEX att_days_day ON att_days(day)`,
+    `CREATE TABLE att_marks (class_id INTEGER NOT NULL, day TEXT NOT NULL, student_id INTEGER NOT NULL, status TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', PRIMARY KEY (class_id, day, student_id))`,
+    `CREATE INDEX att_marks_student ON att_marks(student_id, day)`,
+    `CREATE TABLE att_changes (id INTEGER PRIMARY KEY, at TEXT NOT NULL, class_id INTEGER NOT NULL, day TEXT NOT NULL, student_id INTEGER NOT NULL, was TEXT NOT NULL, now TEXT NOT NULL, by_name TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX att_changes_class ON att_changes(class_id, day)`,
+    `CREATE TABLE gb_terms (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, start TEXT NOT NULL DEFAULT '', end TEXT NOT NULL DEFAULT '', current INTEGER NOT NULL DEFAULT 0, locked INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0)`,
+    `CREATE TABLE gb_types (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, weight REAL NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, points REAL NOT NULL DEFAULT 10)`,
+    `CREATE TABLE gb_weights (subject TEXT NOT NULL, type TEXT NOT NULL, weight REAL NOT NULL DEFAULT 0, PRIMARY KEY (subject, type))`,
+    `CREATE TABLE gb_classes (id TEXT PRIMARY KEY, class_key TEXT NOT NULL, term TEXT NOT NULL, subject TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', created TEXT NOT NULL DEFAULT '', closed TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX gb_classes_key ON gb_classes(class_key, term)`,
+    `CREATE TABLE gb_items (id TEXT PRIMARY KEY, cls TEXT NOT NULL, year TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, type TEXT NOT NULL, max REAL NOT NULL, day TEXT NOT NULL DEFAULT '', assignment TEXT NOT NULL DEFAULT '',
+       published INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, by_name TEXT NOT NULL DEFAULT '', at TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX gb_items_cls ON gb_items(cls, year)`,
+    `CREATE INDEX gb_items_asg ON gb_items(assignment)`,
+    `CREATE TABLE gb_marks (item_id TEXT NOT NULL, student_id INTEGER NOT NULL, v TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', PRIMARY KEY (item_id, student_id))`,
+    `CREATE INDEX gb_marks_student ON gb_marks(student_id)`,
+    `CREATE TABLE gb_log (id INTEGER PRIMARY KEY, at TEXT NOT NULL, by_name TEXT NOT NULL DEFAULT '', cls TEXT NOT NULL, item TEXT NOT NULL DEFAULT '', item_title TEXT NOT NULL DEFAULT '', student TEXT NOT NULL DEFAULT '',
+       old TEXT NOT NULL DEFAULT '', now TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX gb_log_cls ON gb_log(cls)`,
+    `CREATE TABLE gb_history (student_id INTEGER NOT NULL, week TEXT NOT NULL, pct REAL NOT NULL, PRIMARY KEY (student_id, week))`,
+    `ALTER TABLE classes ADD COLUMN alert_email TEXT NOT NULL DEFAULT ''`
   ] }
 ];
 
@@ -94,7 +128,21 @@ export const TABLE_NOTES = {
   classes: { about: 'One line per campus, year and class period. A period that is switched on has its attendance taken.' },
   class_teachers: { about: 'Who teaches which class period (the teaching grid).' },
   days_off: { about: 'Holidays and excused days. An empty campuses or programs cell means all of them.' },
-  user_settings: { about: 'Each person\'s own settings: what they have chosen to hide, their planner categories and so on.' }
+  user_settings: { about: 'Each person\'s own settings: what they have chosen to hide, their planner categories and so on.' },
+  subjects: { about: 'The master list of Islamic Studies subjects.' },
+  curriculum: { about: 'Subjects and books: for each campus and year, the subjects studied and their books.' },
+  assignments: { about: 'Every assignment posted under Islamic Studies. year is the academic year it was posted in.' },
+  att_days: { about: 'Class attendance: one line each time a class period\'s attendance is taken for a day, with the counts.' },
+  att_marks: { about: 'Class attendance: each student\'s mark for a class period and day. P present, T tardy, A absent, E excused.' },
+  att_changes: { about: 'Class attendance: every mark that was changed after it was first saved.', guard: 'log' },
+  gb_terms: { about: 'Gradebook: the semesters, with their dates.' },
+  gb_types: { about: 'Gradebook: the grade types (Homework, Quizzes ...) and what percentage each is worth.' },
+  gb_weights: { about: 'Gradebook: a subject\'s own percentages, where they differ from the standard ones.' },
+  gb_classes: { about: 'Gradebook: one line per subject taught in a class period in a semester.' },
+  gb_items: { about: 'Gradebook: every graded column of every class. year is the academic year it belongs to.' },
+  gb_marks: { about: 'Gradebook: each student\'s mark in a column. A number, or E excused, A absent, M missing.' },
+  gb_log: { about: 'Gradebook: every mark that was changed after it was first entered, and every column removed.', guard: 'log' },
+  gb_history: { about: 'Gradebook: each student\'s overall result week by week, for the trend line.', guard: 'system' }
 };
 
 let ready = null;   // one check per running copy of the server, not one per request
