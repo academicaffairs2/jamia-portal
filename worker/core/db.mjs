@@ -181,6 +181,15 @@ export const MIGRATIONS = [
     `CREATE INDEX year_records_campus ON year_records(campus, year)`,
     `CREATE TABLE year_roster_before (into_year INTEGER NOT NULL, student_id INTEGER NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, name TEXT NOT NULL, grade TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, active INTEGER NOT NULL,
        act TEXT NOT NULL DEFAULT '', to_grade TEXT NOT NULL DEFAULT '', PRIMARY KEY (into_year, student_id))`
+  ] },
+  { v: 10, sql: [
+    // the Resource Center: folders, the files and links in them, and each file's bytes in parts, kept as base64 text
+    `CREATE TABLE res_folders (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL, created_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`,
+    `CREATE INDEX res_folders_parent ON res_folders(parent_id)`,
+    `CREATE TABLE res_items (id INTEGER PRIMARY KEY, folder_id INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'file', name TEXT NOT NULL, mime TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0, parts INTEGER NOT NULL DEFAULT 0,
+       link TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', ready INTEGER NOT NULL DEFAULT 0, added_by TEXT NOT NULL DEFAULT '' COLLATE NOCASE, added_name TEXT NOT NULL DEFAULT '', added_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX res_items_folder ON res_items(folder_id)`,
+    `CREATE TABLE res_parts (item_id INTEGER NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (item_id, n))`
   ] }
 ];
 
@@ -242,6 +251,9 @@ export const TABLE_NOTES = {
   year_close: { about: 'The close of each academic year: who started it, which steps are finished, when it ended.', guard: 'system' },
   year_records: { about: 'Each Jamia student\'s final points and tier for a closed academic year, kept for good.' },
   year_roster_before: { about: 'The roster as it stood just before a close moved it: each student\'s year and what the close did with him.' },
+  res_folders: { about: 'Resource Center: the folders. parent_id 0 is the top.' },
+  res_items: { about: 'Resource Center: each file or link, and who added it. The bytes of a file are in res_parts.' },
+  res_parts: { about: 'Resource Center: the bytes of each file, in parts. Sealed: it is read only through the Resource Center.', guard: 'secret' },
   report_archive: { about: 'Reports: a report saved to the archive, kept exactly as it stood on the day it was saved. doc holds the whole report.' },
   tier_adjust: { about: 'Reports: a tier or a score set by the administration for one student for one academic year, with the note saying why.' },
   gb_log: { about: 'Gradebook: every mark that was changed after it was first entered, and every column removed.', guard: 'log' },

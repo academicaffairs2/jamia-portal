@@ -1,0 +1,220 @@
+<!-- THE RESOURCE CENTER: folders of files and links, kept by the portal itself. Anyone who can open the page reads them;
+     whoever may edit the page adds to them. A file travels in parts (JTM.files), so nothing here needs Google Drive. -->
+<style>
+  .rs-card { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); overflow:hidden; }
+  .rs-row { display:grid; grid-template-columns:minmax(0,1fr) 5.5rem 10rem 14.5rem; gap:.7rem; align-items:center; padding:.45rem .8rem; border-top:1px solid var(--line); }
+  .rs-row:first-child { border-top:0; } .rs-row.rs-head { background:var(--soft); font-size:.74rem; font-weight:700; color:var(--mute); padding:.5rem .8rem; }
+  .rs-name { display:flex; align-items:center; gap:.65rem; min-width:0; }
+  .rs-ic { flex:none; width:36px; height:36px; border-radius:9px; display:grid; place-items:center; font-size:.62rem; font-weight:800; color:#fff; background:#6b7280; }
+  .rs-ic.fold { background:#b7791f; } .rs-ic.pdf { background:#c0392b; } .rs-ic.doc { background:#2563eb; } .rs-ic.xls { background:#15803d; } .rs-ic.ppt { background:#c2410c; } .rs-ic.img { background:#7c3aed; } .rs-ic.av { background:#0e7490; } .rs-ic.link { background:#115f54; }
+  .rs-open { border:0; background:none; padding:.3rem 0; font-weight:600; color:var(--ink); text-align:left; cursor:pointer; overflow-wrap:anywhere; min-height:36px; }
+  .rs-open:hover { color:var(--accent); text-decoration:underline; }
+  .rs-sub { display:block; font-weight:400; font-size:.8rem; color:var(--mute); overflow-wrap:anywhere; }
+  .rs-acts { display:flex; gap:.3rem; justify-content:flex-end; flex-wrap:wrap; }
+  .rs-crumb { display:flex; flex-wrap:wrap; gap:.25rem .4rem; align-items:center; margin-bottom:.6rem; font-size:.9rem; }
+  .rs-crumb button { border:0; background:none; padding:.2rem .1rem; color:var(--accent); font-weight:600; cursor:pointer; } .rs-crumb b { font-weight:700; }
+  .rs-tools { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; margin-bottom:.7rem; }
+  .rs-meter { margin-left:auto; min-width:190px; font-size:.8rem; color:var(--mute); } .rs-meter i { display:block; height:6px; border-radius:99px; background:var(--soft); border:1px solid var(--line); overflow:hidden; margin-top:.2rem; }
+  .rs-meter i u { display:block; height:100%; background:var(--accent); } .rs-meter.full i u { background:var(--bad); }
+  .rs-drop { outline:2px dashed var(--accent); outline-offset:3px; }
+  .rs-up { display:flex; align-items:center; gap:.7rem; padding:.45rem .8rem; border-top:1px solid var(--line); font-size:.88rem; } .rs-up:first-child { border-top:0; }
+  .rs-up .n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; } .rs-up .b { flex:none; width:140px; height:6px; border-radius:99px; background:var(--soft); overflow:hidden; } .rs-up .b u { display:block; height:100%; background:var(--accent); }
+  .rs-up.bad { color:var(--bad); } .rs-up.bad .n { white-space:normal; font-weight:500; }
+  .rs-empty { padding:2rem 1rem; text-align:center; color:var(--mute); }
+  .rs-over { position:fixed; inset:0; z-index:1084; display:flex; flex-direction:column; background:color-mix(in srgb, var(--ink) 88%, transparent); } .rs-over[hidden] { display:none; }
+  .rs-vbar { display:flex; align-items:center; gap:.5rem; padding:.55rem .8rem; background:var(--card); border-bottom:1px solid var(--line); }
+  .rs-vbar b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); }
+  .rs-vbody { flex:1; min-height:0; overflow:auto; display:grid; place-items:center; padding:.8rem; }
+  .rs-vbody img { max-width:100%; max-height:100%; object-fit:contain; background:#fff; border-radius:6px; } .rs-vbody iframe { width:min(1100px,100%); height:100%; border:0; background:#fff; border-radius:6px; }
+  .rs-vbody video { max-width:100%; max-height:100%; } .rs-vbody pre { width:min(900px,100%); max-height:100%; overflow:auto; background:var(--card); color:var(--ink); padding:1rem; border-radius:8px; white-space:pre-wrap; overflow-wrap:anywhere; margin:0; align-self:start; }
+  .rs-vmsg { color:#fff; text-align:center; } .rs-vmsg .b { width:220px; height:6px; border-radius:99px; background:rgba(255,255,255,.25); overflow:hidden; margin:.7rem auto 0; } .rs-vmsg .b u { display:block; height:100%; background:#e2c16c; }
+  .rs-dlg-o { position:fixed; inset:0; z-index:1085; display:grid; place-items:center; padding:16px; background:color-mix(in srgb,var(--ink) 55%,transparent); } .rs-dlg-o[hidden] { display:none; }
+  .rs-dlg { width:min(480px,100%); background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1.1rem 1.25rem 1.2rem; } .rs-dlg h4 { margin:0 0 .6rem; font-size:1.1rem; font-weight:700; }
+  .rs-dlg label { display:block; font-size:.84rem; font-weight:600; margin:.6rem 0 .2rem; }
+  @media (max-width:760px) { .rs-row { grid-template-columns:minmax(0,1fr) auto; } .rs-hide { display:none; } .rs-row.rs-head { display:none; } .rs-meter { margin-left:0; width:100%; } .rs-acts .btn { padding:.5rem .6rem; } .rs-vbar .btn { padding:.45rem .55rem; } }
+</style>
+<div class="mb-3"><div class="d-flex flex-wrap gap-2 align-items-center"><h2 class="mb-0 me-auto" style="font-size:1.5rem">Resource Center</h2>
+  <input id="rs_q" type="search" class="form-control form-control-sm" style="width:230px" placeholder="Search every folder" aria-label="Search the Resource Center">
+  <select id="rs_sort" class="form-select form-select-sm" style="width:auto" aria-label="Sort"><option value="name">Sort: Name</option><option value="new">Sort: Newest</option><option value="size">Sort: Largest</option></select></div></div>
+<div id="rs_crumbs" class="rs-crumb"></div>
+<div id="rs_tools" class="rs-tools"></div>
+<input type="file" id="rs_file" multiple hidden>
+<div id="rs_ups" class="rs-card mb-2" hidden></div>
+<div id="rs_body"><div class="skel" aria-label="Loading"><i></i><i></i><i></i></div></div>
+<div id="rs_note" class="small mute mt-2"></div>
+
+<div id="rs_view" class="rs-over" hidden role="dialog" aria-modal="true" aria-labelledby="rs_vt">
+  <div class="rs-vbar"><b id="rs_vt">File</b><button type="button" class="btn btn-outline-dark btn-sm" id="rs_vtab" hidden>Open In New Tab</button><button type="button" class="btn btn-outline-dark btn-sm" id="rs_vdl" hidden>Download</button><button type="button" class="btn btn-dark btn-sm" id="rs_vx">Close</button></div>
+  <div class="rs-vbody" id="rs_vb"></div>
+</div>
+<div id="rs_dlg" class="rs-dlg-o" hidden role="dialog" aria-modal="true" aria-labelledby="rs_dt"><div class="rs-dlg"><h4 id="rs_dt"></h4><div id="rs_df"></div><div class="small text-danger mt-2" id="rs_de" role="alert"></div>
+  <div class="d-flex flex-wrap gap-2 mt-3" id="rs_db"></div></div></div>
+
+<script>
+(function () {
+  var S = { id: 0, d: null, q: '', sort: 'name', ups: [], busy: false, blob: null, url: '', timer: 0, ask: 0 };
+  function el(id) { return document.getElementById(id); }
+  function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function say(m, bad) { window.toast(m, bad); }
+  function size(n) { return n >= 1000000 ? (n / 1000000).toFixed(n >= 10000000 ? 0 : 1) + ' MB' : n >= 1000 ? Math.round(n / 1000) + ' KB' : n + ' B'; }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function when(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? (+m[3]) + ' ' + MON[+m[2] - 1] + ' ' + m[1] : ''; }
+  function kind(f) {
+    if (f.kind === 'link') return ['LINK', 'link'];
+    var m = f.mime || '', x = (String(f.name).match(/\.([a-z0-9]{1,5})$/i) || ['', ''])[1].toUpperCase();
+    if (m === 'application/pdf') return ['PDF', 'pdf']; if (m.indexOf('image/') === 0) return ['IMG', 'img']; if (m.indexOf('audio/') === 0 || m.indexOf('video/') === 0) return [m.indexOf('audio/') === 0 ? 'AUD' : 'VID', 'av'];
+    if (/word|rtf/.test(m)) return ['DOC', 'doc']; if (/sheet|excel|csv/.test(m)) return ['XLS', 'xls']; if (/presentation|powerpoint/.test(m)) return ['PPT', 'ppt'];
+    return [x.slice(0, 4) || 'FILE', ''];
+  }
+
+  /* ---------------------------------------------------------------- reading a folder */
+  function load(id, quiet) {
+    var mark = ++S.ask; if (!quiet) { el('rs_body').innerHTML = '<div class="skel" aria-label="Loading"><i></i><i></i><i></i></div>'; }
+    api('listResources', id, S.q).then(function (d) { if (mark !== S.ask) return; S.d = d; if (!d.search) S.id = d.id; draw(); }, function (e) {
+      if (mark !== S.ask) return; el('rs_body').innerHTML = '<div class="rs-card rs-empty"><b>' + h(e.message) + '</b><div class="mt-2"><button type="button" class="btn btn-dark btn-sm" onclick="RES.go(0)">Back To The Top</button></div></div>'; });
+  }
+  function sorted(list) {
+    var l = list.slice();
+    if (S.sort === 'new') l.sort(function (a, b) { return String(b.updated).localeCompare(String(a.updated)); });
+    else if (S.sort === 'size') l.sort(function (a, b) { return (b.size || 0) - (a.size || 0); });
+    else l.sort(function (a, b) { return String(a.name).localeCompare(String(b.name), undefined, { numeric: true, sensitivity: 'base' }); });
+    return l;
+  }
+  function draw() {
+    var d = S.d; if (!d) return;
+    el('rs_crumbs').innerHTML = d.search ? '<button type="button" onclick="RES.clear()">Resource Center</button><span class="mute">/</span><b>Search: ' + h(d.search) + '</b>'
+      : d.path.map(function (p, i) { return i === d.path.length - 1 ? '<b>' + h(p.name) + '</b>' : '<button type="button" onclick="RES.go(' + p.id + ')">' + h(p.name) + '</button><span class="mute">/</span>'; }).join('');
+    var pct = Math.min(100, Math.round(d.used / d.max * 100)), tools = '';
+    if (d.canEdit && !d.search) tools += '<button type="button" class="btn btn-dark btn-sm" onclick="RES.pick()">Add Files</button><button type="button" class="btn btn-outline-dark btn-sm" onclick="RES.link()">Add A Link</button>';
+    if (d.senior && d.canEdit && !d.search) tools += '<button type="button" class="btn btn-outline-dark btn-sm" onclick="RES.folder()">New Folder</button>' + (d.id ? '<button type="button" class="btn btn-outline-dark btn-sm" onclick="RES.folderEdit()">Rename This Folder</button>' : '');
+    if (d.canEdit) tools += '<div class="rs-meter' + (pct >= 95 ? ' full' : '') + '">' + size(d.used) + ' of ' + size(d.max) + ' used<i><u style="width:' + pct + '%"></u></i></div>';
+    el('rs_tools').innerHTML = tools; el('rs_tools').hidden = !tools;
+    var rows = '', files = sorted(d.files), folders = d.folders.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name), undefined, { numeric: true, sensitivity: 'base' }); });
+    folders.forEach(function (f) {
+      rows += '<div class="rs-row"><div class="rs-name"><span class="rs-ic fold" aria-hidden="true">DIR</span><button type="button" class="rs-open" onclick="RES.go(' + f.id + ')">' + h(f.name) + '<span class="rs-sub">' + (f.n ? f.n + (f.n === 1 ? ' item' : ' items') : 'Empty') + '</span></button></div>' +
+        '<div class="rs-hide"></div><div class="rs-hide"></div><div class="rs-acts"><button type="button" class="btn btn-outline-dark btn-sm" onclick="RES.go(' + f.id + ')">Open</button></div></div>';
+    });
+    files.forEach(function (f) {
+      var k = kind(f), sub = [d.search && f.folder ? 'In ' + f.folder : '', f.note].filter(Boolean).join('. ');
+      rows += '<div class="rs-row"><div class="rs-name"><span class="rs-ic ' + k[1] + '" aria-hidden="true">' + k[0] + '</span><button type="button" class="rs-open" onclick="RES.open(' + f.id + ')">' + h(f.name) + (sub ? '<span class="rs-sub">' + h(sub) + '</span>' : '') + '</button></div>' +
+        '<div class="rs-hide small mute">' + (f.kind === 'link' ? 'Link' : size(f.size)) + '</div><div class="rs-hide small mute">' + h(when(f.updated)) + (f.by ? '<span class="rs-sub">' + h(f.by) + '</span>' : '') + '</div><div class="rs-acts">' +
+        (f.kind === 'link' ? '<button type="button" class="btn btn-outline-dark btn-sm" onclick="RES.open(' + f.id + ')">Open Link</button>' : (f.view ? '<button type="button" class="btn btn-outline-dark btn-sm" onclick="RES.open(' + f.id + ')">View</button>' : '') + '<button type="button" class="btn btn-outline-dark btn-sm" onclick="RES.dl(' + f.id + ', this)">Download</button>') +
+        (f.mine ? '<button type="button" class="btn btn-outline-dark btn-sm" onclick="RES.edit(' + f.id + ')" aria-label="Edit ' + h(f.name) + '">Edit</button>' : '') + '</div></div>';
+    });
+    el('rs_body').innerHTML = rows ? '<div class="rs-card" id="rs_list"><div class="rs-row rs-head"><div>Name</div><div>Size</div><div>Added</div><div></div></div>' + rows + '</div>'
+      : '<div class="rs-card rs-empty" id="rs_list">' + (d.search ? 'Nothing in the Resource Center matches "' + h(d.search) + '".' : d.canEdit ? 'This folder is empty. Press Add Files, or drag files onto this box.' : 'This folder is empty.') + '</div>';
+    el('rs_note').textContent = d.search ? files.length + (files.length === 1 ? ' match' : ' matches') + (files.length >= 200 ? '. Showing the first 200.' : '.')
+      : d.canEdit ? 'One file can be ' + size(d.fileMax) + ' at most. Add something larger, such as a long video, as a link to where it is kept. A file or link is changed by whoever added it, or by a Principal and above.' : '';
+  }
+  function find(id) { return ((S.d && S.d.files) || []).filter(function (f) { return f.id === id; })[0]; }
+
+  /* ---------------------------------------------------------------- opening and downloading */
+  function fetchFile(f, onP) { return JTM.files.fetch('res', f.id, f.parts, f.view ? f.mime : 'application/octet-stream', onP); }
+  function open(id) {
+    var f = find(id); if (!f) return;
+    if (f.kind === 'link') { window.open(f.link, '_blank', 'noopener'); return; }
+    if (!f.view) { dl(id, null); return; }
+    closeView(); el('rs_vt').textContent = f.name; el('rs_vtab').hidden = true; el('rs_vdl').hidden = true; el('rs_view').hidden = false; document.body.style.overflow = 'hidden';
+    el('rs_vb').innerHTML = '<div class="rs-vmsg">Opening ' + h(f.name) + '<div class="b"><u id="rs_vp" style="width:2%"></u></div></div>';
+    var mark = (S.viewing = id);
+    fetchFile(f, function (p) { var u = el('rs_vp'); if (u) u.style.width = Math.round(p * 100) + '%'; }).then(function (blob) {
+      if (S.viewing !== mark || el('rs_view').hidden) return;
+      S.blob = blob; S.url = URL.createObjectURL(blob); S.name = f.name;
+      var m = f.mime, box = el('rs_vb');
+      if (m.indexOf('image/') === 0) box.innerHTML = '<img alt="' + h(f.name) + '" src="' + S.url + '">';
+      else if (m === 'application/pdf') box.innerHTML = '<iframe title="' + h(f.name) + '" src="' + S.url + '"></iframe>';
+      else if (m.indexOf('video/') === 0) box.innerHTML = '<video controls src="' + S.url + '"></video>';
+      else if (m.indexOf('audio/') === 0) box.innerHTML = '<audio controls src="' + S.url + '"></audio>';
+      else blob.text().then(function (t) { box.innerHTML = '<pre></pre>'; box.firstChild.textContent = t.slice(0, 400000); });
+      el('rs_vtab').hidden = m.indexOf('audio/') === 0 || m.indexOf('video/') === 0; el('rs_vdl').hidden = false;
+    }, function (e) { if (S.viewing === mark) el('rs_vb').innerHTML = '<div class="rs-vmsg"><b>' + h(e.message) + '</b></div>'; });
+  }
+  function closeView() { el('rs_view').hidden = true; el('rs_vb').innerHTML = ''; document.body.style.overflow = ''; S.viewing = 0; if (S.url) { var u = S.url; setTimeout(function () { URL.revokeObjectURL(u); }, 60000); } S.url = ''; S.blob = null; }
+  function dl(id, btn) {
+    var f = find(id); if (!f || f.kind === 'link') return; var was = btn ? btn.textContent : '';
+    if (btn) { if (btn.disabled) return; btn.disabled = true; }
+    fetchFile(f, function (p) { if (btn) btn.textContent = Math.round(p * 100) + '%'; }).then(function (blob) { if (btn) { btn.disabled = false; btn.textContent = was; } JTM.files.save(new Blob([blob], { type: 'application/octet-stream' }), f.name); },
+      function (e) { if (btn) { btn.disabled = false; btn.textContent = was; } say(e.message, true); });
+  }
+
+  /* ---------------------------------------------------------------- adding files: one after another, each with its own bar */
+  function add(list) {
+    if (!S.d || !S.d.canEdit || S.d.search) return; var folder = S.id;
+    [].forEach.call(list, function (file) { S.ups.push({ file: file, folder: folder, name: file.name, p: 0, err: '', done: false }); });
+    drawUps(); pump();
+  }
+  function drawUps() {
+    var box = el('rs_ups'), live = S.ups.filter(function (u) { return !u.done; });
+    box.hidden = !live.length;
+    box.innerHTML = live.map(function (u, i) { return u.err ? '<div class="rs-up bad" role="alert"><span class="n">' + h(u.err) + '</span><button type="button" class="btn btn-outline-dark btn-sm" onclick="RES.dismiss(' + S.ups.indexOf(u) + ')">Dismiss</button></div>'
+      : '<div class="rs-up"><span class="n">' + h(u.name) + '</span><span class="b"><u style="width:' + Math.round(u.p * 100) + '%"></u></span><span class="small mute" style="width:5.5rem;text-align:right">' + (u.on ? Math.round(u.p * 100) + '%' : 'Waiting') + '</span></div>'; }).join('');
+  }
+  function pump() {
+    if (S.busy) return; var u = S.ups.filter(function (x) { return !x.done && !x.err && !x.on; })[0]; if (!u) return;
+    S.busy = true; u.on = true; drawUps();
+    var d = S.d || {}, early = !u.file.size ? u.name + ' is empty.' : u.file.size > (d.fileMax || 20000000) ? u.name + ' is ' + size(u.file.size) + '. One file can be ' + size(d.fileMax || 20000000) + ' at most. Add something larger as a link to where it is kept.' : '';
+    var go = early ? Promise.reject(new Error(early)) : JTM.files.send('res', u.file, function (file) { return api('resStart', u.folder, { name: file.name, size: file.size }); }, function (id) { return api('resFinish', id); }, function (p) { u.p = p; drawUps(); });
+    go.then(function () { u.done = true; S.busy = false; drawUps(); if (!S.d.search && S.id === u.folder) load(S.id, true); pump(); if (!S.ups.some(function (x) { return !x.done && !x.err; })) say('Added to the Resource Center'); },
+      function (e) { u.err = e.message; u.on = false; S.busy = false; drawUps(); pump(); });
+  }
+
+  /* ---------------------------------------------------------------- the small box: a link, a folder, an edit */
+  function dlg(title, form, buttons) { el('rs_dt').textContent = title; el('rs_df').innerHTML = form; el('rs_de').textContent = ''; el('rs_db').innerHTML = buttons; el('rs_dlg').hidden = false; var f = el('rs_df').querySelector('input, select'); if (f) try { f.focus(); f.select && f.select(); } catch (e) {} }
+  function dlgClose() { el('rs_dlg').hidden = true; S.dlgGo = null; }
+  function dlgErr(e) { el('rs_de').textContent = (e && e.message) || String(e); [].forEach.call(el('rs_db').querySelectorAll('button'), function (b) { b.disabled = false; }); }
+  function dlgRun(p, done) { [].forEach.call(el('rs_db').querySelectorAll('button'), function (b) { b.disabled = true; }); p.then(function (r) { dlgClose(); load(S.id, true); if (done) say(done); }, dlgErr); }
+  var SAVE = '<button type="button" class="btn btn-dark" onclick="RES.dlgGo()">Save</button><button type="button" class="btn btn-outline-dark" onclick="RES.dlgClose()">Cancel</button>';
+  function link() {
+    dlg('Add A Link', '<label for="rs_i_name">Title</label><input id="rs_i_name" class="form-control" maxlength="140" autocomplete="off"><label for="rs_i_link">Web address</label><input id="rs_i_link" class="form-control" maxlength="600" placeholder="https://" autocomplete="off" inputmode="url">' +
+      '<label for="rs_i_note">Note (optional)</label><input id="rs_i_note" class="form-control" maxlength="300" autocomplete="off"><div class="form-text">For something too large to keep here, or kept on another website. Whoever opens it needs access to it there.</div>', SAVE);
+    S.dlgGo = function () { var n = el('rs_i_name').value.trim(), l = el('rs_i_link').value.trim(); if (!n) return dlgErr({ message: 'Give the link a title.' }); if (!/^https:\/\/\S+\.\S+/i.test(l)) return dlgErr({ message: 'The link must be a full web address that starts with https://' });
+      dlgRun(api('resAddLink', S.id, { name: n, link: l, note: el('rs_i_note').value }), 'Link added'); };
+  }
+  function folder() {
+    dlg('New Folder', '<label for="rs_i_name">Name</label><input id="rs_i_name" class="form-control" maxlength="140" autocomplete="off">', SAVE);
+    S.dlgGo = function () { var n = el('rs_i_name').value.trim(); if (!n) return dlgErr({ message: 'Give the folder a name.' }); dlgRun(api('resAddFolder', S.id, n), 'Folder made'); };
+  }
+  function folderEdit() {
+    var d = S.d; if (!d || !d.id) return;
+    dlg('This Folder', '<label for="rs_i_name">Name</label><input id="rs_i_name" class="form-control" maxlength="140" autocomplete="off" value="' + h(d.name) + '">', SAVE + '<button type="button" class="btn btn-outline-danger ms-auto" onclick="RES.folderDrop()">Remove Folder</button>');
+    S.dlgGo = function () { var n = el('rs_i_name').value.trim(); if (!n) return dlgErr({ message: 'Give the folder a name.' }); dlgRun(api('resRenameFolder', d.id, n), 'Folder renamed'); };
+  }
+  function folderDrop() {
+    var d = S.d, up = d.path[d.path.length - 2];
+    api('resDeleteFolder', d.id).then(function () { dlgClose(); say('Folder removed'); load(up ? up.id : 0); }, dlgErr);
+  }
+  function edit(id) {
+    var f = find(id); if (!f) return;
+    dlg(f.kind === 'link' ? 'Edit Link' : 'Edit File', '<label for="rs_i_name">Name</label><input id="rs_i_name" class="form-control" maxlength="140" autocomplete="off" value="' + h(f.name) + '"><label for="rs_i_note">Note (optional)</label><input id="rs_i_note" class="form-control" maxlength="300" autocomplete="off" value="' + h(f.note || '') + '">' +
+      '<label for="rs_i_folder">Folder</label><select id="rs_i_folder" class="form-select"><option value="' + f.folderId + '">Stay where it is</option></select>', SAVE + '<button type="button" class="btn btn-outline-danger ms-auto" onclick="RES.drop(' + f.id + ')">Remove</button>');
+    api('resFolders').then(function (list) { var s = el('rs_i_folder'); if (!s) return; s.innerHTML = list.map(function (x) { return '<option value="' + x.id + '"' + (x.id === f.folderId ? ' selected' : '') + '>' + h(x.path) + '</option>'; }).join(''); }, function () {});
+    S.dlgGo = function () { var n = el('rs_i_name').value.trim(); if (!n) return dlgErr({ message: 'Give it a name.' }); dlgRun(api('resSaveItem', f.id, { name: n, note: el('rs_i_note').value, folder: +el('rs_i_folder').value }), 'Saved'); };
+  }
+  function drop(id) {
+    var f = find(id); if (!f) return;
+    JTM.confirm('Remove "' + f.name + '" from the Resource Center? ' + (f.kind === 'link' ? 'Only the link goes. What it points to is not touched.' : 'The file is deleted for everyone and cannot be brought back.'), { title: 'Remove', ok: 'Remove', danger: true }).then(function (yes) {
+      if (!yes) return; api('resDeleteItem', f.id).then(function () { dlgClose(); say('Removed'); load(S.id, true); }, dlgErr);
+    });
+  }
+
+  /* ---------------------------------------------------------------- wiring */
+  function mount() {
+    el('rs_q').addEventListener('input', function () { var v = this.value.trim(); clearTimeout(S.timer); S.timer = setTimeout(function () { if (v === S.q) return; S.q = v.length >= 2 ? v : ''; load(S.id, false); }, 320); });
+    el('rs_sort').addEventListener('change', function () { S.sort = this.value; draw(); });
+    el('rs_file').addEventListener('change', function () { if (this.files && this.files.length) add(this.files); this.value = ''; });
+    el('rs_vx').onclick = closeView; el('rs_vdl').onclick = function () { if (S.blob) JTM.files.save(new Blob([S.blob], { type: 'application/octet-stream' }), S.name); };
+    el('rs_vtab').onclick = function () { if (S.url) window.open(S.url, '_blank'); };
+    el('rs_dlg').addEventListener('click', function (ev) { if (ev.target === el('rs_dlg')) dlgClose(); });
+    el('rs_dlg').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT' && S.dlgGo) { ev.preventDefault(); S.dlgGo(); } });
+    document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if (!el('rs_dlg').hidden) dlgClose(); else if (!el('rs_view').hidden) closeView(); });
+    var body = el('rs_body'), over = function (ev) { return S.d && S.d.canEdit && !S.d.search && ev.dataTransfer && [].indexOf.call(ev.dataTransfer.types || [], 'Files') > -1; };
+    body.addEventListener('dragover', function (ev) { if (!over(ev)) return; ev.preventDefault(); var l = el('rs_list'); if (l) l.classList.add('rs-drop'); });
+    body.addEventListener('dragleave', function () { var l = el('rs_list'); if (l) l.classList.remove('rs-drop'); });
+    body.addEventListener('drop', function (ev) { if (!over(ev)) return; ev.preventDefault(); var l = el('rs_list'); if (l) l.classList.remove('rs-drop'); if (ev.dataTransfer.files.length) add(ev.dataTransfer.files); });
+  }
+  mount();
+  window.RES = { go: function (id) { S.q = ''; el('rs_q').value = ''; load(id); }, clear: function () { S.q = ''; el('rs_q').value = ''; load(S.id); }, open: open, dl: dl, pick: function () { el('rs_file').click(); }, add: add, link: link, folder: folder, folderEdit: folderEdit, folderDrop: folderDrop,
+    edit: edit, drop: drop, dlgGo: function () { if (S.dlgGo) S.dlgGo(); }, dlgClose: dlgClose, dismiss: function (i) { if (S.ups[i]) { S.ups[i].done = true; drawUps(); } } };
+  JTM.page(11, { open: function () { if (!S.d) load(0); else load(S.id, true); }, warm: function () { if (!S.d) api('listResources', 0, '').then(function (d) { if (!S.d) { S.d = d; S.id = d.id; draw(); } }, function () {}); } });
+})();
+</script>

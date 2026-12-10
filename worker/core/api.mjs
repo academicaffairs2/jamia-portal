@@ -107,10 +107,42 @@ async function body(req) { try { const t = await req.text(); if (t.length > 2000
 const OPEN = { state: (c) => auth.state(c), setup: (c, a) => auth.setup(c, a[0]), warm: (c, a) => auth.warm(c, a[0]), login: (c, a) => auth.login(c, a[0], a[1]),
   logout: (c) => auth.logout(c), changePassword: (c, a) => auth.changePassword(c, a[0]) };
 
+/** FILES. A file is too large for one question-and-answer, so it travels in parts through a door of its own:
+ *    GET  /api/file/<name>/<id>?n=<part>   one part comes down
+ *    POST /api/file/<name>?...             one part goes up
+ *  Each part travels as base64 text and is stored as that text. The server never turns it into bytes or back: the browser does
+ *  that work, which keeps a part well inside the few milliseconds of processing a request is allowed on Cloudflare's free plan.
+ *  A module puts its name in fileDoors with { tab, get(c, id, url) -> text, put(c, url, text) }. The same sign-in, the same idle
+ *  rule and the same page rule apply as everywhere else; sending needs 'edit', and is refused during a preview. */
+export const fileDoors = {};
+const FILE_PART_MAX = 1100000;
+async function handleFile(env, req) {
+  let c = null;
+  try {
+    const url = new URL(req.url), bits = url.pathname.slice(10).split('/'), door = Object.prototype.hasOwnProperty.call(fileDoors, bits[0]) ? fileDoors[bits[0]] : null;
+    if (!door || (req.method !== 'GET' && req.method !== 'POST')) return json({ ok: false, error: 'Not found.' }, 404);
+    if (req.method === 'POST' && !ownPage(req)) return json({ ok: false, error: 'This request did not come from the portal.' }, 403);
+    c = await context(env, req);
+    if (!c.hasUsers || !c.sessionHash || !(await admit(c, -1))) return reply(c, { ok: false, error: 'Sign in to continue.', code: 'signin' }, 401);
+    if (c.user.mustChange) return reply(c, { ok: false, error: 'Choose a new password first.', code: 'mustchange' }, 403);
+    const me = await whoIs(c), v = can(me, door.tab);
+    if (v === 'none') fail('You do not have access to ' + door.tab + '.', 403);
+    if (req.method === 'GET') {
+      const text = await door.get(c, bits[1] || '', url);
+      return new Response(text, { status: 200, headers: Object.assign({ 'content-type': 'text/plain; charset=us-ascii', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' }, c.setCookie ? { 'set-cookie': c.setCookie } : {}) });
+    }
+    if (v !== 'edit') fail('You can only view ' + door.tab + ', not change it.', 403);
+    if (me.previewing) fail('You are looking through a preview, so nothing can be changed. Leave the preview first.', 403);
+    const len = Number(req.headers.get('content-length')) || 0; if (len > FILE_PART_MAX) fail('That part of the file is too large.', 413);
+    const text = await req.text(); if (text.length > FILE_PART_MAX) fail('That part of the file is too large.', 413);
+    return reply(c, { ok: true, v: await door.put(c, url, text) });
+  } catch (e) { return refuse(c, e); }
+}
 export async function handleApi(env, req) {
   let c = null;
   try {
     const url = new URL(req.url), path = url.pathname;
+    if (path.indexOf('/api/file/') === 0) return handleFile(env, req);
     if (req.method !== 'POST') return json({ ok: false, error: 'Not found.' }, 404);
     if (!ownPage(req)) return json({ ok: false, error: 'This request did not come from the portal.' }, 403);
     const b = await body(req), args = Array.isArray(b.args) ? b.args : [], idle = Number(b.idle);

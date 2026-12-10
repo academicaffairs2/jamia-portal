@@ -281,6 +281,49 @@ window.tm = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }
     const args = Array.prototype.slice.call(arguments, 1);
     return new Promise(function (res, rej) { call(name, args, res, function (e) { const err = new Error(e.message); err.status = e.status; err.code = e.code; rej(err); }); });
   };
+  /* FILES travel in parts, as base64 text that the browser makes and reads (the server only stores and returns it).
+     JTM.files.send(door, file, startFn, finishFn, onProgress) -> promise; JTM.files.fetch(door, id, parts, mime, onProgress) -> promise of a Blob. */
+  window.JTM.files = (function () {
+    const fail = function (res, b) { const e = new Error((b && b.error) || (res.status === 413 ? 'That part of the file is too large.' : 'The file could not be moved (' + res.status + '). Try again.')); e.status = res.status; e.code = (b && b.code) || ''; return e; };
+    const lost = function (e) { if (e.code === 'signin' && window.authLost) window.authLost(''); return e; };
+    const b64 = function (blob) { return new Promise(function (ok, bad) { const r = new FileReader(); r.onload = function () { const t = String(r.result); ok(t.slice(t.indexOf(',') + 1)); }; r.onerror = function () { bad(new Error('The file could not be read from this device.')); }; r.readAsDataURL(blob); }); };
+    async function put(door, query, text) {
+      let res; try { res = await fetch('/api/file/' + door + '?' + query, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'text/plain', 'x-jtm': '1' }, body: text }); }
+      catch (e) { throw new Error('The portal could not reach the server. Check your internet connection and try again.'); }
+      let b = null; try { b = await res.json(); } catch (e) {}
+      if (!b || !b.ok) throw lost(fail(res, b));
+      return b.v;
+    }
+    async function part(door, id, n) {
+      let res; try { res = await fetch('/api/file/' + door + '/' + id + '?n=' + n, { credentials: 'same-origin', cache: 'no-store' }); }
+      catch (e) { throw new Error('The portal could not reach the server. Check your internet connection and try again.'); }
+      if (!res.ok) { let b = null; try { b = await res.json(); } catch (e) {} throw lost(fail(res, b)); }
+      const bin = atob(await res.text()), out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    return {
+      /* start(file) -> promise of { id, parts, part }; finish(id) -> promise. Each part is tried twice before giving up. */
+      send: async function (door, file, start, finish, onProgress) {
+        const s = await start(file);
+        for (let n = 0; n < s.parts; n++) {
+          const text = await b64(file.slice(n * s.part, Math.min(file.size, (n + 1) * s.part)));
+          try { await put(door, 'item=' + s.id + '&n=' + n, text); } catch (e) { if (e.status && e.status < 500) throw e; await new Promise(function (r) { setTimeout(r, 900); }); await put(door, 'item=' + s.id + '&n=' + n, text); }
+          if (onProgress) onProgress((n + 1) / s.parts);
+        }
+        return finish(s.id);
+      },
+      fetch: async function (door, id, parts, mime, onProgress) {
+        const out = [];
+        for (let n = 0; n < parts; n++) {
+          let b; try { b = await part(door, id, n); } catch (e) { if (e.status && e.status < 500) throw e; await new Promise(function (r) { setTimeout(r, 900); }); b = await part(door, id, n); }
+          out.push(b); if (onProgress) onProgress((n + 1) / parts);
+        }
+        return new Blob(out, { type: mime || 'application/octet-stream' });
+      },
+      save: function (blob, name) { const a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+    };
+  })();
   window.GS = function () {
     let ok = null, bad = null;
     const chain = new Proxy({}, { get: function (_, k) {

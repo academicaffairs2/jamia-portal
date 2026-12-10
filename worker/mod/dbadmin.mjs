@@ -18,7 +18,7 @@ import { bumpRoles } from '../core/roles.mjs';
 
 const PAGE = 50, MAX_QUERY_ROWS = 500, EXPORT_CHUNK = 1000, IMPORT_CHUNK = 200, BIG = 20000;
 /** What may be shown of a sealed table. */
-const SEALED_SHOW = { creds: ['user_id', 'must_change', 'failed', 'locked_until', 'updated_at'], sessions: ['user_id', 'created', 'expires', 'active_at'] };
+const SEALED_SHOW = { creds: ['user_id', 'must_change', 'failed', 'locked_until', 'updated_at'], sessions: ['user_id', 'created', 'expires', 'active_at'], res_parts: ['item_id', 'n'] };
 /** Tables whose changes mean the people or settings caches must be read again. */
 const ROLE_TABLES = { roles: 1, role_access: 1, role_features: 1, users: 1, user_roles: 1, campuses: 1 }, SET_TABLES = { settings: 1 };
 
@@ -214,7 +214,7 @@ async function dbQuery(c, sql) {
   const s = oneStatement(sql), words = names(s);
   if (!/^(select|with)\b/i.test(s)) fail('A question starts with SELECT. To change lines, use "Run A Change".');
   if (words.some((w) => /^(insert|update|delete|drop|alter|create|replace|attach|detach|pragma|vacuum|reindex)$/.test(w))) fail('A question may only read. To change lines, use "Run A Change".');
-  if (words.some((w) => guardOf(w) === 'secret')) fail('The sealed tables (creds, sessions) cannot be read with a question.');
+  if (words.some((w) => guardOf(w) === 'secret')) fail('The sealed tables (creds, sessions, res_parts) cannot be read with a question.');
   let res;
   try { res = await c.db.raw.prepare('SELECT * FROM (' + s + ') LIMIT ' + (MAX_QUERY_ROWS + 1)).all(); } catch (e) { fail(sqlWhy(e)); }
   const rows = res.results || [], more = rows.length > MAX_QUERY_ROWS;
