@@ -289,7 +289,7 @@
       '<button class="btn btn-sm btn-outline-dark ms-auto" onclick="RLS.importStudents()" title="Makes an account for any student on a roster who has none, and puts right any account that has drifted from its roster line. Safe to run again.">Check Student Accounts</button>' +
       (students.length ? '<button class="btn btn-sm btn-outline-dark" onclick="RLS.studentPw()">Student Passwords</button>' : '') +
       '<button class="btn btn-sm btn-outline-dark" onclick="YE.open()" title="The checklist for the end of the academic year, and the one button that moves every roster and the portal into the next year.">Close The Academic Year</button>' +
-      '<button class="btn btn-sm btn-outline-dark" onclick="ALU.add()" title="Adds a graduate to his campus\'s Alumni tab and makes his account.">+ New Alumni</button>' +
+      '<button class="btn btn-sm btn-outline-dark" onclick="ALU.add()" title="Adds a graduate to his campus\'s alumni list and makes his account.">+ New Alumni</button>' +
       (D.canHierarchy ? '<button class="btn btn-sm btn-outline-dark" onclick="RLS.seed(true)">Add Test People</button>' : '') +
       '<button class="btn btn-sm btn-dark" onclick="RLS.newUser()">+ New Person</button></div>' +
       '<div class="d-flex flex-wrap gap-2 align-items-center mb-2"><input id="rl_uq" class="form-control form-control-sm" style="width:16rem" placeholder="Search name, email, role, grade" autocomplete="off" oninput="RLS.filterPeople()">' +
@@ -302,7 +302,7 @@
         return '<tr class="' + (u.active ? '' : 'off') + '" data-kind="' + (stu ? 'students' : alum ? 'alumni' : 'staff') + '" data-hay="' + e2(hay + (hasAlum(u) ? ' alumni graduate' : '')) + '"><td><b>' + e2(u.name || '(no name)') + '</b>' + (stu ? ' <span class="rl-pill">' + e2(u.grade || 'no grade') + (u.campus ? ' &middot; ' + e2(u.campus) : '') + '</span>' : '') + (u.tabs.length ? ' <span class="rl-pill">limited tabs</span>' : '') + (u.active ? '' : ' <span class="rl-pill">off</span>') + '</td>' +
           '<td class="small mute">' + e2(/\.student$/.test(u.email) ? u.username : u.email) + '</td><td class="small">' + (u.roles.length ? e2(stu ? u.roles.map(function (r) { return r.split('(')[0].trim(); }).join(', ') : u.roles.join(', ')) : '<span class="mute">none</span>') + '</td>' +
           '<td class="small">' + signinCell(u.email) + '</td>' +
-          '<td class="text-end text-nowrap">' + (hasAlum(u) ? '' : '<button class="btn btn-sm btn-outline-dark" data-e="' + e2(u.email) + '" onclick="ALU.move(this.dataset.e)" title="' + (stu ? 'Takes him off the roster, puts him on its Alumni tab and makes his account an alumni account.' : 'For staff who graduated from the Jamia: adds him to the Alumni tab and gives him the Alumni role beside his own.') + '">' + (stu ? 'Move To Alumni' : 'Also Alumni') + '</button> ') +
+          '<td class="text-end text-nowrap">' + (hasAlum(u) ? '' : '<button class="btn btn-sm btn-outline-dark" data-e="' + e2(u.email) + '" onclick="ALU.move(this.dataset.e)" title="' + (stu ? 'Takes him off the roster, puts him on its alumni list and makes his account an alumni account.' : 'For staff who graduated from the Jamia: adds him to the alumni list and gives him the Alumni role beside his own.') + '">' + (stu ? 'Move To Alumni' : 'Also Alumni') + '</button> ') +
           '<button class="btn btn-sm btn-outline-dark" data-e="' + e2(u.email) + '" onclick="RLS.password(this.dataset.e)">Password</button> ' +
           '<button class="btn btn-sm btn-outline-dark" data-e="' + e2(u.email) + '" onclick="RLS.editUser(this.dataset.e)">Edit</button> ' +
           '<button class="btn btn-sm btn-outline-danger" data-e="' + e2(u.email) + '" onclick="RLS.delUser(this.dataset.e)">Delete</button></td></tr>';
@@ -484,8 +484,8 @@
     GS().withSuccessHandler(function (r) {
       var lines = (r.campuses || []).map(function (c) { return c.campus + ' ' + c.program + ': ' + c.students + ' on the roster, ' + c.added + ' added, ' + c.updated + ' updated'; });
       var msg = r.added + ' added, ' + r.updated + ' updated, ' + r.unchanged + ' already up to date' + (r.deactivated ? ', ' + r.deactivated + ' turned off (no longer on a roster)' : '') + '.';
-      if (r.alumni) lines.push('Alumni tabs: ' + r.alumni.added + ' accounts made, ' + r.alumni.updated + ' changed to alumni, ' + r.alumni.unchanged + ' already right' + ((r.alumni.linked || []).length ? ', ' + r.alumni.linked.length + ' on staff given the Alumni role on the account they have (' + r.alumni.linked.join(', ') + ')' : '') + (r.alumni.deactivated ? ', ' + r.alumni.deactivated + ' turned off (no longer on an Alumni tab)' : '') + ((r.alumni.skipped || []).length ? '. Skipped: ' + r.alumni.skipped.join('; ') : ''));
-      if (r.alumniError) lines.push('Alumni tabs could not be read: ' + r.alumniError);
+      if (r.alumni) lines.push('alumni lists: ' + r.alumni.added + ' accounts made, ' + r.alumni.updated + ' changed to alumni, ' + r.alumni.unchanged + ' already right' + ((r.alumni.linked || []).length ? ', ' + r.alumni.linked.length + ' on staff given the Alumni role on the account they have (' + r.alumni.linked.join(', ') + ')' : '') + (r.alumni.deactivated ? ', ' + r.alumni.deactivated + ' turned off (no longer on an alumni list)' : '') + ((r.alumni.skipped || []).length ? '. Skipped: ' + r.alumni.skipped.join('; ') : ''));
+      if (r.alumniError) lines.push('alumni lists could not be read: ' + r.alumniError);
       g('st').textContent = 'Student Accounts';
       g('sbody').innerHTML = '<div class="mb-2"><b>' + e2(msg) + '</b></div><ul class="small">' + lines.map(function (l) { return '<li>' + e2(l) + '</li>'; }).join('') + '</ul>' +
         ((r.skipped || []).length ? '<div class="small text-danger">Skipped: ' + r.skipped.map(e2).join('; ') + '</div>' : '') +
@@ -1004,7 +1004,7 @@
     if (busy) return;
     D = null; hold = {}; early = {}; ticks = {}; runs = [];
     el('ye_sub').textContent = 'Reading the rosters...';
-    el('ye_body').innerHTML = '<div class="ye-note">Reading every Jamia roster, the exam scores and the gradebook. This can take up to a minute. Nothing is being changed.</div>';
+    el('ye_body').innerHTML = '<div class="ye-note">Reading the Jamia rosters, the exam scores and the gradebook. Nothing is being changed.</div>';
     GS().withSuccessHandler(function (r) { D = r; draw(); }).withFailureHandler(function (e) {
       el('ye_sub').textContent = 'The checklist could not be read.';
       el('ye_body').innerHTML = '<div class="ye-note" style="border-left-color:var(--bad)">' + h(e && e.message || e) + '</div><button type="button" class="btn btn-dark" onclick="YE.open()">Try Again</button>';
@@ -1041,14 +1041,14 @@
       return (c.marks.toEnter || c.marks.unpublished) ? line('warn', '<b>' + h(c.campus) + ':</b> ' + many(c.marks.toEnter, 'mark', 'marks') + ' to enter, ' + many(c.marks.unpublished, 'column', 'columns') + ' not published.') : line('', '<b>' + h(c.campus) + ':</b> every mark is entered and published.');
     }).join('') || line('idle', 'Nothing to check.')));
 
-    body += step(3, 'Tiers And Reports', '<p>' + (D.tiersLast ? 'Tiers were last updated on ' + h(D.tiersLast) + '.' : 'There is no record of the last tier update.') + ' Update the tiers, then save the year-end reports you need as PDFs. After the close, reports for ' + h(D.year) + ' can no longer be made. Each student\'s final points and tier are saved in the Year Records tab by the close itself.</p>' +
-      tick('reports', 'The tiers are up to date and I have saved the reports I need.'));
+    body += step(3, 'Tiers And Reports', '<p>Tiers are always up to date: they are worked out from what has been entered. Save the year-end reports you need to the archive (Progress Reports, Save To Archive) or as PDFs. After the close, reports for ' + h(D.year) + ' can no longer be made. Each student\'s final points and tier are kept for good by the close itself.</p>' +
+      tick('reports', 'I have saved the reports I need.'));
 
     var inactive = 0; live.forEach(function (c) { inactive += c.students.filter(function (s) { return s.act === 'inactive'; }).length; });
     body += step(4, 'Students Who Have Left', '<p>' + many(inactive, 'inactive student stays', 'inactive students stay') + ' in the same year and off every list. Anyone who has left and is still marked active would be moved up with the others.</p>' +
       tick('leavers', 'Everyone who has left is marked inactive on the Rosters page.'));
 
-    body += step(5, 'Graduating List', '<p>Every active Dora Tul Hadith student graduates and moves to the Alumni tab. Untick anyone who is not graduating: he stays in Dora Tul Hadith. A student of a lower year who is graduating early can be added.</p>' + (live.map(function (c) {
+    body += step(5, 'Graduating List', '<p>Every active Dora Tul Hadith student graduates and moves to the alumni. Untick anyone who is not graduating: he stays in Dora Tul Hadith. A student of a lower year who is graduating early can be added.</p>' + (live.map(function (c) {
       var dora = c.students.filter(function (s) { return s.act === 'alumni'; }), others = c.students.filter(function (s) { return s.act === 'up' || s.act === 'fresh'; });
       var chosen = others.filter(function (s) { return early[s.key]; }), left = others.filter(function (s) { return !early[s.key]; });
       return '<div class="ye-camp">' + h(c.campus) + '</div>' +
@@ -1057,19 +1057,19 @@
         (left.length ? '<select class="form-select form-select-sm mt-1" style="max-width:22rem" aria-label="Add an early graduate at ' + h(c.campus) + '" onchange="YE.early(this.value, true)"><option value="">Add An Early Graduate...</option>' + left.map(function (s) { return '<option value="' + h(s.key) + '">' + h(s.name) + ' (' + h(yr(s.grade)) + ')</option>'; }).join('') + '</select>' : '');
     }).join('') || '<div class="mute">No roster is waiting to be moved.</div>') + tick('grads', 'The graduating list is right.'));
 
-    body += step(6, 'What Will Happen', '<p>A hidden copy of each roster is kept first. Open a group to see the names.</p>' + D.campuses.map(function (c) {
+    body += step(6, 'What Will Happen', '<p>The rosters as they stand are kept first. Open a group to see the names.</p>' + D.campuses.map(function (c) {
       if (c.error) return '';
       if (c.moved) return '<div class="ye-camp">' + h(c.campus) + '</div>' + line('', 'This roster has already been moved into ' + h(D.next) + '.');
       var n = counts(c);
       return '<div class="ye-camp">' + h(c.campus) + '</div><div class="ye-chips"><span class="ye-chip">' + n.up + ' move up</span><span class="ye-chip">' + n.alumni + ' graduate</span>' + (n.stay ? '<span class="ye-chip">' + n.stay + ' stay in Dora Tul Hadith</span>' : '') +
         '<span class="ye-chip">' + n.fresh + ' new for ' + h(D.next) + '</span><span class="ye-chip">' + n.inactive + ' inactive</span>' + (n.unknown ? '<span class="ye-chip warn">' + n.unknown + ' skipped</span>' : '') + '</div>' +
-        group(c, 'up', 'Moving up a year', function (s) { return yr(s.grade) + ' to ' + yr(s.to); }) + group(c, 'alumni', 'Graduating to the Alumni tab', function (s) { return yr(s.grade); }) +
+        group(c, 'up', 'Moving up a year', function (s) { return yr(s.grade) + ' to ' + yr(s.to); }) + group(c, 'alumni', 'Graduating to the alumni', function (s) { return yr(s.grade); }) +
         group(c, 'stay', 'Staying in Dora Tul Hadith', function (s) { return 'Not graduating this year'; }) + group(c, 'fresh', 'Added for ' + h(D.next) + ', staying where they are', function (s) { return yr(s.grade); }) +
         group(c, 'inactive', 'Inactive, staying where they are', function (s) { return yr(s.grade); }) + group(c, 'unknown', 'Skipped: the year on the roster is not recognised', function (s) { return s.grade || 'no year'; }) +
-        (n.unknown ? line('warn', 'Fix the year of the skipped students on the roster, then open this page again.') : '') +
-        (c.noId ? line('warn', many(c.noId, 'student has', 'students have') + ' no Student ID yet. Open the roster sheet once and the IDs fill in.') : '');
+        (n.unknown ? line('warn', 'Fix the year of the skipped students on the Rosters page, then open this page again.') : '') +
+        (c.noId ? line('warn', many(c.noId, 'student has', 'students have') + ' no Student ID yet.') : '');
     }).join('') + '<div class="ye-camp">The Portal</div>' + line('', 'The academic year becomes ' + h(D.next) + '. Tiers start again and a new gradebook begins.') +
-      line('', many(D.assignments, 'assignment moves', 'assignments move') + ' to the Assignments Archive tab. Nothing is deleted.') + line('', 'Student accounts follow the rosters. Graduates keep their sign-in and become alumni accounts.'));
+      line('', many(D.assignments, 'assignment stays', 'assignments stay') + ' with ' + h(D.year) + ' and no longer ' + (D.assignments === 1 ? 'shows' : 'show') + '. Nothing is deleted.') + line('', 'Student accounts follow the rosters. Graduates keep their sign-in and become alumni accounts.'));
 
     body += '<div class="ye-final" id="ye_final">' + finalBox() + '</div>';
     el('ye_body').innerHTML = body;
@@ -1094,16 +1094,16 @@
 
   function run() {
     if (busy || !ready()) return;
-    if (!confirm('Close ' + D.year + ' and open ' + D.next + ' now?\n\nEvery roster is moved and the portal changes year. A copy of each roster and of the settings workbook is kept first.')) return;
+    if (!confirm('Close ' + D.year + ' and open ' + D.next + ' now?\n\nEvery roster is moved and the portal changes year. The rosters as they stand are kept first.')) return;
     var q = { next: D.next, picks: picks() }, live = D.campuses.filter(function (c) { return !c.error; }).map(function (c) { return c.campus; });
-    runs = [{ k: 'backup', c: '', t: 'Copy of the workbook' }].concat(live.map(function (c) { return { k: 'records', c: c, t: 'Year records, ' + c }; }), live.map(function (c) { return { k: 'roster', c: c, t: 'Roster, ' + c }; }),
-      [{ k: 'switch', c: '', t: 'The portal year' }, { k: 'accounts', c: '', t: 'Student accounts' }]);
+    runs = [{ k: 'backup', c: '', t: 'The rosters as they stand' }].concat(live.map(function (c) { return { k: 'records', c: c, t: 'Year records, ' + c }; }), live.map(function (c) { return { k: 'roster', c: c, t: 'Roster, ' + c }; }),
+      [{ k: 'switch', c: '', t: 'The portal year' }], live.map(function (c) { return { k: 'accounts', c: c, t: 'Graduates\' accounts, ' + c }; }), [{ k: 'accounts', c: '', t: 'Student accounts' }]);
     busy = true; go(0, q);
   }
   function showRuns(done) {
     el('ye_final').innerHTML = '<h4 style="margin:0 0 .4rem;font-size:1.05rem">' + (done ? 'The year is closed' : 'Closing the year. Keep this page open.') + '</h4>' + runs.map(function (r) {
       return '<div class="ye-run ' + (r.s === 'err' ? 'err' : '') + '"><b><i class="ye-dot ' + (r.s === 'ok' ? '' : r.s === 'err' ? 'bad' : r.s === 'on' ? 'warn' : 'idle') + '" style="display:inline-block;margin-right:.45rem"></i>' + h(r.t) + '</b><span>' + h(r.m || (r.s === 'on' ? 'Working...' : r.s ? '' : 'Waiting')) + '</span></div>'; }).join('') +
-      (done ? '<div class="mt-3"><b>Next</b><ol class="mb-2 mt-1"><li>Set the semester dates for ' + h(D.next) + ' in the Gradebook set-up.</li><li>Check each year\'s teachers and subjects on the teaching grid.</li><li>Students now in Dora Tul Hadith need a black ID card: open the roster, Student IDs, Cards To Make.</li><li>Give new students their passwords with Student Passwords.</li></ol><button type="button" class="btn btn-dark" onclick="YE.finish()">Done</button></div>' : '');
+      (done ? '<div class="mt-3"><b>Next</b><ol class="mb-2 mt-1"><li>Set the semester dates for ' + h(D.next) + ' in the Gradebook set-up.</li><li>Check each year\'s teachers and subjects on the teaching grid.</li><li>Students now in Dora Tul Hadith need a black ID card: open the Rosters page and press ID Cards.</li><li>Give new students their passwords with Student Passwords.</li></ol><button type="button" class="btn btn-dark" onclick="YE.finish()">Done</button></div>' : '');
   }
   function go(i, q) {
     if (i >= runs.length) { busy = false; showRuns(true); say('The ' + D.year + ' year is closed. The portal is now in ' + D.next + '.'); return; }
@@ -1140,16 +1140,16 @@
   function yearBox() { return field('alu_year', 'Year he graduated', '<input id="alu_year" class="form-control" inputmode="numeric" maxlength="4" placeholder="For example 2027" style="max-width:10rem">'); }
   function show(title, sub, form, btn) { el('alu_title').textContent = title; el('alu_sub').textContent = sub; el('alu_form').innerHTML = form; el('alu_err').textContent = ''; el('alu_go').textContent = btn; el('alu_go').disabled = false; el('alu_wrap').hidden = false; var f = el('alu_form').querySelector('input, select'); if (f) try { f.focus(); } catch (e) {} }
   function close() { if (busy) return; el('alu_wrap').hidden = true; }
-  // Staff only. The Alumni tab may already have him under a name written differently from his account: choosing that line
+  // Staff only. The alumni list may already have him under a name written differently from his account: choosing that line
   // joins the two, so he is not listed twice and gets no second account. Lines whose own account is in use are left out.
-  function asBox(name) { return field('alu_as', 'On the Alumni tab as', '<select id="alu_as" class="form-select"><option value="">Not on it yet. Add him as ' + h(name) + '</option></select><div class="form-text" id="alu_as_note">Reading the Alumni tabs...</div>'); }
+  function asBox(name) { return field('alu_as', 'On the alumni list as', '<select id="alu_as" class="form-select"><option value="">Not on it yet. Add him as ' + h(name) + '</option></select><div class="form-text" id="alu_as_note">Reading the alumni lists...</div>'); }
   function asFill() {
     var box = el('alu_as'), note = el('alu_as_note'); if (!box || !who) return;
     var campus = String((el('alu_campus') || {}).value || ''), keep = box.value, own = String(who.name || '').toLowerCase();
     var list = (lines || []).filter(function (x) { return x.campus === campus && !x.staff && x.account !== 'ready' && String(x.name).toLowerCase() !== own; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
     box.innerHTML = '<option value="">Not on it yet. Add him as ' + h(who.name) + '</option>' + list.map(function (x) { return '<option value="' + h(x.name) + '">' + h(x.name) + (x.graduated ? ', class of ' + h(x.graduated) : '') + '</option>'; }).join('');
     box.value = keep; if (box.value !== keep) box.value = '';
-    if (note) note.textContent = lines === null ? 'Reading the Alumni tabs...' : unread ? 'The Alumni tabs could not be read just now, so the names on them are not shown. Close this and try again if he is already on a tab under another name.' : !campus ? 'Choose the campus to see the names on its Alumni tab.' : list.length ? 'If the tab already has him under another name, choose that line. He is then not listed twice and no second account is made.' : 'No free line on the ' + campus + ' Alumni tab. He will be added under the name above.';
+    if (note) note.textContent = lines === null ? 'Reading the alumni lists...' : unread ? 'The alumni lists could not be read just now, so the names on them are not shown. Close this and try again if he is already on a tab under another name.' : !campus ? 'Choose the campus to see the names on its alumni list.' : list.length ? 'If the tab already has him under another name, choose that line. He is then not listed twice and no second account is made.' : 'No free line on the ' + campus + ' alumni list. He will be added under the name above.';
     asPick();
   }
   function asPick() { var y = el('alu_year'), on = !!String((el('alu_as') || {}).value || ''); if (y) { y.disabled = on; if (on) y.value = ''; y.placeholder = on ? 'From the tab' : 'For example 2027'; } }
@@ -1163,11 +1163,11 @@
     var stuRole = {}; (d.studentRoles || []).forEach(function (r) { stuRole[r.toLowerCase()] = 1; });
     var stu = u.roles.some(function (r) { return stuRole[r.toLowerCase()]; });
     mode = 'move'; who = { email: email, stu: stu, name: u.name || email };
-    if (stu) show('Move To Alumni', (u.name || email) + (u.campus ? ', ' + u.campus : ''), '<p style="margin:0 0 .8rem">He is taken off the roster and put on its Alumni tab with the same Student ID. His account keeps its username and password and becomes an alumni account. The year-end close does this for every graduate, so use this only for one student outside the close.</p>' + yearBox(), 'Move To Alumni');
-    else show('Also Alumni', u.name || email, '<p style="margin:0 0 .8rem">For someone on staff who graduated from the Jamia. He is added to that campus\'s Alumni tab and gains the Alumni role beside the roles he has. He keeps his one account, opens the portal in his staff role and can switch from the box in the header.</p>' + campusBox(u.campus || '') + asBox(u.name || email) + yearBox(), 'Add The Alumni Role');
+    if (stu) show('Move To Alumni', (u.name || email) + (u.campus ? ', ' + u.campus : ''), '<p style="margin:0 0 .8rem">He is taken off the roster and put on the alumni list with the same Student ID. His account keeps its username and password and becomes an alumni account. The year-end close does this for every graduate, so use this only for one student outside the close.</p>' + yearBox(), 'Move To Alumni');
+    else show('Also Alumni', u.name || email, '<p style="margin:0 0 .8rem">For someone on staff who graduated from the Jamia. He is added to that campus\'s alumni list and gains the Alumni role beside the roles he has. He keeps his one account, opens the portal in his staff role and can switch from the box in the header.</p>' + campusBox(u.campus || '') + asBox(u.name || email) + yearBox(), 'Add The Alumni Role');
     if (!stu) { el('alu_campus').onchange = asFill; el('alu_as').onchange = asPick; asLoad(); }
   }
-  function add() { mode = 'add'; who = null; show('New Alumni', 'Someone who is not on the portal yet', '<p style="margin:0 0 .8rem">He is added to the Alumni tab of his campus\'s roster and gets an account. His Student ID fills in the next time that roster sheet is opened. He cannot sign in until you set a password with the Password button on his row. If he is already on staff under the same name, no second account is made: the Alumni role is added to the account he has.</p>' + field('alu_name', 'Full name', '<input id="alu_name" class="form-control" maxlength="80" autocomplete="off">') + campusBox('') + yearBox(), 'Add Him'); }
+  function add() { mode = 'add'; who = null; show('New Alumni', 'Someone who is not on the portal yet', '<p style="margin:0 0 .8rem">He is added to the alumni list of his campus and gets a Student ID and an account. He cannot sign in until you set a password with the Password button on his row. If he is already on staff under the same name, no second account is made: the Alumni role is added to the account he has.</p>' + field('alu_name', 'Full name', '<input id="alu_name" class="form-control" maxlength="80" autocomplete="off">') + campusBox('') + yearBox(), 'Add Him'); }
   function go() {
     if (busy) return; var err = el('alu_err'), yr = String((el('alu_year') || {}).value || '').trim(), campus = String((el('alu_campus') || {}).value || '');
     err.textContent = '';
@@ -1177,12 +1177,12 @@
     if (mode === 'add') {
       var name = String(el('alu_name').value || '').trim(); if (!name) { err.textContent = 'Enter his name.'; return; } if (!campus) { err.textContent = 'Choose the campus.'; return; }
       busy = true; el('alu_go').disabled = true;
-      GS().withSuccessHandler(function (r) { done(r.already ? name + ' was already on the Alumni tab. His account is in step with it.' : r.staff ? name + ' is on the ' + campus + ' Alumni tab. He already has an account on staff, so the Alumni role was added to it. No second account was made.' : name + ' is on the ' + campus + ' Alumni tab and has an account. Set his password to let him sign in.'); }).withFailureHandler(bad).alAddPerson({ name: name, campus: campus, graduated: yr });
+      GS().withSuccessHandler(function (r) { done(r.already ? name + ' was already on the alumni list. His account is in step with it.' : r.staff ? name + ' is on the ' + campus + ' alumni list. He already has an account on staff, so the Alumni role was added to it. No second account was made.' : name + ' is on the ' + campus + ' alumni list and has an account. Set his password to let him sign in.'); }).withFailureHandler(bad).alAddPerson({ name: name, campus: campus, graduated: yr });
     } else {
       if (!who.stu && !campus) { err.textContent = 'Choose the campus.'; return; }
       var as = who.stu ? '' : String((el('alu_as') || {}).value || '');
       busy = true; el('alu_go').disabled = true;
-      GS().withSuccessHandler(function (r) { done(r.kind === 'student' ? (r.moved ? 'Moved to the ' + r.campus + ' Alumni tab. His account is now an alumni account.' : 'He was not on the roster, so he was added to the ' + r.campus + ' Alumni tab. His account is now an alumni account.') : r.listedAs ? 'Joined to ' + r.listedAs + ' on the ' + r.campus + ' Alumni tab. He holds the Alumni role on the account he has. No second account.' : 'Added to the ' + r.campus + ' Alumni tab. He now holds the Alumni role as well.'); }).withFailureHandler(bad).alMakeAlumni({ email: who.email, graduated: yr, campus: campus, listedAs: as });
+      GS().withSuccessHandler(function (r) { done(r.kind === 'student' ? (r.moved ? 'Moved to the ' + r.campus + ' alumni list. His account is now an alumni account.' : 'He was not on the roster, so he was added to the ' + r.campus + ' alumni list. His account is now an alumni account.') : r.listedAs ? 'Joined to ' + r.listedAs + ' on the ' + r.campus + ' alumni list. He holds the Alumni role on the account he has. No second account.' : 'Added to the ' + r.campus + ' alumni list. He now holds the Alumni role as well.'); }).withFailureHandler(bad).alMakeAlumni({ email: who.email, graduated: yr, campus: campus, listedAs: as });
     }
   }
   window.ALU = { move: move, add: add, go: go, close: close };

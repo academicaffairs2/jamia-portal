@@ -20,6 +20,8 @@ import './mod/status.mjs';
 import './mod/action.mjs';
 import './mod/reports.mjs';
 import './mod/reportdocs.mjs';
+import './mod/alumni.mjs';
+import './mod/yearend.mjs';
 
 export default {
   async fetch(req, env) {

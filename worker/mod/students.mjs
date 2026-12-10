@@ -94,8 +94,9 @@ export function studentRoleFor(rd, campus, program) {
 }
 /** Makes a portal account for each of these students of one roster who has none. -> { added, role } (role '' when the
  *  campus has no Student role for the programme, so nobody was given an account). rows: [{ id, name, grade, active }] */
-export async function makeAccounts(c, campus, program, rows) {
-  const rd = await roleData(c), role = studentRoleFor(rd, campus, program);
+export async function makeAccounts(c, campus, program, rows, opt) {
+  opt = opt || {};                                                      // opt: { role, domain, note } - the Alumni page makes graduates' accounts the same way
+  const rd = await roleData(c), role = opt.role || studentRoleFor(rd, campus, program), dom = '.' + (opt.domain || 'student'), note = opt.note || STU_NOTE;
   if (!role || !rows.length) return { added: 0, role: role ? role.role : '' };
   const cs = slug(campus), want = rows.map((s) => ({ id: s.id, name: s.name, grade: s.grade || '', active: s.active === false || s.active === 0 ? 0 : 1, base: slug(s.name) }));
   /* Usernames and addresses already taken that begin the same way, so a second student of the same name gets .2, .3 ... */
@@ -110,9 +111,9 @@ export async function makeAccounts(c, campus, program, rows) {
   found.forEach((r) => (r.results || []).forEach((u) => { taken[String(u.k).toLowerCase()] = 1; }));
   want.forEach((w) => {
     let user = w.base, n = 1;
-    const mail = () => user + '@' + cs + '.student';
+    const mail = () => user + '@' + cs + dom;
     while (taken[user] || taken[mail()]) {
-      n++; user = n === 2 && !taken[w.base + '.' + cs] && !taken[w.base + '.' + cs + '@' + cs + '.student'] ? w.base + '.' + cs : w.base + '.' + n;
+      n++; user = n === 2 && !taken[w.base + '.' + cs] && !taken[w.base + '.' + cs + '@' + cs + dom] ? w.base + '.' + cs : w.base + '.' + n;
       if (n > 200) fail('Too many students share the name ' + w.name + '.');
     }
     taken[user] = 1; taken[mail()] = 1; w.username = user; w.email = mail();
@@ -120,7 +121,7 @@ export async function makeAccounts(c, campus, program, rows) {
   const at = nowIso(c.now), js = JSON.stringify(want);
   await c.db.batch([
     c.db.st(`INSERT INTO users (email, username, name, active, campus, program, grade, notes, created_at)
-      SELECT value->>'email', value->>'username', value->>'name', value->>'active', ?2, ?3, value->>'grade', ?4, ?5 FROM json_each(?1)`, [js, campus, program, STU_NOTE, at]),
+      SELECT value->>'email', value->>'username', value->>'name', value->>'active', ?2, ?3, value->>'grade', ?4, ?5 FROM json_each(?1)`, [js, campus, program, note, at]),
     c.db.st(`UPDATE students SET user_id = (SELECT u.id FROM users u WHERE u.email = j.value->>'email') FROM json_each(?1) AS j WHERE students.id = j.value->>'id' AND students.user_id IS NULL`, [js]),
     c.db.st(`INSERT OR IGNORE INTO user_roles (user_id, role_id) SELECT u.id, ?2 FROM users u JOIN json_each(?1) j ON u.email = j.value->>'email'`, [js, role.id])
   ]);

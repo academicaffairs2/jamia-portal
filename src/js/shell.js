@@ -25,7 +25,7 @@
   const NUM = { 'Campus Status': 1, 'Planner': 2, 'Settings': 3, 'Rosters': 4, 'Academic Coursework': 5, 'Behavior & Conduct': 6, 'Personal Development': 7, 'Islamic Studies': 8,
     'Progress Reports': 9, 'Announcements': 10, 'Resource Center': 11, 'Action Center': 12, 'Roles & Users': 13, 'Gradebook': 14, 'Help Center': 15, 'Alumni': 16, 'Admissions': 17, 'Database': 18 };
   /* The file under /views that holds each page. A page with no file yet shows the Under Maintenance card. */
-  const VIEW = { 1: 'status', 2: 'planner', 3: 'settings', 4: 'rosters', 10: 'announcements', 12: 'action', 5: { lib: 'programs' }, 6: { lib: 'programs' }, 7: { lib: 'programs' }, 8: ['islamic', 'attendance'], 9: { lib: 'reports' }, 13: 'roles', 14: 'gradebook', 18: 'database' };   // { lib }: one file draws several pages
+  const VIEW = { 1: 'status', 2: 'planner', 3: 'settings', 4: 'rosters', 10: 'announcements', 12: 'action', 5: { lib: 'programs' }, 6: { lib: 'programs' }, 7: { lib: 'programs' }, 8: ['islamic', 'attendance'], 9: { lib: 'reports' }, 13: 'roles', 16: { lib: 'alumni' }, 14: 'gradebook', 18: 'database' };   // { lib }: one file draws several pages
   const SCRIPTS = { 2: ['/vendor/rrule.min.js', '/vendor/fullcalendar.min.js', '/vendor/fullcalendar-rrule.min.js'] };   // libraries a page needs, loaded in this order before it
   const NEEDS = { 8: [14], 3: [14] };                               // Settings carries the Gradebook's set-up card, which that page's file draws                                            // Islamic Studies shows the Gradebook as one of its parts, so it brings that page's file too
   /* The Gradebook is a part of Islamic Studies for everyone who has that page; only someone without it gets the Gradebook as a page of its own. */
@@ -90,6 +90,7 @@
     }).catch(function (e) { return broke(n, pg, e); }));
   }
   const LIBS = {};
+  JTM.ensure = function (n) { return ensureView(n); };
   /* A shared file: fetched once, kept out of sight. Pages are drawn from it, and a part of the frame may use it without any page being open. */
   JTM.lib = function (lib) {
     if (!LIBS[lib]) LIBS[lib] = fetch('/views/' + lib + '.html', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('The page could not be loaded (' + r.status + ').'); return r.text(); })
@@ -424,12 +425,13 @@
     document.querySelectorAll('.nav-list .navb').forEach(function (bt) { if (!first && !bt.hidden) first = +bt.id.slice(1); });
     let back = null; try { back = JSON.parse(sessionStorage.getItem('JTM_AFTER_PV') || 'null'); sessionStorage.removeItem('JTM_AFTER_PV'); } catch (e) {}
     if (back && !me.previewing && open(NUM['Roles & Users'])) { window.PV_RETURN = back; last = NUM['Roles & Users']; }   // back from a preview: straight to that person
-    const start = last && open(last) ? last : first;
+    const start = last && open(last) ? last : (me.alumni && open(NUM.Alumni) ? NUM.Alumni : first);   // a graduate opens on the Alumni page
     if (start) window.go(start);
     reveal();
     setTimeout(function () { try { window.inBackground(navBadges); } catch (e) {} }, 60);   // the menu circles are fetched once the portal is showing
     setTimeout(warmUp, 2500);
     /* A student's tier sits in the card with their name. It opens My Overview. */
+    if (me.alumni) setTimeout(function () { JTM.lib('alumni').then(function () { if (window.ALM) ALM.start(); }, function () {}); }, 300);   // the graduation card on his Planner, and the welcome
     if (me.rowScope === 'own' && !me.alumni && !(me.isOwner && !me.previewing)) setTimeout(function () { JTM.lib('reports').then(function () { if (window.RPT) RPT.badge(me); }, function () {}); }, 400);
   }
     /* The ribbons of light behind the pages and the menu: the sign-in screen's movement (JTM_WAVES, LoginView.html), in gold,

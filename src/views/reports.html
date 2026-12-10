@@ -311,7 +311,7 @@
   function open() {
     if (!host()) return; if (S.opt) return draw();
     host().innerHTML = '<div class="skel"><i></i><i></i><i></i></div>';
-    call('rpOptions', [], function (o) { S.opt = o; S.ci = 0; draw(); }, function (x) { S.none = x.message; host().innerHTML = '<div class="rv-card"><b>' + e(x.message) + '</b></div>'; });
+    call('rpOptions', [], function (o) { S.opt = o; S.ci = 0; pastTab(); draw(); }, function (x) { S.none = x.message; host().innerHTML = '<div class="rv-card"><b>' + e(x.message) + '</b></div>'; });
   }
   function setRange(k) { S.preset = k; draw(); }
   function nice(d) { var p = String(d).split('-'); return (+p[2]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] + ' ' + p[0]; }
@@ -493,24 +493,45 @@
   var findT = 0;
   function archFind(v) { S.af.search = v; clearTimeout(findT); findT = setTimeout(function () { archOpen(true); }, 350); }
 
+  /* ---------------------------------------------------------------- past years
+     What each close of the year kept: every Jamia student's final points and tier, and what became of him. Principals and above. */
+  function pastOpen(year) {
+    var box = el('rp_past'); if (!box) return; if (S.past && !year) return pastDraw();
+    if (!S.past) box.innerHTML = '<div class="skel"><i></i><i></i><i></i></div>';
+    call('yeRecords', [{ year: year || '' }], function (d) { S.past = d; pastDraw(); }, function (x) { box.innerHTML = '<div class="rv-card"><b>' + e(x.message) + '</b></div>'; });
+  }
+  function pastDraw() {
+    var d = S.past, box = el('rp_past'), camps = [], f = S.pastCampus || ''; d.rows.forEach(function (r) { if (camps.indexOf(r.campus) < 0) camps.push(r.campus); }); if (camps.indexOf(f) < 0) f = '';
+    if (!d.years.length) { box.innerHTML = '<div class="rv-card"><b>No academic year has been closed yet.</b><div class="small mute">When a year is closed, each Jamia student\'s final points and tier for that year are kept here for good.</div></div>'; return; }
+    var rows = d.rows.filter(function (r) { return !f || r.campus === f; }), pt = function (v) { return v === null || v === undefined ? '<span class="mute">none</span>' : num(v); };
+    var h = '<div class="rv-afilter"><select class="form-select form-select-sm" aria-label="Academic year" onchange="RPT.past(this.value)">' + d.years.map(function (y) { return '<option value="' + e(y.year) + '"' + (y.year === d.year ? ' selected' : '') + '>' + e(y.year) + '</option>'; }).join('') + '</select>' +
+      (camps.length > 1 ? '<select class="form-select form-select-sm" aria-label="Campus" onchange="RPT.pastCampus(this.value)"><option value="">All campuses</option>' + camps.map(function (k) { return '<option' + (f === k ? ' selected' : '') + '>' + e(k) + '</option>'; }).join('') + '</select>' : '') + '</div>';
+    h += '<div class="rv-panel" style="max-width:none"><div class="small mute mb-2">The final figures of ' + e(d.year) + ', as they stood when the year was closed. They do not change.</div><div style="overflow:auto"><table class="rv-grid"><thead><tr><th>Student</th>' + (camps.length > 1 && !f ? '<th>Campus</th>' : '') + '<th>Student ID</th><th>Year</th><th>Islamic</th><th>Academic</th><th>Development</th><th>Conduct</th><th>Composite</th><th>Tier</th><th>At The Close</th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><td>' + e(r.name) + '</td>' + (camps.length > 1 && !f ? '<td>' + e(r.campus) + '</td>' : '') + '<td class="text-nowrap">' + e(r.student_no || '') + '</td><td>' + e(String(r.grade || '').replace(/^(\d+(?:st|nd|rd|th))\s+Grade$/i, '$1 Year')) + '</td><td>' + pt(r.ic) + '</td><td>' + pt(r.ac) + '</td><td>' + pt(r.pd) + '</td><td>' + pt(r.bc) + '</td><td>' + (r.tier === null && r.ic === null ? '<span class="mute">pending</span>' : pt(r.tcs)) + '</td>' +
+        '<td><span class="rv-tp p' + tcls(r.tier) + '">' + e(r.tier_name || 'No tier') + '</span>' + (r.adjusted ? ' <span class="rv-adj">Adjusted</span>' : '') + '</td><td>' + e(r.outcome || '') + '</td></tr>'; }).join('') +
+      (rows.length ? '' : '<tr><td colspan="11" class="mute">No student of your campuses is on record for this year.</td></tr>') + '</tbody></table></div></div>';
+    box.innerHTML = h;
+  }
+
   /* ---------------------------------------------------------------- page 9 */
+  var TABS = ['gen', 'arch', 'past'];
+  function pastTab() { var b = el('rp_t_past'); if (b) b.hidden = !(S.opt && !S.opt.teacher); }                    // the records of past years are for Principals and above
   function tab(t) {
-    S.tab = t; var g = el('rp_gen'), a = el('rp_arch'); if (!g) return;
-    g.hidden = t !== 'gen'; a.hidden = t !== 'arch';
-    el('rp_t_gen').className = 'rp-sub' + (t === 'gen' ? ' on' : ''); el('rp_t_arch').className = 'rp-sub' + (t === 'arch' ? ' on' : '');
-    el('rp_t_gen').setAttribute('aria-selected', t === 'gen'); el('rp_t_arch').setAttribute('aria-selected', t === 'arch');
-    if (t === 'gen') open(); else archOpen(false);
+    if (!el('rp_gen')) return; if (t === 'past' && el('rp_t_past').hidden) t = 'gen';
+    S.tab = t;
+    TABS.forEach(function (k) { el('rp_' + k).hidden = k !== t; el('rp_t_' + k).className = 'rp-sub' + (k === t ? ' on' : ''); el('rp_t_' + k).setAttribute('aria-selected', k === t); });
+    if (t === 'gen') open(); else if (t === 'arch') archOpen(false); else pastOpen('');
   }
   JTM.page(9, {
     mount: function (pg) {
       pg.innerHTML = '<div class="mb-3"><h2 class="mb-0" style="font-size:1.5rem">Progress Reports</h2><div class="small mute">Generate a report for a campus, a year, a class or a student, enter exam scores, and keep reports in the archive.</div></div>' +
-        '<div class="rp-subs" role="tablist"><button type="button" role="tab" id="rp_t_gen" class="rp-sub on" onclick="RPT.tab(\'gen\')">Generate Reports</button><button type="button" role="tab" id="rp_t_arch" class="rp-sub" onclick="RPT.tab(\'arch\')">Archive</button></div>' +
-        '<div id="rp_gen"></div><div id="rp_arch" hidden></div>';
+        '<div class="rp-subs" role="tablist"><button type="button" role="tab" id="rp_t_gen" class="rp-sub on" onclick="RPT.tab(\'gen\')">Generate Reports</button><button type="button" role="tab" id="rp_t_arch" class="rp-sub" onclick="RPT.tab(\'arch\')">Archive</button><button type="button" role="tab" id="rp_t_past" class="rp-sub" onclick="RPT.tab(\'past\')" hidden>Past Years</button></div>' +
+        '<div id="rp_gen"></div><div id="rp_arch" hidden></div><div id="rp_past" hidden></div>'; pastTab();
     },
     open: function () { tab(S.tab); },
-    warm: function () { if (!S.opt) api('rpOptions').then(function (o) { if (!S.opt) { S.opt = o; S.ci = 0; } }, function () {}); }
+    warm: function () { if (!S.opt) api('rpOptions').then(function (o) { if (!S.opt) { S.opt = o; S.ci = 0; pastTab(); } }, function () {}); }
   });
-  window.RPT = { open: open, gen: gen, pdf: pdf, close: close, setRange: setRange, setDate: function (k, v) { S[k] = v; }, pick: pick, keep: keep, tab: tab, archSet: function (k, v) { S.af[k] = v; archOpen(true); }, archFind: archFind, archView: archView, archDrop: archDrop, campus: function (i) { S.ci = i; draw(); }, hifz: function (on) { S.hifz = !!on; draw(); },
+  window.RPT = { open: open, gen: gen, pdf: pdf, close: close, setRange: setRange, setDate: function (k, v) { S[k] = v; }, pick: pick, keep: keep, tab: tab, past: function (y) { pastOpen(y); }, pastCampus: function (k) { S.pastCampus = k; pastDraw(); }, archSet: function (k, v) { S.af[k] = v; archOpen(true); }, archFind: archFind, archView: archView, archDrop: archDrop, campus: function (i) { S.ci = i; draw(); }, hifz: function (on) { S.hifz = !!on; draw(); },
     c: function (i) { return S.opt.campuses[i === undefined ? (S.ci || 0) : i]; }, exam: exam, examSave: examSave, examGrade: function () { return S.exam.d.grade; }, tiers: tiers, adjOpen: adjOpen, adjSave: adjSave, badge: badge, mine: mine, center: center,
     stale: function () { S.opt = null; },                                              // the excused days changed in Settings: the page asks again when it is next opened
     excused: function () {                                                             // the list lives in Settings, beside the holidays

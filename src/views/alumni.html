@@ -1,0 +1,220 @@
+<!-- ALUMNI. A graduate sees his own record and keeps his details up to date; Principals and above see the directory.
+     The same file puts the graduation card on a graduate's Planner and plays the welcome once on each device. -->
+<style>
+  .al-card { position:relative; overflow:hidden; border-radius:12px; padding:1.5rem 1.6rem 1.35rem; margin:0 0 1rem; color:#f6ecd0; isolation:isolate;
+    background:radial-gradient(120% 140% at 0% 0%, #1b5247 0%, #0f352e 46%, #0a2420 100%); box-shadow:0 14px 34px -18px rgba(8,30,26,.9); }
+  .al-card::before { content:""; position:absolute; inset:7px; border:1px solid rgba(226,193,108,.55); border-radius:7px; outline:1px solid rgba(226,193,108,.22); outline-offset:3px; pointer-events:none; z-index:1; }
+  .al-card::after { content:""; position:absolute; top:-60%; bottom:-60%; left:-40%; width:26%; transform:rotate(18deg); pointer-events:none; z-index:2;
+    background:linear-gradient(90deg, rgba(255,246,214,0), rgba(255,246,214,.20) 45%, rgba(255,255,255,.34) 50%, rgba(255,246,214,.20) 55%, rgba(255,246,214,0)); animation:alSweep 7s ease-in-out infinite; }
+  @keyframes alSweep { 0%, 58% { left:-40%; } 100% { left:125%; } }
+  .al-card .al-in { position:relative; z-index:3; display:grid; grid-template-columns:auto 1fr; gap:1.15rem 1.4rem; align-items:center; }
+  .al-star { width:84px; height:84px; flex:none; filter:drop-shadow(0 2px 6px rgba(0,0,0,.35)); }
+  .al-star .spin { transform-origin:50% 50%; animation:alTurn 60s linear infinite; }
+  @keyframes alTurn { to { transform:rotate(360deg); } }
+  .al-gold { background:linear-gradient(100deg, #b8893a 0%, #f3dc9a 22%, #fff6d8 36%, #e2c16c 52%, #a87a2e 74%, #f1d792 100%); background-size:220% 100%;
+    -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:#e2c16c; animation:alFoil 9s ease-in-out infinite alternate; }
+  @keyframes alFoil { from { background-position:0% 50%; } to { background-position:100% 50%; } }
+  .al-l1 { font-size:.98rem; letter-spacing:.02em; color:#eadfbf; margin:0 0 .2rem; }
+  .al-l2 { font-family:Newsreader,Georgia,'Times New Roman',serif; font-weight:600; font-size:clamp(1.45rem, 1rem + 2vw, 2.25rem); line-height:1.12; margin:0 0 .35rem; }
+  .al-l3 { font-family:Newsreader,Georgia,'Times New Roman',serif; font-style:italic; font-size:1.2rem; margin:0; }
+  .al-foot { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:.3rem 1.6rem; padding-top:.8rem; border-top:1px solid rgba(226,193,108,.3); font-size:.88rem; color:#e9dfc2; }
+  .al-foot b { color:#fff6d8; font-weight:600; }
+  @media (max-width:560px) { .al-card { padding:1.2rem 1.1rem 1.05rem; } .al-card .al-in { grid-template-columns:1fr; gap:.7rem; } .al-star { width:60px; height:60px; } }
+  @media (prefers-reduced-motion:reduce) { .al-card::after { display:none; } .al-gold, .al-star .spin { animation:none; } }
+
+  #al_hello { position:fixed; inset:0; z-index:1090; display:grid; place-items:center; padding:16px; background:rgba(5,18,16,.86); animation:alFade .5s ease both; }
+  #al_hello[hidden] { display:none; }
+  #al_hello .al-box { width:min(680px, 100%); animation:alRise .9s cubic-bezier(.2,.8,.2,1) both; }
+  #al_hello .al-card { margin:0; padding:2rem 1.9rem 1.6rem; }
+  #al_hello .al-go { display:block; margin:1.1rem auto 0; background:#e2c16c; color:#0a2420; border:0; border-radius:8px; padding:.6rem 1.3rem; font-weight:700; cursor:pointer; }
+  #al_hello .al-go:focus-visible { outline:3px solid #fff6d8; outline-offset:3px; }
+  #al_hello .al-ray { position:absolute; left:50%; top:50%; width:140vmax; height:140vmax; margin:-70vmax 0 0 -70vmax; pointer-events:none; opacity:.5;
+    background:conic-gradient(from 0deg, rgba(226,193,108,0) 0 8deg, rgba(226,193,108,.10) 8deg 10deg, rgba(226,193,108,0) 10deg 22.5deg); background-size:100% 100%;
+    -webkit-mask:radial-gradient(closest-side, #000 0, transparent 72%); mask:radial-gradient(closest-side, #000 0, transparent 72%); animation:alTurn 90s linear infinite; }
+  #al_hello .al-ray { background:repeating-conic-gradient(rgba(226,193,108,0) 0 9deg, rgba(226,193,108,.11) 9deg 11.25deg); }
+  @keyframes alFade { from { opacity:0; } to { opacity:1; } }
+  @keyframes alRise { from { opacity:0; transform:translateY(18px) scale(.94); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion:reduce) { #al_hello, #al_hello .al-box { animation:none; } #al_hello .al-ray { animation:none; } }
+
+  .al-pane { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:1rem 1.15rem; margin-bottom:1rem; }
+  .al-pane h4 { margin:0 0 .15rem; font-size:1.05rem; font-weight:700; } .al-pane p.mute { margin:0 0 .7rem; font-size:.9rem; }
+  .al-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:.6rem .9rem; }
+  .al-grid label { display:block; font-size:.82rem; font-weight:600; margin-bottom:.15rem; }
+  .al-facts { display:flex; flex-wrap:wrap; gap:.4rem 2rem; } .al-facts div span { display:block; font-size:.78rem; color:var(--mute); } .al-facts div b { font-size:1rem; }
+  .al-checks { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:.15rem .9rem; margin:.3rem 0 .6rem; }
+  .al-checks label { display:flex; gap:.5rem; align-items:center; padding:.25rem 0; cursor:pointer; } .al-checks input { width:1.05rem; height:1.05rem; }
+  .al-q { display:grid; grid-template-columns:minmax(120px, .7fr) minmax(170px, 2fr) minmax(150px, 1.5fr) 5.5rem auto; gap:.45rem .6rem; align-items:end; padding:.45rem 0; border-top:1px solid var(--line); }
+  .al-q:first-child { border-top:0; } .al-q label { display:block; font-size:.78rem; font-weight:600; margin-bottom:.12rem; } .al-qx { padding-bottom:.1rem; }
+  @media (max-width:760px) { .al-q { grid-template-columns:1fr 1fr; } .al-q > div:nth-child(2), .al-q > div:nth-child(3) { grid-column:1 / -1; } }
+  .al-chips { display:flex; flex-wrap:wrap; gap:.35rem; margin:.3rem 0 .2rem; }
+  .al-chip { font-size:.8rem; font-weight:700; padding:.18rem .65rem; border-radius:99px; background:var(--soft); }
+  .al-chip.ok { background:color-mix(in srgb,var(--ok) 16%,transparent); color:var(--ok); } .al-chip.warn { background:color-mix(in srgb,var(--wait) 18%,transparent); color:var(--wait); }
+  .al-t { width:100%; border-collapse:collapse; font-size:.9rem; } .al-t th { text-align:left; font-size:.76rem; color:var(--mute); padding:.45rem .5rem; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .al-t td { padding:.45rem .5rem; border-bottom:1px solid var(--line); vertical-align:top; } .al-t tr:last-child td { border-bottom:0; }
+  .al-scroll { overflow-x:auto; }
+  .al-over { position:fixed; inset:0; z-index:1085; display:grid; place-items:center; padding:16px; background:color-mix(in srgb,var(--ink) 55%,transparent); } .al-over[hidden] { display:none; }
+  .al-dlg { width:min(460px, 100%); background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1.1rem 1.25rem 1.2rem; } .al-dlg h4 { margin:0 0 .2rem; font-size:1.1rem; font-weight:700; }
+</style>
+<div id="al_hello" hidden role="dialog" aria-modal="true" aria-label="Congratulations on graduating"></div>
+<script>
+(function () {
+  var D = null, loading = false, loadingAt = 0, Q = null, F = { campus: '', year: '', q: '' };
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function el(id) { return document.getElementById(id); }
+  function day(d) { var p = String(d || '').slice(0, 10).split('-'); return p.length === 3 ? (+p[2]) + ' ' + MONTHS[+p[1] - 1] + ' ' + p[0] : ''; }
+  function say(m, bad) { if (window.toast) window.toast(m, bad); }
+  var STAR = '<svg class="al-star" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="alG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d8"/><stop offset=".45" stop-color="#e2c16c"/><stop offset="1" stop-color="#a87a2e"/></linearGradient></defs>' +
+    '<g class="spin" fill="none" stroke="url(#alG)" stroke-width="2.2" stroke-linejoin="round"><rect x="22" y="22" width="56" height="56"/><rect x="22" y="22" width="56" height="56" transform="rotate(45 50 50)"/></g>' +
+    '<circle cx="50" cy="50" r="17" fill="none" stroke="url(#alG)" stroke-width="1.6"/><path d="M50 37 L54 46 L64 47 L56.5 53.5 L59 63 L50 58 L41 63 L43.5 53.5 L36 47 L46 46 Z" fill="url(#alG)"/></svg>';
+
+  /* THE GRADUATION CARD. o: { name, campus, classOf, id } - any of them may be blank. */
+  function card(o) {
+    o = o || {};
+    var foot = [o.name ? '<span><b>' + h(o.name) + '</b></span>' : '', o.campus ? '<span>Jamia tul Madinah ' + h(o.campus) + '</span>' : '', o.classOf ? '<span>' + h(o.classOf) + '</span>' : '', o.id ? '<span>' + h(o.id) + '</span>' : ''].filter(Boolean).join('');
+    return '<div class="al-card"><div class="al-in">' + STAR + '<div><p class="al-l1">By the grace of Allah you have graduated</p><p class="al-l2 al-gold">Jamia tul Madinah\'s Dars-e-Nizami Program</p><p class="al-l3 al-gold">Congratulations!</p></div>' +
+      (foot ? '<div class="al-foot">' + foot + '</div>' : '') + '</div></div>';
+  }
+  function meCard() { var me = window.ME || {}, m = (D && D.mode === 'self' && D.me) || {}; return { name: m.name || me.name || '', campus: m.campus || (me.campuses || [])[0] || '', classOf: m.classOf || '', id: m.id || '' }; }
+
+  /* ---- a graduate's Planner: the card stays at the top; the welcome plays once on each device */
+  function plannerCard() { var pg = el('pg2'); if (!pg || !(window.ME && ME.alumni)) return; var box = el('al_plan'); if (!box) { box = document.createElement('div'); box.id = 'al_plan'; pg.insertBefore(box, pg.firstChild); } box.innerHTML = card(meCard()); }
+  function hello() {
+    var me = window.ME || {}, key = 'JTM_GRAD_' + String(me.email || ''), seen = false;
+    try { seen = localStorage.getItem(key) === '1'; } catch (e) {}
+    if (seen || me.previewing) return;
+    var box = el('al_hello'); if (!box) return;
+    box.innerHTML = '<div class="al-ray"></div><div class="al-box" style="position:relative">' + card(meCard()) + '<button type="button" class="al-go" id="al_go">Continue</button></div>';
+    box.hidden = false;
+    var done = function () { box.hidden = true; box.innerHTML = ''; try { localStorage.setItem(key, '1'); } catch (e) {} };
+    el('al_go').onclick = done; box.onclick = function (e) { if (e.target === box) done(); };
+    document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { done(); document.removeEventListener('keydown', esc); } });
+    try { el('al_go').focus(); } catch (e) {}
+  }
+  function cardsAgain() { plannerCard(); var hb = el('al_hello'); if (hb && !hb.hidden) { var c = hb.querySelector('.al-card'); if (c) c.outerHTML = card(meCard()); } }   // the class year and the ID arrive with the record
+  /* Called by the frame once a graduate's portal is open: the card goes on his Planner when that page has arrived, and the welcome plays. */
+  function start() { hello(); JTM.ensure(2).then(plannerCard, function () {}); if (!D && !loading) api('getAlumni').then(function (r) { if (!D) { D = r; if (r && r.mode === 'self') cardsAgain(); if (el('al_root')) draw(); } }, function () {}); }
+
+  /* ---- the page */
+  function open() {
+    if (loading && Date.now() - loadingAt < 20000) return;             // one request at a time; a request that never answers does not lock the page
+    loading = true; loadingAt = Date.now();
+    if (!el('al_root')) return; if (!D) el('al_root').innerHTML = '<div class="skel" aria-label="Loading"><i></i><i></i><i></i></div>';
+    GS().withSuccessHandler(function (r) { loading = false; D = r; Q = null; draw(); if (r && r.mode === 'self') cardsAgain(); }).withFailureHandler(function (e) {
+      loading = false; el('al_root').innerHTML = '<div class="al-pane"><b>The Alumni page could not be loaded.</b><div class="mute mt-1">' + h(e && e.message || e) + '</div><button type="button" class="btn btn-dark btn-sm mt-2" onclick="ALM.open()">Try Again</button></div>';
+    }).getAlumni();
+  }
+  function draw() { if (!D || !el('al_root')) return; if (D.mode === 'self') drawSelf(); else drawStaff(); }
+
+  function drawSelf() {
+    var m = D.me, doing = {}; (m.doing || []).forEach(function (x) { doing[x] = 1; });
+    var fact = function (l, v, none) { return '<div><span>' + l + '</span><b>' + h(v || none || 'Not on file yet') + '</b></div>'; };
+    if (!Q) Q = (m.quals || []).map(function (x) { return { kind: x.kind, title: x.title, from: x.from, year: x.year }; });
+    el('al_root').innerHTML = card(meCard()) +
+      '<div class="al-pane"><h4>Your Record</h4><div class="al-facts">' + fact('Campus', m.campus ? 'Jamia tul Madinah ' + m.campus : '') + fact('Graduated', m.graduated, m.found ? 'Year not entered yet' : '') + fact('Student ID', m.id, m.found ? 'Not issued yet' : '') + '</div>' +
+        (m.note ? '<div class="small mt-2" style="color:var(--wait)">' + h(m.note) + '</div>' : '') + '</div>' +
+      '<div class="al-pane"><h4>How To Reach You</h4><p class="mute">Only your Principal and the ranks above him see this. Other graduates do not.</p><div class="al-grid">' +
+        '<div><label for="al_phone">Phone</label><input id="al_phone" class="form-control" autocomplete="tel" maxlength="40" value="' + h(m.phone) + '"></div>' +
+        '<div><label for="al_mail">Email</label><input id="al_mail" type="email" class="form-control" autocomplete="email" maxlength="120" value="' + h(m.contact) + '"></div>' +
+        '<div><label for="al_city">City</label><input id="al_city" class="form-control" autocomplete="address-level2" maxlength="80" value="' + h(m.city) + '"></div>' +
+        '<div><label for="al_country">Country</label><input id="al_country" class="form-control" autocomplete="country-name" maxlength="80" value="' + h(m.country) + '"></div></div></div>' +
+      '<div class="al-pane"><h4>What You Are Doing Now</h4><p class="mute">Tick everything that applies.</p><div class="al-checks">' + (D.doingList || []).map(function (x, i) { return '<label><input type="checkbox" class="al-do" value="' + h(x) + '" ' + (doing[x] ? 'checked' : '') + '><span>' + h(x) + '</span></label>'; }).join('') + '</div>' +
+        '<label for="al_where" style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.15rem">Where, or with whom</label><input id="al_where" class="form-control" maxlength="200" placeholder="For example: teaching at Jamia tul Madinah Houston" value="' + h(m.where) + '"></div>' +
+      '<div class="al-pane"><h4>Certifications And Degrees</h4><p class="mute">What you have completed since graduating, or alongside the Dars-e-Nizami. Your Principal and the ranks above him see this list.</p><div id="al_quals"></div>' +
+        '<button type="button" class="btn btn-sm btn-outline-dark mt-1" id="al_qadd" onclick="ALM.qualAdd()">Add A Certification Or Degree</button></div>' +
+      '<div class="al-pane"><div class="d-flex flex-wrap gap-2 align-items-center"><button type="button" class="btn btn-dark" id="al_save" onclick="ALM.save()">Save And Confirm</button>' +
+        '<span class="mute" id="al_conf">' + (m.confirmed ? 'Last confirmed on ' + h(day(m.confirmed)) + '.' : 'Not confirmed yet.') + ' Please look at this once a year, even when nothing has changed.</span></div></div>';
+    qualsDraw();
+  }
+  function qualText(x) { return x.kind + ': ' + x.title + (x.from ? ', ' + x.from : '') + (x.year ? ' (' + x.year + ')' : ''); }
+  /* certifications and degrees: Q is the working list, read back from the boxes before anything is redrawn or saved */
+  function qualsRead() { Q = [].slice.call(document.querySelectorAll('#al_quals .al-q')).map(function (row) { var v = function (c) { return String(row.querySelector(c).value || '').trim(); }; return { kind: v('.al-qk'), title: v('.al-qt'), from: v('.al-qf'), year: v('.al-qy') }; }); return Q; }
+  function qualsDraw() {
+    var box = el('al_quals'); if (!box) return; var kinds = D.qualKinds || ['Degree', 'Certification', 'Other'], max = D.qualMax || 15;
+    box.innerHTML = (Q || []).length ? Q.map(function (x, i) {
+      return '<div class="al-q"><div><label for="al_qk' + i + '">Kind</label><select id="al_qk' + i + '" class="form-select al-qk">' + kinds.map(function (k) { return '<option ' + (x.kind === k ? 'selected' : '') + '>' + h(k) + '</option>'; }).join('') + '</select></div>' +
+        '<div><label for="al_qt' + i + '">Title</label><input id="al_qt' + i + '" class="form-control al-qt" maxlength="120" placeholder="For example: BA in Islamic Studies" value="' + h(x.title) + '"></div>' +
+        '<div><label for="al_qf' + i + '">From</label><input id="al_qf' + i + '" class="form-control al-qf" maxlength="120" placeholder="University, institute or teacher" value="' + h(x.from) + '"></div>' +
+        '<div><label for="al_qy' + i + '">Year</label><input id="al_qy' + i + '" class="form-control al-qy" inputmode="numeric" maxlength="4" placeholder="2026" value="' + h(x.year) + '"></div>' +
+        '<div class="al-qx"><button type="button" class="btn btn-sm btn-outline-danger" aria-label="Remove ' + h(x.title || 'this entry') + '" data-i="' + i + '" onclick="ALM.qualDel(+this.dataset.i)">Remove</button></div></div>'; }).join('')
+      : '<div class="mute small mb-1">Nothing listed yet.</div>';
+    var add = el('al_qadd'); if (add) add.disabled = (Q || []).length >= max;
+  }
+  function qualAdd() { qualsRead(); if (Q.length >= (D.qualMax || 15)) return; Q.push({ kind: (D.qualKinds || ['Degree'])[0], title: '', from: '', year: '' }); qualsDraw(); var last = el('al_qt' + (Q.length - 1)); if (last) try { last.focus(); } catch (e) {} }
+  function qualDel(i) { qualsRead(); Q.splice(i, 1); qualsDraw(); }
+  function save() {
+    var b = el('al_save'); if (!b || b.disabled) return;
+    var quals = qualsRead().filter(function (x) { return x.title || x.from || x.year; }), badQ = quals.filter(function (x) { return !x.title; })[0], badY = quals.filter(function (x) { return x.year && !/^(19[5-9]\d|20\d\d)$/.test(x.year); })[0];
+    if (badQ) { say('Give each certification or degree a title, or remove the empty line.', true); return; }
+    if (badY) { say('Enter the year of "' + badY.title + '" as four digits, or leave it empty.', true); return; }
+    b.disabled = true;
+    var q = { quals: quals, phone: el('al_phone').value, contact: el('al_mail').value, city: el('al_city').value, country: el('al_country').value, where: el('al_where').value, doing: [].slice.call(document.querySelectorAll('.al-do:checked')).map(function (x) { return x.value; }) };
+    GS().withSuccessHandler(function (r) {
+      b.disabled = false; D.me.phone = q.phone.trim(); D.me.contact = q.contact.trim(); D.me.city = q.city.trim(); D.me.country = q.country.trim(); D.me.where = q.where.trim(); D.me.doing = q.doing; D.me.confirmed = r.confirmed; D.me.quals = r.quals || quals; Q = D.me.quals.map(function (x) { return { kind: x.kind, title: x.title, from: x.from, year: x.year }; }); qualsDraw();
+      el('al_conf').textContent = 'Saved. Last confirmed on ' + day(r.confirmed) + '.'; say('Your details are saved.');
+    }).withFailureHandler(function (e) { b.disabled = false; say(String(e && e.message || e).replace(/^Error:\s*/, ''), true); }).alSaveDetails(q);
+  }
+
+  function shown() { var q = F.q.toLowerCase(); return (D.alumni || []).filter(function (a) { return (!F.campus || a.campus === F.campus) && (!F.year || String(a.graduated) === F.year) && (!q || (a.name + ' ' + a.id + ' ' + a.city + ' ' + a.country + ' ' + a.where + ' ' + (a.doing || []).join(' ') + ' ' + (a.quals || []).map(qualText).join(' ')).toLowerCase().indexOf(q) > -1); }); }
+  function drawStaff() {
+    var all = D.alumni || [], years = {}, doing = {}, fresh = 0, ready = 0, withQ = 0;
+    all.forEach(function (a) { if ((a.quals || []).length) withQ++; if (a.graduated) years[a.graduated] = (years[a.graduated] || 0) + 1; if (a.fresh) fresh++; if (a.account === 'ready') ready++; (a.doing || []).forEach(function (x) { doing[x] = (doing[x] || 0) + 1; }); });
+    var yl = Object.keys(years).sort().reverse();
+    var top = '<div class="al-pane"><h4>Alumni</h4><p class="mute">Graduates of ' + (D.campuses.length === 1 ? 'the ' + h(D.campuses[0]) + ' campus' : 'each campus') + '. What they are doing is what they told us themselves, so it is only as current as the date beside it.</p>' +
+      '<div class="al-chips"><span class="al-chip">' + all.length + (all.length === 1 ? ' graduate' : ' graduates') + '</span><span class="al-chip ' + (all.length && fresh === all.length ? 'ok' : fresh ? '' : 'warn') + '">' + fresh + ' of ' + all.length + ' confirmed their details in the last 12 months</span><span class="al-chip">' + ready + ' can sign in</span><span class="al-chip">' + withQ + ' listed a certification or degree</span></div>' +
+      (yl.length ? '<div class="al-chips">' + yl.map(function (y) { return '<span class="al-chip">Class of ' + h(y) + ': ' + years[y] + '</span>'; }).join('') + '</div>' : '') +
+      (Object.keys(doing).length ? '<div class="al-chips">' + (D.doingList || []).filter(function (x) { return doing[x]; }).map(function (x) { return '<span class="al-chip">' + h(x) + ': ' + doing[x] + '</span>'; }).join('') + '</div>' : '') +
+      ((D.errors || []).length ? '<div class="text-danger small mt-1">' + D.errors.map(h).join('<br>') + '</div>' : '') + '</div>';
+    var filt = '<div class="d-flex flex-wrap gap-2 align-items-center mb-2">' +
+      (D.campuses.length > 1 ? '<select class="form-select form-select-sm" style="width:auto" aria-label="Campus" onchange="ALM.filter(\'campus\', this.value)"><option value="">All campuses</option>' + D.campuses.map(function (c) { return '<option ' + (F.campus === c ? 'selected' : '') + '>' + h(c) + '</option>'; }).join('') + '</select>' : '') +
+      '<select class="form-select form-select-sm" style="width:auto" aria-label="Class year" onchange="ALM.filter(\'year\', this.value)"><option value="">Every class</option>' + yl.map(function (y) { return '<option value="' + h(y) + '" ' + (F.year === y ? 'selected' : '') + '>Class of ' + h(y) + '</option>'; }).join('') + '</select>' +
+      '<input class="form-control form-control-sm" style="width:16rem" placeholder="Search name, city, work, degree" aria-label="Search alumni" value="' + h(F.q) + '" oninput="ALM.filter(\'q\', this.value)"><span class="small mute" id="al_count"></span></div>';
+    el('al_root').innerHTML = top + '<div class="al-pane">' + filt + '<div class="al-scroll" id="al_list"></div>' +
+      '<p class="mute mt-2 mb-0">To write to graduates, post an announcement and tick Alumni. To add a graduate or move a student to alumni, use Roles &amp; Users.</p></div>';
+    list();
+  }
+  function list() {
+    var rows = shown(), acct = { ready: 'Can sign in', 'no password': 'No password yet', off: 'Turned off', none: 'No account yet' };
+    el('al_count').textContent = rows.length + ' shown';
+    el('al_list').innerHTML = rows.length ? '<table class="al-t"><tr><th>Name</th><th>Campus</th><th>Class</th><th>Student ID</th><th>Reach</th><th>Doing Now</th><th>Certifications And Degrees</th><th>Confirmed</th><th>Account</th>' + (D.canEdit ? '<th></th>' : '') + '</tr>' + rows.map(function (a) {
+      var reach = [a.phone, a.contact, [a.city, a.country].filter(Boolean).join(', ')].filter(Boolean).map(h).join('<br>');
+      return '<tr><td><b>' + h(a.name) + '</b>' + (a.staff ? '<br><span class="al-chip">On staff' + (a.acctName ? ' as ' + h(a.acctName) : '') + '</span>' : '') + '</td><td>' + h(a.campus) + '</td><td>' + h(a.graduated || '') + '</td><td class="text-nowrap">' + h(a.id || 'Not issued yet') + '</td><td>' + (reach || '<span class="mute">Nothing yet</span>') + '</td>' +
+        '<td>' + ((a.doing || []).length ? h(a.doing.join(', ')) + (a.where ? '<br><span class="mute">' + h(a.where) + '</span>' : '') : '<span class="mute">Not said</span>') + '</td>' +
+        '<td>' + ((a.quals || []).length ? a.quals.map(function (x) { return '<div><b>' + h(x.title) + '</b><span class="mute"> ' + h(x.kind) + (x.from ? ', ' + h(x.from) : '') + (x.year ? ', ' + h(x.year) : '') + '</span></div>'; }).join('') : '<span class="mute">None listed</span>') + '</td>' +
+        '<td class="text-nowrap">' + (a.confirmed ? h(day(a.confirmed)) + (a.fresh ? '' : '<br><span class="al-chip warn">Over a year ago</span>') : '<span class="mute">Never</span>') + '</td><td class="text-nowrap">' + h(acct[a.account] || '') + '</td>' + (D.canEdit ? '<td class="text-end text-nowrap"><button type="button" class="btn btn-sm btn-outline-dark" onclick="ALM.edit(' + a.line + ')" aria-label="Edit ' + h(a.name) + '">Edit</button></td>' : '') + '</tr>'; }).join('') + '</table>'
+      : '<div class="mute">' + ((D.alumni || []).length ? 'Nobody matches.' : 'No graduates are on the alumni list yet. The close of the year adds them, and Roles &amp; Users can add one by hand.') + '</div>';
+  }
+  function filter(k, v) { F[k] = String(v || ''); if (k === 'q') list(); else drawStaff(); }
+
+  /* ---- Principals and above put a line right: the name, the class year, or take off someone added by mistake */
+  var E = null;
+  function edit(line) {
+    var a = (D.alumni || []).filter(function (x) { return x.line === line; })[0]; if (!a) return; E = a;
+    var box = el('al_edit'); if (!box) { box = document.createElement('div'); box.id = 'al_edit'; box.className = 'al-over'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'al_e_t'); document.body.appendChild(box); }
+    box.innerHTML = '<div class="al-dlg"><h4 id="al_e_t">Edit ' + h(a.name) + '</h4><p class="mute" style="margin:0 0 .7rem">' + h(a.campus) + (a.id ? ', ' + h(a.id) : '') + (a.staff ? '. He is on staff: the name on his staff account is not changed here.' : '') + '</p>' +
+      '<label for="al_e_name" class="form-label mb-1">Name</label><input id="al_e_name" class="form-control mb-2" maxlength="80" autocomplete="off" value="' + h(a.name) + '">' +
+      '<label for="al_e_year" class="form-label mb-1">Year he graduated</label><input id="al_e_year" class="form-control" inputmode="numeric" maxlength="4" style="max-width:10rem" placeholder="For example 2027" value="' + h(a.graduated || '') + '">' +
+      '<div class="small text-danger mt-2" id="al_e_err" role="alert"></div><div class="d-flex flex-wrap gap-2 mt-3"><button type="button" class="btn btn-dark" id="al_e_go" onclick="ALM.editSave()">Save</button><button type="button" class="btn btn-outline-dark" onclick="ALM.editClose()">Cancel</button>' +
+      '<button type="button" class="btn btn-outline-danger ms-auto" onclick="ALM.remove()">Remove From Alumni</button></div></div>';
+    box.hidden = false; box.onclick = function (ev) { if (ev.target === box) editClose(); }; try { el('al_e_name').focus(); } catch (x) {}
+  }
+  function editClose() { var box = el('al_edit'); if (box) box.hidden = true; E = null; }
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && E) editClose(); });
+  function editSave() {
+    if (!E) return; var name = String(el('al_e_name').value || '').trim(), yr = String(el('al_e_year').value || '').trim(), err = el('al_e_err'), b = el('al_e_go'), a = E;
+    err.textContent = ''; if (!name) { err.textContent = 'Enter his name.'; return; } if (yr && !/^(19[5-9]\d|20\d\d)$/.test(yr)) { err.textContent = 'Enter the year as four digits, for example 2027.'; return; }
+    b.disabled = true;
+    api('alSaveLine', { line: a.line, name: name, graduated: yr }).then(function (r) { a.name = r.name; a.graduated = r.graduated; editClose(); drawStaff(); say('Saved'); }, function (x) { b.disabled = false; err.textContent = x.message; });
+  }
+  function remove() {
+    if (!E) return; var a = E;
+    JTM.confirm('Take ' + a.name + ' off the alumni list? Use this only for someone who was added by mistake. His line and Student ID are kept on record, the Alumni role comes off his account, and an account with no other role is switched off.', { title: 'Remove From Alumni', ok: 'Remove', danger: true }).then(function (yes) {
+      if (!yes) return;
+      api('alRemoveLine', a.line).then(function () { D.alumni = D.alumni.filter(function (x) { return x.line !== a.line; }); editClose(); drawStaff(); say(a.name + ' was taken off the alumni list'); }, function (x) { say(x.message, true); });
+    });
+  }
+
+  JTM.page(16, { mount: function (pg) { pg.innerHTML = '<div id="al_root"><div class="skel" aria-label="Loading"><i></i><i></i><i></i></div></div>'; if (D) draw(); }, open: open });
+  window.ALM = { open: open, save: save, filter: filter, card: card, qualAdd: qualAdd, qualDel: qualDel, start: start, edit: edit, editSave: editSave, editClose: editClose, remove: remove };
+})();
+</script>

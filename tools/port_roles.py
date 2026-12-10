@@ -127,4 +127,27 @@ rep("// The sign-in switches (Logins, Roles Enforcement, Google Sign-In) are set
 k = s.index("<!-- YEAR-END CLOSE")
 s = s[:k] + '<div id="rl_teach" hidden>\n' + t.strip() + '\n</div>\n\n' + s[k:]
 s = "<!-- ROLES & USERS: the hierarchy, what each role may open and do, the people and their sign-ins, looking at the portal\n     as someone else, the teaching grid, the close of the academic year and the alumni controls. -->\n" + s.rstrip() + "\n<script>JTM.page(JTM.NUM['Roles & Users'], { open: function () { RLS.open(); } });</script>\n"
+# ---- the close of the year and the alumni: one list in the portal now, no roster sheets, tabs or workbook copies
+rep("Reading every Jamia roster, the exam scores and the gradebook. This can take up to a minute. Nothing is being changed.", "Reading the Jamia rosters, the exam scores and the gradebook. Nothing is being changed.")
+rep("""'<p>' + (D.tiersLast ? 'Tiers were last updated on ' + h(D.tiersLast) + '.' : 'There is no record of the last tier update.') + ' Update the tiers, then save the year-end reports you need as PDFs. After the close, reports for ' + h(D.year) + ' can no longer be made. Each student\\'s final points and tier are saved in the Year Records tab by the close itself.</p>' +
+      tick('reports', 'The tiers are up to date and I have saved the reports I need.'));""",
+    """'<p>Tiers are always up to date: they are worked out from what has been entered. Save the year-end reports you need to the archive (Progress Reports, Save To Archive) or as PDFs. After the close, reports for ' + h(D.year) + ' can no longer be made. Each student\\'s final points and tier are kept for good by the close itself.</p>' +
+      tick('reports', 'I have saved the reports I need.'));""")
+rep("Every active Dora Tul Hadith student graduates and moves to the Alumni tab.", "Every active Dora Tul Hadith student graduates and moves to the alumni.")
+rep("'<p>A hidden copy of each roster is kept first. Open a group to see the names.</p>'", "'<p>The rosters as they stand are kept first. Open a group to see the names.</p>'")
+rep("'Graduating to the Alumni tab'", "'Graduating to the alumni'")
+rep("Fix the year of the skipped students on the roster, then open this page again.", "Fix the year of the skipped students on the Rosters page, then open this page again.")
+rep("""' no Student ID yet. Open the roster sheet once and the IDs fill in.'""", """' no Student ID yet.'""")
+rep("""line('', many(D.assignments, 'assignment moves', 'assignments move') + ' to the Assignments Archive tab. Nothing is deleted.')""", """line('', many(D.assignments, 'assignment stays', 'assignments stay') + ' with ' + h(D.year) + ' and no longer ' + (D.assignments === 1 ? 'shows' : 'show') + '. Nothing is deleted.')""")
+rep("Every roster is moved and the portal changes year. A copy of each roster and of the settings workbook is kept first.", "Every roster is moved and the portal changes year. The rosters as they stand are kept first.")
+rep("""runs = [{ k: 'backup', c: '', t: 'Copy of the workbook' }].concat(live.map(function (c) { return { k: 'records', c: c, t: 'Year records, ' + c }; }), live.map(function (c) { return { k: 'roster', c: c, t: 'Roster, ' + c }; }),
+      [{ k: 'switch', c: '', t: 'The portal year' }, { k: 'accounts', c: '', t: 'Student accounts' }]);""",
+    """runs = [{ k: 'backup', c: '', t: 'The rosters as they stand' }].concat(live.map(function (c) { return { k: 'records', c: c, t: 'Year records, ' + c }; }), live.map(function (c) { return { k: 'roster', c: c, t: 'Roster, ' + c }; }),
+      [{ k: 'switch', c: '', t: 'The portal year' }], live.map(function (c) { return { k: 'accounts', c: c, t: 'Graduates\\' accounts, ' + c }; }), [{ k: 'accounts', c: '', t: 'Student accounts' }]);""")
+rep("<li>Students now in Dora Tul Hadith need a black ID card: open the roster, Student IDs, Cards To Make.</li>", "<li>Students now in Dora Tul Hadith need a black ID card: open the Rosters page and press ID Cards.</li>")
+rep("He is added to the Alumni tab of his campus\\'s roster and gets an account. His Student ID fills in the next time that roster sheet is opened.", "He is added to the alumni list of his campus and gets a Student ID and an account.")
+rep("He is taken off the roster and put on its Alumni tab with the same Student ID.", "He is taken off the roster and put on the alumni list with the same Student ID.")
+s = s.replace('Alumni tabs', 'alumni lists').replace('Alumni tab', 'alumni list')
+for bad in ['Year Records tab', 'workbook', 'roster sheet', 'Assignments Archive']:
+    assert bad not in s[s.index('<!-- YEAR-END CLOSE'):], bad
 io.open('src/views/roles.html', 'w', encoding='utf-8').write(s)

@@ -168,6 +168,19 @@ export const MIGRATIONS = [
     `CREATE TABLE report_archive (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, ref TEXT NOT NULL DEFAULT '', subject TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, range_label TEXT NOT NULL DEFAULT '',
        d_from TEXT NOT NULL DEFAULT '', d_to TEXT NOT NULL DEFAULT '', mode TEXT NOT NULL DEFAULT 'full', year TEXT NOT NULL DEFAULT '', doc TEXT NOT NULL, saved_by TEXT NOT NULL DEFAULT '' COLLATE NOCASE, saved_name TEXT NOT NULL DEFAULT '', saved_at TEXT NOT NULL)`,
     `CREATE INDEX report_archive_campus ON report_archive(campus, saved_at)`
+  ] },
+  { v: 9, sql: [
+    // alumni: what a graduate keeps up to date about himself, kept with his line on the students table
+    `CREATE TABLE alumni_details (student_id INTEGER PRIMARY KEY, phone TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '', country TEXT NOT NULL DEFAULT '', doing TEXT NOT NULL DEFAULT '[]',
+       place TEXT NOT NULL DEFAULT '', quals TEXT NOT NULL DEFAULT '[]', confirmed TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX students_alumni ON students(status, campus)`,
+    // the close of the year: where each close has got to, each student's final figures for the year, and the roster as it stood before it moved
+    `CREATE TABLE year_close (into_year INTEGER PRIMARY KEY, year TEXT NOT NULL, next TEXT NOT NULL, by_name TEXT NOT NULL DEFAULT '', started TEXT NOT NULL, state TEXT NOT NULL DEFAULT '{}', finished TEXT NOT NULL DEFAULT '')`,
+    `CREATE TABLE year_records (year TEXT NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, student_id INTEGER NOT NULL, student_no TEXT NOT NULL DEFAULT '', name TEXT NOT NULL, grade TEXT NOT NULL DEFAULT '', ic REAL, ac REAL, pd REAL, bc REAL,
+       tcs REAL, tier INTEGER, tier_name TEXT NOT NULL DEFAULT '', adjusted INTEGER NOT NULL DEFAULT 0, outcome TEXT NOT NULL DEFAULT '', saved_at TEXT NOT NULL, PRIMARY KEY (year, student_id))`,
+    `CREATE INDEX year_records_campus ON year_records(campus, year)`,
+    `CREATE TABLE year_roster_before (into_year INTEGER NOT NULL, student_id INTEGER NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, name TEXT NOT NULL, grade TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, active INTEGER NOT NULL,
+       act TEXT NOT NULL DEFAULT '', to_grade TEXT NOT NULL DEFAULT '', PRIMARY KEY (into_year, student_id))`
   ] }
 ];
 
@@ -225,6 +238,10 @@ export const TABLE_NOTES = {
   missed_log: { about: 'Campus Status: attendance that was due, was never entered, and is now more than a month old.', guard: 'log' },
   att_roll: { about: 'Reports: each student\'s attendance counted month by month (kind isl a class period, ac Academic Coursework, pd a Personal Development kind). Worked out again by the portal whenever attendance is saved, so changing it by hand does not last.', guard: 'system' },
   exam_scores: { about: 'Reports: final examination scores, one line per student, semester and class.' },
+  alumni_details: { about: 'Alumni: how to reach a graduate, what he is doing now and what he has completed since, as he last confirmed it. One line per graduate.' },
+  year_close: { about: 'The close of each academic year: who started it, which steps are finished, when it ended.', guard: 'system' },
+  year_records: { about: 'Each Jamia student\'s final points and tier for a closed academic year, kept for good.' },
+  year_roster_before: { about: 'The roster as it stood just before a close moved it: each student\'s year and what the close did with him.' },
   report_archive: { about: 'Reports: a report saved to the archive, kept exactly as it stood on the day it was saved. doc holds the whole report.' },
   tier_adjust: { about: 'Reports: a tier or a score set by the administration for one student for one academic year, with the note saying why.' },
   gb_log: { about: 'Gradebook: every mark that was changed after it was first entered, and every column removed.', guard: 'log' },

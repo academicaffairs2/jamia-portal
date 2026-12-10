@@ -365,4 +365,4 @@ register({
   rpExamSave: { rule: ['Progress Reports', 'edit'], run: rpExamSave },
   rpMine: { rule: 'session', run: rpMine }
 });
-export { lastOf, offLine, addDays, PD_TYPES, monthDays, periodLabel };
+export { lastOf, offLine, addDays, PD_TYPES, monthDays, periodLabel, tierRow, examCols };

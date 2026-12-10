@@ -268,6 +268,10 @@ async function deleteUser(c, email) {
   if (u.isOwner) fail('The owner of the portal cannot be removed.');
   if (u.email === me.realEmail) fail('You cannot remove yourself.');
   if (!isDev(me) && !(me.level < levelOf(Object.assign({}, u, { active: true }), rd))) fail('You can only remove people in the roles you oversee.', 403);
+  return removeAccount(c, u);
+}
+/** Takes one account and everything that was its own off the portal. The caller has already decided that it may go. */
+export async function removeAccount(c, u) {
   const removed = {};
   for (const h of purgeHooks) { try { const r = (await h(c, u)) || {}; Object.keys(r).forEach((k) => { if (r[k]) removed[k] = (removed[k] || 0) + r[k]; }); } catch (e) { console.error('purge hook failed', e && e.stack ? e.stack : e); } }
   const res = await c.db.batch([
