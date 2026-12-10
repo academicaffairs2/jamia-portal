@@ -17,11 +17,11 @@
  * Settings keys: Auto Notifications (Off | On), Auto Notify Campus Status, Auto Notify Islamic Studies, Auto Notify Off
  * (items switched off one by one:  mon:Campus|Monitor ; isl:Campus ).
  */
-import { clean, dayIn, timeIn, addDays, nowIso } from '../core/util.mjs';
+import { fail, clean, dayIn, timeIn, addDays, nowIso } from '../core/util.mjs';
 import { register, saveSettings, jobs } from '../core/api.mjs';
 import { whoIs, can, myCampuses, hasFeature } from '../core/roles.mjs';
 import { daysOff, offLine, userMap, saveUserSetting } from './settings.mjs';
-import { PROGS, slotsOf, dueOn, campusTz, progCampuses } from './programs.mjs';
+import { PROGS, slotsOf, dueOn, campusTz, progCampuses, dayRule } from './programs.mjs';
 import { periodOf } from './conduct.mjs';
 import { classRows, myTeachingKeys } from './classes.mjs';
 import { classDays, alertTime } from './attendance.mjs';
@@ -194,6 +194,34 @@ async function saveAutoNotify(c, o) {
   await saveSettings(c, { 'Auto Notifications': yes(x.on), 'Auto Notify Campus Status': yes(x.campus), 'Auto Notify Islamic Studies': yes(x.islamic), 'Auto Notify Off': off.join(';') });
   return getAutoNotify(c);
 }
+/* ------------------------------------------------------------------ the Developer's card: which days each kind is expected on, and the deadlines */
+const DAY3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** { days: [1,2,3,4] } -> 'Mon-Thu';  [1,3] -> 'Mon, Wed';  { lastDay } -> 'LAST' */
+function ruleText(rule) {
+  if (!rule) return ''; if (rule.lastDay) return 'LAST';
+  const d = (rule.days || []).slice().sort(), runs = [];
+  d.forEach((x) => { const last = runs[runs.length - 1]; if (last && last[1] === x - 1) last[1] = x; else runs.push([x, x]); });
+  return runs.map((r) => (r[1] - r[0] >= 2 ? DAY3[r[0]] + '-' + DAY3[r[1]] : r[0] === r[1] ? DAY3[r[0]] : DAY3[r[0]] + ', ' + DAY3[r[1]])).join(', ');
+}
+async function getSchedule(c) {
+  const rows = [];
+  ['ac', 'pd'].forEach((p) => { const P = PROGS[p], now = slotsOf(P, c.set), std = slotsOf(P, {}); now.forEach((s, i) => rows.push({ key: (s.kind || P.off) + (s.session ? '|' + s.session : ''), label: p === 'ac' ? AC_NAME : s.label, days: ruleText(s.rule), standard: ruleText(std[i].rule) })); });
+  return { rows: rows, classDays: ruleText({ days: classDays(c) }), statusDeadline: clock(statusDeadline(c)), conductDeadline: clock(conductDeadline(c)), periodAlert: clock(alertTime(c)) };
+}
+/** o: { days: { key: 'Mon-Thu' | 'Fri' | 'LAST' }, classDays, statusDeadline, conductDeadline, periodAlert } */
+async function saveSchedule(c, o) {
+  o = o || {}; const cur = await getSchedule(c), over = {}, asked = o.days || {};
+  cur.rows.forEach((r) => {
+    const v = asked[r.key] === undefined ? r.days : String(asked[r.key] || '').trim();
+    if (!dayRule(v)) fail('The days for ' + r.label + ' cannot be read. Write them like Mon-Thu, or Mon, Wed, or Fri, or LAST for the last day of the month.');
+    if (ruleText(dayRule(v)) !== r.standard) over[r.key] = ruleText(dayRule(v));
+  });
+  const cd = dayRule(o.classDays === undefined ? cur.classDays : o.classDays); if (!cd || cd.lastDay || !cd.days.length) fail('The class days cannot be read. Write them like Mon-Fri.');
+  const time = (v, was, what) => { if (v === undefined) return hhmm(was, ''); const t = hhmm(v, ''); if (!t) fail('The ' + what + ' cannot be read. Write a time like 10:00 PM or 22:00.'); return t; };
+  await saveSettings(c, { 'Attendance Days': JSON.stringify(over), 'Class Days': ruleText(cd), 'Status Deadline': time(o.statusDeadline, cur.statusDeadline, 'attendance deadline'),
+    'Conduct Deadline': time(o.conductDeadline, cur.conductDeadline, 'conduct deadline'), 'Period Alert Time': time(o.periodAlert, cur.periodAlert, 'class period time') });
+  return getSchedule(c);
+}
 /** The Campus Status page's own circle: what is not in and not off, for the ranks that watch it. */
 badgeCounters.push(async (c, me) => {
   if (can(me, 'Campus Status') === 'none' || me.level > 6) return {};
@@ -205,5 +233,7 @@ register({
   getDashboard: { rule: ['Campus Status', 'view'], run: getDashboard },
   saveOrder: { rule: ['Campus Status', 'view'], write: true, run: saveOrder },
   getAutoNotify: { rule: 'dev', run: getAutoNotify },
-  saveAutoNotify: { rule: 'dev', write: true, run: saveAutoNotify }
+  saveAutoNotify: { rule: 'dev', write: true, run: saveAutoNotify },
+  getSchedule: { rule: 'dev', run: getSchedule },
+  saveSchedule: { rule: 'dev', write: true, run: saveSchedule }
 });

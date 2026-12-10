@@ -1,0 +1,247 @@
+<!-- SETTINGS. A person's own choices (how the planner looks, their category colours, the order of priority) and, for the ranks
+     allowed them, the institution's: the shared categories, holidays, excused days, the Gradebook set-up, and the Developer's
+     cards (classes, expected days and deadlines, automatic notices). Each card saves itself; the bar at the bottom saves the boxes. -->
+<style>
+  .sgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:1rem; align-items:start; }
+  .scard { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1.1rem 1.3rem; min-width:0; }
+  .scard.wide { grid-column:1/-1; }
+  .scard h3 { font-family:Newsreader,Georgia,serif; font-size:1.2rem; font-weight:700; margin:0 0 .15rem; }
+  .scard .sub { color:var(--mute); font-size:.8rem; margin-bottom:.8rem; }
+  .frow { margin-bottom:.8rem; } .frow label { font-weight:600; font-size:.82rem; display:block; margin-bottom:.2rem; }
+  .frow .help, .shelp { color:var(--mute); font-size:.76rem; margin-top:.15rem; }
+  .pcard { display:flex; align-items:center; gap:.6rem; padding:.6rem .8rem; margin-bottom:.45rem; background:var(--soft); border:1px solid var(--line); border-radius:10px; cursor:grab; }
+  .pcard .dot { width:12px; height:12px; border-radius:50%; flex:none; }
+  #sPrio { counter-reset:p; } .pcard::before { counter-increment:p; content:counter(p); font-weight:700; color:var(--mute); width:1.3rem; }
+  .catrow { display:flex; gap:.45rem; align-items:center; margin-bottom:.4rem; } .catrow input[type=color] { width:2.4rem; height:2rem; padding:.1rem; border:1px solid var(--line); border-radius:8px; background:var(--card); flex:none; }
+  .savebar { position:sticky; bottom:0; margin-top:1rem; padding:.8rem 1rem; background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; z-index:5; }
+  .s-days { display:grid; grid-template-columns:minmax(180px,1.4fr) minmax(120px,1fr); gap:.4rem .8rem; align-items:center; }
+  .s-days label { font-size:.86rem; } .s-days small { color:var(--mute); }
+  .s-cls { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.5rem; }
+  .s-cls .yr { border:1px solid var(--line); border-radius:10px; padding:.5rem .7rem; } .s-cls .yr b { display:block; margin-bottom:.25rem; }
+  .s-cls label { display:inline-flex; align-items:center; gap:.3rem; margin-right:.7rem; font-size:.84rem; }
+  @media (max-width:640px) { .sgrid { grid-template-columns:1fr; } .s-days { grid-template-columns:1fr; } }
+</style>
+<div class="mb-3"><div class="eyebrow">Settings</div><h2 class="mb-0" style="font-size:1.5rem">Portal Settings</h2>
+  <div class="small mute">Your own choices are yours alone. The cards about the institution appear for the roles allowed them, and each of those saves with its own button.</div></div>
+<div id="sGrid" class="sgrid"><div class="skel"><i></i><i></i><i></i></div></div>
+<div class="savebar"><button type="button" class="btn btn-dark" onclick="STG.saveAll()">Save Settings</button><span id="sMsg" class="small" role="status"></span></div>
+
+<script>
+(function () {
+  var SECTIONS = [
+    { t: 'Appearance', k: 'settings.appearance', d: 'How the planner and the portal look. These are your own.', f: [
+      { k: '_theme', l: 'Theme', type: 'select', o: ['Light', 'Dark'] },
+      { k: 'Event Style', l: 'Event card size', type: 'select', o: ['Large', 'Comfortable', 'Compact', 'Lines'], help: 'Lines shows only a thick coloured line in the month view. Hover it to see the details.' },
+      { k: 'Max Events Per Day', l: 'Events shown per day', type: 'select', o: ['All', '3', '4', '5', '6', '8', '10'], help: 'All shows every event. A number hides the extras behind "+more".' },
+      { k: 'Default View', l: 'Opening calendar view', type: 'select', o: ['Month', 'Week', 'Day'] },
+      { k: 'Week Starts On', l: 'Week starts on', type: 'select', o: ['Sunday', 'Monday'] },
+      { k: 'Show Holidays', l: 'Show holidays on the calendar', type: 'select', o: ['Yes', 'No'] },
+      { k: 'Holiday Color', l: 'Holiday colour', type: 'color' } ] },
+    { t: 'Name &amp; Time', k: 'settings.timing', d: 'For the whole portal.', f: [
+      { k: 'Dashboard Title', l: 'Name of the portal', type: 'text' },
+      { k: 'Your Time Zone', l: 'The portal\'s time zone', type: 'select', o: 'tz', help: 'Used for the Planner and for dates that belong to no campus. Each campus keeps its own clock for attendance.' } ] }
+  ];
+  var SD = null, SC = [], SHOL = null, AN = null, CLS = null, SCH = null, prioSort = null, cx = document.createElement('canvas').getContext('2d');
+  var h = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var hex = function (v) { v = String(v || '').trim(); if (/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)) v = '#' + v; if (!v) return ''; cx.fillStyle = '#010203'; cx.fillStyle = v; var a = cx.fillStyle; cx.fillStyle = '#040506'; cx.fillStyle = v; return a === cx.fillStyle && /^#[0-9a-f]{6}$/i.test(a) ? a : ''; };
+  var hashHex = function (n) { var x = 0; String(n).split('').forEach(function (ch) { x = (x * 31 + ch.charCodeAt(0)) % 360; }); return hex('hsl(' + x + ',55%,42%)') || '#64748b'; };
+  var ck = function (s) { return String(s || '').trim().toLowerCase(); };
+  var say = function (t, bad) { var m = $('sMsg'); if (m) { m.textContent = t; m.style.color = bad ? 'var(--bad)' : ''; } };
+  var has = function (k) { return !SD.features || SD.features[k] !== false; };
+  var fmtDay = function (k) { var d = new Date(k + 'T12:00:00'); return isNaN(d) ? k : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); };
+  var planner = function () { if (window.refreshPlanner) { try { refreshPlanner(true); } catch (e) {} } };
+  var msg = function (id, t, bad) { var m = $(id); if (m) m.innerHTML = t ? '<span' + (bad ? ' class="text-danger"' : '') + '>' + h(t) + '</span>' : ''; };
+
+  function load(quiet) {
+    if (window.GBK && GBK.warmSetup) { try { GBK.warmSetup(); } catch (e) {} }
+    if (SD && !quiet) draw();
+    api('getSettings').then(function (d) {
+      var changed = !SD || JSON.stringify(d) !== JSON.stringify(SD); SD = d;
+      SC = Object.keys(d.cats).map(function (n) { return { name: n, color: hex(d.cats[n]) || hashHex(n), old: n }; });
+      if (!quiet && changed) draw();
+    }).catch(function (e) { if (!quiet) { say(e.message, true); if (!SD) $('sGrid').innerHTML = '<div class="scard wide text-danger">' + h(e.message) + '</div>'; } });
+  }
+  function field(f) {
+    var id = 's_' + f.k.replace(/\W/g, '_'), v = f.k === '_theme' ? (document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'Dark' : 'Light') : SD.s[f.k], x;
+    if (f.type === 'select') { var o = f.o === 'tz' ? SD.tz : f.o; x = '<select id="' + id + '" class="form-select form-select-sm">' + o.map(function (y) { return '<option' + (String(y) === String(v) ? ' selected' : '') + '>' + h(y) + '</option>'; }).join('') + '</select>'; }
+    else if (f.type === 'color') x = '<input id="' + id + '" type="color" class="form-control form-control-color" value="' + (hex(v) || '#b45309') + '">';
+    else x = '<input id="' + id + '" type="text" class="form-control form-control-sm" value="' + h(v) + '">';
+    return '<div class="frow"><label for="' + id + '">' + f.l + '</label>' + x + (f.help ? '<div class="help">' + f.help + '</div>' : '') + '</div>';
+  }
+  function draw() {
+    var part = [], me = window.ME || {};
+    part.push(SECTIONS.filter(function (s) { return has(s.k) && (s.k !== 'settings.timing' || SD.canEditShared); }).map(function (s) { return '<div class="scard"><h3>' + s.t + '</h3><div class="sub">' + s.d + '</div>' + s.f.map(field).join('') + '</div>'; }).join(''));
+    if (has('settings.priority')) part.push('<div class="scard"><h3>Priority Order</h3><div class="sub">Drag the cards. Higher cards show first: in each calendar day, in the Today card and in the task list. Saves as soon as you drop a card.</div><div id="sPrio"></div></div>');
+    if (has('settings.categories')) part.push('<div class="scard"><h3>Categories &amp; Colours</h3><div class="sub">' + (has('settings.categoriesShared') ? 'The shared list everyone starts from. Renaming a category renames it on every entry that uses it.' : 'Your own colours for the shared categories, and categories of your own.') + '</div><div id="sCats"></div>' +
+      '<div class="catrow"><input type="color" id="sNewColor" value="#2563eb" aria-label="Colour of the new category"><input id="sNewName" class="form-control form-control-sm" placeholder="New category name" maxlength="60" aria-label="New category name"><button type="button" class="btn btn-outline-dark btn-sm" onclick="STG.addCat()">Add</button></div>' +
+      '<div class="d-flex gap-2 align-items-center mt-3"><button type="button" class="btn btn-dark btn-sm" onclick="STG.saveCats()">Save Categories</button><span id="cat_msg" class="small"></span></div></div>');
+    if (has('settings.holidays')) part.push(
+      '<div class="scard wide"><h3>Holidays</h3><div class="sub">One list for every campus. On a holiday nothing is due anywhere: no attendance is expected and no notice goes out. Holidays show on everyone\'s Planner.</div><div id="hol_body" class="small mute">Loading...</div></div>',
+      '<div class="scard wide" id="exc_card" hidden><h3>Excused Days</h3><div class="sub">Developer only. For a day, or a run of days, that is not a holiday but should not count: a campus closed for weather, a staff training day, a trip. Nothing is due on an excused day, no notice goes out for it, and any attendance entered on it is left out of every rate, score and tier. It covers every program unless you untick some. It does not show on the Planner.</div><div id="exc_body" class="small mute">Loading...</div></div>');
+    if (has('settings.gradebook') && window.GBK && GBK.mountSetup) part.push('<div class="scard wide"><h3>Gradebook</h3><div class="sub">Islamic Studies. Semesters, the grade types and what each counts for, and the rules for working out a result. Saved with its own button.</div><div id="gb_setup"></div></div>');
+    if (SD.dev) part.push(
+      '<div class="scard wide" id="cls_card" hidden><h3>Classes</h3><div class="sub">Developer only. A class is a campus, a year and a period. Switch a class on when it starts running: from then its attendance is taken and watched. Switch it off when it stops. Nothing entered for it is ever removed.</div><div id="cls_body" class="small mute">Loading...</div></div>',
+      '<div class="scard wide" id="sch_card" hidden><h3>Expected Days &amp; Deadlines</h3><div class="sub">Developer only. Which days each kind of attendance is expected on, and the time it is due by (each campus by its own clock). Campus Status, the notices and the month summaries all follow these.</div><div id="sch_body" class="small mute">Loading...</div></div>',
+      '<div class="scard wide" id="an_card" hidden><h3>Automatic Notifications</h3><div class="sub">Developer only. Missing-attendance notices in the Action Center. Off until you turn them on. Each one goes away by itself once the attendance is entered.</div><div id="an_body" class="small mute">Loading...</div></div>');
+    $('sGrid').innerHTML = part.join('') || '<div class="scard wide mute">There is nothing here for your role to change.</div>';
+    cats(); prio(); holLoad(); if (SD.dev) { clsLoad(); schLoad(); anLoad(); }
+    if (window.GBK && GBK.mountSetup && $('gb_setup')) GBK.mountSetup($('gb_setup'));
+  }
+  /* ---- the boxes on the cards: one Save for all of them ---- */
+  function saveAll() {
+    var out = {}, theme = null;
+    SECTIONS.forEach(function (s) { s.f.forEach(function (f) { var el = $('s_' + f.k.replace(/\W/g, '_')); if (!el) return; if (f.k === '_theme') theme = el.value; else if (String(el.value) !== String(SD.s[f.k] === undefined ? '' : SD.s[f.k])) out[f.k] = el.value; }); });
+    if (theme && window.setTheme) { var now = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'Dark' : 'Light'; if (theme !== now) setTheme(theme.toLowerCase()); }
+    if (!Object.keys(out).length) return say('Nothing to save.');
+    say('Saving...');
+    api('saveSettings', out).then(function () { say('Saved.'); Object.keys(out).forEach(function (k) { SD.s[k] = out[k]; }); if (out['Dashboard Title']) { ['title', 'brandName'].forEach(function (id) { if ($(id)) $(id).textContent = out['Dashboard Title']; }); document.title = out['Dashboard Title']; } planner(); }).catch(function (e) { say(e.message, true); });
+  }
+  /* ---- priority order ---- */
+  function prio() {
+    if (!$('sPrio')) return;
+    var names = Object.keys(SD.cats), out = [], canon = function (n) { n = String(n || '').trim(); return ck(n) === 'holiday' ? 'Holiday' : (names.filter(function (x) { return ck(x) === ck(n); })[0] || ''); }, add = function (n) { var c = canon(n); if (c && out.indexOf(c) < 0) out.push(c); };
+    var st = String(SD.s['Priority Order'] || '').split('|').filter(Boolean);
+    (st.length ? st : ['Holiday'].concat(String(SD.s['Priority Categories'] || '').split(','))).forEach(add); names.forEach(add); add('Holiday');
+    var hc = hex(SD.s['Holiday Color']) || '#b45309';
+    $('sPrio').innerHTML = out.map(function (n) { return '<div class="pcard" data-n="' + h(n) + '"><span class="handle" aria-hidden="true">&#8942;&#8942;</span><span class="dot" style="background:' + (n === 'Holiday' ? hc : hex(SD.cats[n]) || hashHex(n)) + '"></span><b>' + (n === 'Holiday' ? 'Holidays' : h(n)) + '</b></div>'; }).join('');
+    if (prioSort) prioSort.destroy();
+    if (window.Sortable) prioSort = Sortable.create($('sPrio'), { animation: 150, ghostClass: 'sortable-ghost', onEnd: function () {
+      var o = [].map.call($('sPrio').children, function (c) { return c.dataset.n; }).join('|'); SD.s['Priority Order'] = o;
+      api('saveSettings', { 'Priority Order': o }).then(function () { say('Order saved.'); planner(); }).catch(function (e) { say(e.message, true); });
+    } });
+  }
+  /* ---- categories ---- */
+  function cats() {
+    if (!$('sCats')) return;
+    $('sCats').innerHTML = SC.map(function (c, i) { return '<div class="catrow"><input type="color" value="' + (hex(c.color) || '#64748b') + '" data-ci="' + i + '" data-cf="color" aria-label="Colour of ' + h(c.name) + '"><input class="form-control form-control-sm" value="' + h(c.name) + '" maxlength="60" data-ci="' + i + '" data-cf="name" aria-label="Category name"' + (has('settings.categoriesShared') || !c.old || SD.sharedCats[c.old] === undefined ? '' : ' readonly title="A shared category. You can change its colour for yourself."') + '>' +
+      '<button type="button" class="btn btn-outline-danger btn-sm" data-cdel="' + i + '" aria-label="Remove ' + h(c.name) + '"' + (has('settings.categoriesShared') || !c.old || SD.sharedCats[c.old] === undefined ? '' : ' disabled') + '>&times;</button></div>'; }).join('');
+  }
+  function addCat() { var n = $('sNewName').value.trim(); if (!n) return; if (SC.some(function (c) { return ck(c.name) === ck(n); })) return msg('cat_msg', '"' + n + '" is already in the list.', true); SC.push({ name: n, color: $('sNewColor').value }); $('sNewName').value = ''; msg('cat_msg', ''); cats(); }
+  function saveCats() {
+    SC = SC.filter(function (c) { return c.name; }); msg('cat_msg', 'Saving...');
+    api('saveCategories', SC).then(function () { msg('cat_msg', 'Categories saved.'); planner(); load(true); setTimeout(function () { if (SD) { SC = Object.keys(SD.cats).map(function (n) { return { name: n, color: hex(SD.cats[n]) || hashHex(n), old: n }; }); cats(); prio(); } }, 900); }).catch(function (e) { msg('cat_msg', e.message, true); });
+  }
+  /* ---- holidays and excused days ---- */
+  function holLoad() { if (!$('hol_body')) return; api('getHolidayList').then(function (d) { SHOL = d; holDraw(); excDraw(); }).catch(function (e) { var b = $('hol_body'); if (b) b.textContent = e.message; }); }
+  function span(r) { return h(fmtDay(r.start)) + (r.end > r.start ? ' to ' + h(fmtDay(r.end)) : ''); }
+  function holDraw(note) {
+    var b = $('hol_body'); if (!b || !SHOL) return;
+    var cur = SHOL.rows.filter(function (r) { return r.end >= SHOL.from; }), old = SHOL.rows.length - cur.length;
+    b.className = '';
+    b.innerHTML = '<div class="table-responsive"><table class="table table-sm"><thead><tr><th scope="col">Dates</th><th scope="col">Campus</th><th scope="col">Holiday</th><th></th></tr></thead><tbody>' +
+      (cur.map(function (r) { return '<tr><td>' + span(r) + '</td><td>' + h(r.campus === 'ALL' ? 'All campuses' : r.campus) + '</td><td>' + h(r.note) + '</td><td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm py-0" data-hdel="' + r.row + '" data-start="' + h(r.start) + '" data-kind="hol">Remove</button></td></tr>'; }).join('') || '<tr><td colspan="4" class="mute">No holidays this school year yet.</td></tr>') + '</tbody></table></div>' +
+      (old ? '<div class="small mute mb-2">' + old + ' from earlier school years are kept and not shown.</div>' : '') +
+      '<div class="d-flex flex-wrap gap-2 align-items-end"><div><label class="small" for="hol_s">Start date</label><input id="hol_s" type="date" class="form-control form-control-sm"></div>' +
+      '<div><label class="small" for="hol_e">End date (optional)</label><input id="hol_e" type="date" class="form-control form-control-sm"></div>' +
+      '<div><label class="small" for="hol_c">Campus</label><select id="hol_c" class="form-select form-select-sm"><option value="ALL">All campuses</option>' + SHOL.campuses.map(function (c) { return '<option>' + h(c) + '</option>'; }).join('') + '</select></div>' +
+      '<div style="flex:1;min-width:180px"><label class="small" for="hol_n">Holiday</label><input id="hol_n" class="form-control form-control-sm" placeholder="For example Eid al-Adha" maxlength="120"></div>' +
+      '<button type="button" class="btn btn-dark btn-sm" id="hol_add" onclick="STG.holAdd()">Add Holiday</button></div><div id="hol_msg" class="small mt-2">' + (note ? h(note) : '') + '</div>';
+  }
+  function excDraw(note) {
+    var card = $('exc_card'), b = $('exc_body'); if (!card || !b || !SHOL) return;
+    card.hidden = !SHOL.dev; if (!SHOL.dev) return;
+    b.className = '';
+    b.innerHTML = '<div class="table-responsive"><table class="table table-sm"><thead><tr><th scope="col">Dates</th><th scope="col">Campus</th><th scope="col">Programs</th><th scope="col">Reason</th><th></th></tr></thead><tbody>' +
+      (SHOL.excused.map(function (r) { return '<tr><td>' + span(r) + '</td><td>' + h(r.campus === 'ALL' ? 'All campuses' : r.campus) + '</td><td>' + h(r.programs || 'All programs') + '</td><td>' + h(r.note) + '</td><td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm py-0" data-hdel="' + r.row + '" data-start="' + h(r.start) + '" data-kind="exc">Remove</button></td></tr>'; }).join('') || '<tr><td colspan="5" class="mute">No excused days.</td></tr>') + '</tbody></table></div>' +
+      '<div class="d-flex flex-wrap gap-2 align-items-end"><div><label class="small" for="exc_s">Start date</label><input id="exc_s" type="date" class="form-control form-control-sm"></div>' +
+      '<div><label class="small" for="exc_e">End date (optional)</label><input id="exc_e" type="date" class="form-control form-control-sm"></div>' +
+      '<div><label class="small" for="exc_c">Campus</label><select id="exc_c" class="form-select form-select-sm"><option value="ALL">All campuses</option>' + SHOL.campuses.map(function (c) { return '<option>' + h(c) + '</option>'; }).join('') + '</select></div>' +
+      '<div style="flex:1;min-width:180px"><label class="small" for="exc_n">Reason</label><input id="exc_n" class="form-control form-control-sm" placeholder="For example Staff Training Day" maxlength="120"></div>' +
+      '<button type="button" class="btn btn-dark btn-sm" id="exc_add" onclick="STG.excAdd()">Add Excused Days</button></div>' +
+      '<div class="mt-2">' + SHOL.programs.map(function (p) { return '<label class="me-3 d-inline-flex align-items-center gap-1"><input type="checkbox" class="form-check-input exc-p" value="' + h(p.k) + '" checked> ' + h(p.label) + '</label>'; }).join('') + '</div><div id="exc_msg" class="small mt-2">' + (note ? h(note) : '') + '</div>';
+  }
+  function holSend(pre, o) {
+    if (!o.start) return msg(pre + '_msg', 'Choose a start date.', true);
+    if (!o.note) return msg(pre + '_msg', pre === 'hol' ? 'Give the holiday a name.' : 'Give the reason.', true);
+    $(pre + '_add').disabled = true; msg(pre + '_msg', 'Saving...');
+    api('addHoliday', o).then(function () { return api('getHolidayList'); }).then(function (d) { SHOL = d; holDraw(pre === 'hol' ? 'Saved.' : ''); excDraw(pre === 'exc' ? 'Saved.' : ''); planner(); }).catch(function (e) { $(pre + '_add').disabled = false; msg(pre + '_msg', e.message, true); });
+  }
+  function holDel(btn) {
+    var exc = btn.dataset.kind === 'exc';
+    JTM.confirm(exc ? 'Attendance entered on these days counts again.' : 'From then on attendance is expected on these days again.', { title: exc ? 'Remove these excused days?' : 'Remove this holiday?', ok: 'Remove', danger: true }).then(function (yes) {
+      if (!yes) return; btn.disabled = true;
+      api('deleteHoliday', +btn.dataset.hdel, btn.dataset.start).then(function () { return api('getHolidayList'); }).then(function (d) { SHOL = d; holDraw(exc ? '' : 'Removed.'); excDraw(exc ? 'Removed.' : ''); planner(); }).catch(function (e) { btn.disabled = false; msg(exc ? 'exc_msg' : 'hol_msg', e.message, true); });
+    });
+  }
+  /* ---- classes (the Developer) ---- */
+  function clsLoad() { if (!$('cls_card')) return; api('getClasses').then(function (d) { CLS = d; $('cls_card').hidden = false; clsDraw(); }).catch(function () { var c = $('cls_card'); if (c) c.remove(); }); }
+  function clsDraw(note, bad) {
+    var d = CLS, b = $('cls_body'); if (!b) return; b.className = '';
+    var camps = d.campuses.filter(function (c) { return d.rows.some(function (r) { return r.campus === c.name; }); });
+    b.innerHTML = camps.map(function (c) {
+      var mine = d.rows.filter(function (r) { return r.campus === c.name; }), years = d.years.filter(function (y) { return mine.some(function (r) { return r.year === y; }); });
+      return '<div class="mb-3"><div class="fw-semibold mb-1">' + h(c.name) + ' <span class="mute fw-normal small">' + mine.filter(function (r) { return r.on; }).length + ' of ' + mine.length + ' running</span></div><div class="s-cls">' + years.map(function (y) {
+        var row = mine.filter(function (r) { return r.year === y; }), allOn = row.every(function (r) { return r.on; });
+        return '<div class="yr"><b>' + h(y) + ' <button type="button" class="btn btn-link btn-sm p-0 ms-1" data-cyear="' + h(c.name + '|' + y) + '" data-on="' + (allOn ? '0' : '1') + '">' + (allOn ? 'Switch All Off' : 'Switch All On') + '</button></b>' +
+          row.map(function (r) { return '<label><input type="checkbox" class="form-check-input" data-ckey="' + h(r.key) + '"' + (r.on ? ' checked' : '') + '> ' + h(r.period) + '</label>'; }).join('') + '</div>'; }).join('') + '</div></div>';
+    }).join('') +
+      '<div class="fw-semibold mt-3 mb-1">Add A Class</div><div class="small mute mb-2">For a class that is not in the list above, such as a seventh period. Its students are that year\'s students on the campus roster.</div>' +
+      '<div class="d-flex flex-wrap gap-2 align-items-end"><div><label class="small" for="cls_ac">Campus</label><select id="cls_ac" class="form-select form-select-sm">' + d.campuses.filter(function (c) { return c.roster; }).map(function (c) { return '<option>' + h(c.name) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label class="small" for="cls_ay">Year</label><select id="cls_ay" class="form-select form-select-sm">' + d.years.map(function (y) { return '<option>' + h(y) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label class="small" for="cls_ap">Period</label><select id="cls_ap" class="form-select form-select-sm">' + d.periods.map(function (p) { return '<option>' + h(p) + '</option>'; }).join('') + '</select></div>' +
+      '<button type="button" class="btn btn-dark btn-sm" onclick="STG.clsAdd()">Add Class</button></div><div id="cls_msg" class="small mt-2">' + (note ? '<span' + (bad ? ' class="text-danger"' : '') + '>' + h(note) + '</span>' : '') + '</div>';
+  }
+  function clsSet(keys, on, label, box) {
+    var go = function () { msg('cls_msg', (on ? 'Switching on ' : 'Switching off ') + label + '...'); api('setClassOn', keys, on).then(function (r) { CLS = r.list; clsDraw(label + ' is ' + (on ? 'on.' : 'off.')); }).catch(function (e) { clsDraw(e.message, true); }); };
+    if (on) return go();
+    JTM.confirm('Attendance can no longer be taken for it, and it no longer counts in Campus Status and the notices. Everything already entered is kept, and it can be switched on again.', { title: 'Switch off ' + label + '?', ok: 'Switch Off' }).then(function (yes) { if (yes) go(); else if (box) box.checked = true; });
+  }
+  function clsAdd() { var o = { campus: $('cls_ac').value, year: $('cls_ay').value, period: $('cls_ap').value }; msg('cls_msg', 'Adding...'); api('addClass', o).then(function (r) { CLS = r.list; clsDraw(r.name + ' was added and is switched on. ' + (r.check || '')); }).catch(function (e) { msg('cls_msg', e.message, true); }); }
+  /* ---- expected days and deadlines (the Developer) ---- */
+  function schLoad() { if (!$('sch_card')) return; api('getSchedule').then(function (d) { SCH = d; $('sch_card').hidden = false; schDraw(); }).catch(function () { var c = $('sch_card'); if (c) c.remove(); }); }
+  function schDraw(note, bad) {
+    var d = SCH, b = $('sch_body'); if (!b) return; b.className = '';
+    var row = function (id, label, val, hint) { return '<label for="' + id + '">' + h(label) + (hint ? ' <small>' + h(hint) + '</small>' : '') + '</label><input id="' + id + '" class="form-control form-control-sm" value="' + h(val) + '" maxlength="40">'; };
+    b.innerHTML = '<div class="shelp mb-2">Write days like <b>Mon-Thu</b>, or <b>Mon, Wed</b>, or <b>Fri</b>, or <b>LAST</b> for the last day of the month. Write times like <b>10:00 PM</b>.</div><div class="s-days">' +
+      d.rows.map(function (r, i) { return row('sch_d' + i, r.label, r.days, r.days !== r.standard ? '(usually ' + r.standard + ')' : ''); }).join('') +
+      row('sch_cd', 'Class periods (Islamic Studies)', d.classDays, '') + row('sch_sd', 'Attendance is due by', d.statusDeadline, '') + row('sch_pa', 'Class periods are due by', d.periodAlert, '') + row('sch_cdl', 'Conduct scores, on the 3rd and the 17th, are due by', d.conductDeadline, '') + '</div>' +
+      '<div class="d-flex gap-2 align-items-center mt-3"><button type="button" class="btn btn-dark btn-sm" onclick="STG.schSave()">Save Days &amp; Deadlines</button><span id="sch_msg" class="small">' + (note ? '<span' + (bad ? ' class="text-danger"' : '') + '>' + h(note) + '</span>' : '') + '</span></div>';
+  }
+  function schSave() {
+    var days = {}; SCH.rows.forEach(function (r, i) { days[r.key] = $('sch_d' + i).value; });
+    msg('sch_msg', 'Saving...');
+    api('saveSchedule', { days: days, classDays: $('sch_cd').value, statusDeadline: $('sch_sd').value, periodAlert: $('sch_pa').value, conductDeadline: $('sch_cdl').value }).then(function (d) { SCH = d; schDraw('Saved.'); }).catch(function (e) { msg('sch_msg', e.message, true); });
+  }
+  /* ---- automatic notifications (the Developer) ---- */
+  function anLoad() { if (!$('an_card')) return; api('getAutoNotify').then(function (d) { AN = d; $('an_card').hidden = false; anDraw(); }).catch(function () { var c = $('an_card'); if (c) c.remove(); }); }
+  function anDraw(note) {
+    var d = AN, off = {}; (d.off || []).forEach(function (k) { off[k.toLowerCase()] = 1; });
+    var sw = function (id, on, label, help) { return '<div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" role="switch" id="' + id + '"' + (on ? ' checked' : '') + ' onchange="STG.anGrey()"><label class="form-check-label fw-semibold" for="' + id + '">' + label + '</label></div><div class="shelp mb-2">' + help + '</div>'; };
+    var box = function (id, label) { return '<label class="me-3 mb-1 d-inline-flex align-items-center gap-1"><input type="checkbox" class="form-check-input an-item" data-id="' + h(id) + '"' + (off[id.toLowerCase()] ? '' : ' checked') + '> ' + h(label) + '</label>'; };
+    var by = {}, order = []; (d.monitors || []).forEach(function (m) { if (!by[m.campus]) { by[m.campus] = []; order.push(m.campus); } by[m.campus].push(m); });
+    $('an_body').className = '';
+    $('an_body').innerHTML = sw('an_on', d.on, 'Automatic notifications', 'The master switch. While it is off, nobody gets any automatic notice.') +
+      '<div id="an_parts" class="ps-3 border-start mt-2">' +
+      sw('an_campus', d.campus, 'Campus Status: missing attendance', 'Goes only to the Principal of that campus, once the deadline has passed. One notice for each kind, naming the days still not entered in the last 30 days. Older than that, a day is taken off the notice and kept in the list of missed attendance.') +
+      '<div id="an_mons" class="ps-3 mb-3 small">' + order.map(function (c) { return '<div class="mb-1"><b>' + h(c) + ':</b> ' + by[c].map(function (m) { return box(m.id, m.name); }).join('') + '</div>'; }).join('') + '</div>' +
+      sw('an_isl', d.islamic, 'Islamic Studies: missing class period attendance', 'Goes to the Principal of that campus, and to the teacher of that period only, once the time class periods are due by has passed.') +
+      '<div id="an_isls" class="ps-3 mb-2 small">' + ((d.periodCampuses || []).map(function (c) { return box(c.id, c.campus); }).join('') || '<span class="mute">No class periods yet.</span>') + '</div></div>' +
+      '<div class="d-flex gap-2 align-items-center mt-2"><button type="button" class="btn btn-dark btn-sm" onclick="STG.anSave()">Save Notifications</button><span id="an_msg" class="small">' + (note ? h(note) : '') + '</span></div>';
+    anGrey();
+  }
+  function anGrey() { var on = $('an_on').checked; $('an_parts').style.opacity = on ? '' : '.45'; $('an_mons').style.opacity = on && $('an_campus').checked ? '' : '.45'; $('an_isls').style.opacity = on && $('an_isl').checked ? '' : '.45'; }
+  function anSave() {
+    var off = [].filter.call(document.querySelectorAll('.an-item'), function (x) { return !x.checked; }).map(function (x) { return x.dataset.id; });
+    msg('an_msg', 'Saving...');
+    api('saveAutoNotify', { on: $('an_on').checked, campus: $('an_campus').checked, islamic: $('an_isl').checked, off: off }).then(function (d) { AN = d; anDraw('Saved.'); if (window.navBadges) navBadges(); }).catch(function (e) { msg('an_msg', e.message, true); });
+  }
+  /* ---- what the page listens for ---- */
+  $('sGrid').addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset.cf) { SC[+t.dataset.ci][t.dataset.cf] = t.dataset.cf === 'name' ? t.value.trim() : t.value; return; }
+    if (t.dataset.ckey) { var r = CLS.rows.filter(function (x) { return x.key === t.dataset.ckey; })[0]; clsSet([r.key], t.checked, [r.campus, r.year, r.period].join(' '), t); }
+  });
+  $('sGrid').addEventListener('click', function (e) {
+    var t = e.target.closest('[data-cdel]'); if (t) { SC.splice(+t.dataset.cdel, 1); return cats(); }
+    t = e.target.closest('[data-hdel]'); if (t) return holDel(t);
+    t = e.target.closest('[data-cyear]'); if (t) { var p = t.dataset.cyear.split('|'), on = t.dataset.on === '1'; var keys = CLS.rows.filter(function (r) { return r.campus === p[0] && r.year === p[1] && r.on !== on; }).map(function (r) { return r.key; }); if (keys.length) clsSet(keys, on, p[0] + ' ' + p[1], null); }
+  });
+  $('sGrid').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'sNewName') { e.preventDefault(); addCat(); } });
+  window.STG = { saveAll: saveAll, addCat: addCat, saveCats: saveCats, clsAdd: clsAdd, schSave: schSave, anGrey: anGrey, anSave: anSave,
+    holAdd: function () { holSend('hol', { start: $('hol_s').value, end: $('hol_e').value, campus: $('hol_c').value, note: $('hol_n').value.trim() }); },
+    excAdd: function () { var progs = [].filter.call(document.querySelectorAll('.exc-p'), function (x) { return x.checked; }).map(function (x) { return x.value; }); if (!progs.length) return msg('exc_msg', 'Tick at least one program.', true);
+      holSend('exc', { start: $('exc_s').value, end: $('exc_e').value, campus: $('exc_c').value, note: $('exc_n').value.trim(), kind: 'excused', programs: progs }); } };
+  window.loadSettings = load;
+  JTM.page(JTM.NUM['Settings'], { open: function () { load(false); }, warm: function () { load(true); } });
+})();
+</script>

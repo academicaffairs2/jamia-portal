@@ -25,9 +25,9 @@
   const NUM = { 'Campus Status': 1, 'Planner': 2, 'Settings': 3, 'Rosters': 4, 'Academic Coursework': 5, 'Behavior & Conduct': 6, 'Personal Development': 7, 'Islamic Studies': 8,
     'Progress Reports': 9, 'Announcements': 10, 'Resource Center': 11, 'Action Center': 12, 'Roles & Users': 13, 'Gradebook': 14, 'Help Center': 15, 'Alumni': 16, 'Admissions': 17, 'Database': 18 };
   /* The file under /views that holds each page. A page with no file yet shows the Under Maintenance card. */
-  const VIEW = { 1: 'status', 2: 'planner', 4: 'rosters', 10: 'announcements', 12: 'action', 5: { lib: 'programs' }, 6: { lib: 'programs' }, 7: { lib: 'programs' }, 8: ['islamic', 'attendance'], 13: 'roles', 14: 'gradebook', 18: 'database' };   // { lib }: one file draws several pages
+  const VIEW = { 1: 'status', 2: 'planner', 3: 'settings', 4: 'rosters', 10: 'announcements', 12: 'action', 5: { lib: 'programs' }, 6: { lib: 'programs' }, 7: { lib: 'programs' }, 8: ['islamic', 'attendance'], 13: 'roles', 14: 'gradebook', 18: 'database' };   // { lib }: one file draws several pages
   const SCRIPTS = { 2: ['/vendor/rrule.min.js', '/vendor/fullcalendar.min.js', '/vendor/fullcalendar-rrule.min.js'] };   // libraries a page needs, loaded in this order before it
-  const NEEDS = { 8: [14] };                                            // Islamic Studies shows the Gradebook as one of its parts, so it brings that page's file too
+  const NEEDS = { 8: [14], 3: [14] };                               // Settings carries the Gradebook's set-up card, which that page's file draws                                            // Islamic Studies shows the Gradebook as one of its parts, so it brings that page's file too
   /* The Gradebook is a part of Islamic Studies for everyone who has that page; only someone without it gets the Gradebook as a page of its own. */
   const has = function (me, name) { const t = (me && me.tabs) || {}; return name in t && t[name] !== 'none'; };
   JTM.gbInside = function (me) { me = me || window.ME; return has(me, 'Islamic Studies') && has(me, 'Gradebook'); };
@@ -330,6 +330,7 @@
     const b = $('themeBtn'); if (b) { b.setAttribute('aria-checked', t === 'dark' ? 'true' : 'false'); b.setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'); }
     if (!skipSave && window.SIGNED_IN && !(window.ME && ME.previewing)) window.quietly(function () { GS().withFailureHandler(function () {}).saveTheme(t); });
   }
+  window.setTheme = setTheme;                                         // the Settings page's Theme box
   window.toggleTheme = function () { setTheme(document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark'); };
   setTheme(document.documentElement.getAttribute('data-bs-theme'), true);
   $('topDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
