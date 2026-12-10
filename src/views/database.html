@@ -97,7 +97,7 @@
     $('db_list').innerHTML = groups.map(function (g) {
       const list = S.tables.filter(g[1]); if (!list.length) return '';
       return '<h3>' + g[0] + '</h3>' + list.map(function (t) {
-        return '<button type="button" class="db-t' + (t.name === S.table && S.mode === 'tables' ? ' on' : '') + '" data-db-t="' + esc(t.name) + '" title="' + esc(t.about) + '">' + esc(t.name) + (t.guard === 'secret' ? ' <i>sealed</i>' : '') + '<span>' + t.rows.toLocaleString() + '</span></button>';
+        return '<button type="button" class="db-t' + (t.name === S.table && S.mode === 'tables' ? ' on' : '') + '" data-db-t="' + esc(t.name) + '" title="' + esc(t.about) + '">' + esc(t.name) + (t.guard === 'secret' ? ' <i>sealed</i>' : '') + '<span>' + (t.approx ? 'about ' : '') + t.rows.toLocaleString() + '</span></button>';
       }).join('');
     }).join('');
     $('db_pick').innerHTML = S.tables.map(function (t) { return '<option value="' + esc(t.name) + '"' + (t.name === S.table ? ' selected' : '') + '>' + esc(t.name) + ' (' + t.rows.toLocaleString() + ')</option>'; }).join('');
@@ -155,7 +155,7 @@
       }).join('') + '</tbody></table></div>';
     }
     const from = d.total ? (d.page - 1) * d.size + 1 : 0, to = Math.min(d.total, d.page * d.size);
-    h += '<div class="db-foot"><span>' + (d.total ? from.toLocaleString() + ' to ' + to.toLocaleString() + ' of ' + d.total.toLocaleString() + (d.total === 1 ? ' line' : ' lines') : 'No lines') + '</span>' +
+    h += '<div class="db-foot"><span>' + (d.total ? from.toLocaleString() + ' to ' + to.toLocaleString() + ' of ' + (d.approx ? 'about ' : '') + d.total.toLocaleString() + (d.total === 1 ? ' line' : ' lines') : 'No lines') + '</span>' +
       (ro ? '' : '<span>Click a cell to change it. Enter saves, Esc leaves it as it was.</span>') +
       '<span class="pager"><button type="button" class="btn btn-outline-dark btn-sm" data-db="prev"' + (d.page <= 1 ? ' disabled' : '') + '>Previous</button><span>Page ' + d.page + ' of ' + pages + '</span><button type="button" class="btn btn-outline-dark btn-sm" data-db="next"' + (d.page >= pages ? ' disabled' : '') + '>Next</button></span></div></div>';
     body().innerHTML = h;

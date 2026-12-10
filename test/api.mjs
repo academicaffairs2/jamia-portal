@@ -103,7 +103,7 @@ h = await dev.call('dbHistory', 1); ok('a written change is recorded with its st
 
 // ---------- the database page: copies out, lines in
 let exp = await dev.call('dbExport', 'campuses', 0);
-ok('a table is copied out as CSV', exp.head === 'id,name,tz,sort,active' && exp.text.split('\n').length === 4 && /Houston,America\/Chicago/.test(exp.text) && exp.done === true, exp);
+ok('a table is copied out as CSV', exp.head === 'id,name,tz,sort,active,number,id_next' && exp.text.split('\n').length === 4 && /Houston,America\/Chicago/.test(exp.text) && exp.done === true, exp);
 ok('a sealed table cannot be copied out', /sealed/.test(await dev.why('dbExport', 'creds', 0)));
 await dev.call('dbSaveRow', 'campuses', houston._id, { name: '=HYPERLINK("x")' });
 ok('a cell that would run as a formula in a spreadsheet is defused in the copy', /'=HYPERLINK/.test((await dev.call('dbExport', 'campuses', 0)).text));

@@ -103,6 +103,8 @@ function checkNewAccount(o) {
   if (!SALT_RE.test(String(o.clientSalt || '')) || !HASH_RE.test(String(o.clientHash || ''))) fail('The password did not arrive properly. Reload the page and try again.');
   return { name: name, username: username, email: email };
 }
+/** Work other parts add to: what a brand-new site is given besides its roles. Each: async (c) => ... */
+export const setupHooks = [];
 /** The very first account. Works only while the site has no accounts, and only with the secret phrase from Cloudflare. */
 export async function setup(c, o) {
   o = o || {};
@@ -112,6 +114,7 @@ export async function setup(c, o) {
   if (!sameText(String(o.code || ''), secretOf(c.env))) { await strike(c, ipKey, 5, 600000, 600000); fail('That is not the secret phrase.', 403); }
   const a = checkNewAccount(o), salt = randomHex(16), at = nowIso(c.now);
   await seedRoles(c);
+  for (const f of setupHooks) await f(c);                                // what the other pages put into a new site (the classes, for one)
   const dev = await c.db.one(`SELECT id FROM roles WHERE name = 'Developer'`);
   const made = await c.db.run('INSERT INTO users (email, username, name, active, is_owner, created_at) VALUES (?1, ?2, ?3, 1, 1, ?4)', a.email, a.username, a.name, at);
   await c.db.batch([
@@ -200,6 +203,23 @@ export async function putPassword(c, userId, clientSalt, clientHash, mustChange)
     ON CONFLICT(user_id) DO UPDATE SET client_salt = excluded.client_salt, salt = excluded.salt, hash = excluded.hash, must_change = excluded.must_change, failed = 0, locked_until = 0, updated_at = excluded.updated_at`,
     userId, clientSalt, salt, await seal(c.env, salt, clientHash), mustChange ? 1 : 0, at);
   await endSessions(c, userId, c.user && c.user.id === userId ? c.sessionHash : '');
+}
+
+/** The same for several people at once (first passwords for a campus of students): two statements however many there are.
+ *  rows: [{ userId, clientSalt, clientHash }]. Everyone in the list is signed out. */
+export async function putPasswords(c, rows, mustChange) {
+  const at = nowIso(c.now), list = [];
+  for (const r of rows) {
+    if (!SALT_RE.test(String(r.clientSalt || '')) || !HASH_RE.test(String(r.clientHash || ''))) fail('A password did not arrive properly. Reload the page and try again.');
+    const salt = randomHex(16);
+    list.push({ id: r.userId, cs: r.clientSalt, s: salt, h: await seal(c.env, salt, r.clientHash) });
+  }
+  const js = JSON.stringify(list);
+  await c.db.batch([
+    c.db.st(`INSERT INTO creds (user_id, client_salt, salt, hash, must_change, failed, locked_until, updated_at) SELECT value->>'id', value->>'cs', value->>'s', value->>'h', ?2, 0, 0, ?3 FROM json_each(?1) WHERE true
+      ON CONFLICT(user_id) DO UPDATE SET client_salt = excluded.client_salt, salt = excluded.salt, hash = excluded.hash, must_change = excluded.must_change, failed = 0, locked_until = 0, updated_at = excluded.updated_at`, [js, mustChange ? 1 : 0, at]),
+    c.db.st(`DELETE FROM sessions WHERE user_id IN (SELECT value->>'id' FROM json_each(?1))`, [js])
+  ]);
 }
 
 /** Housekeeping, once an hour: sessions and counters that have run out, and sign-in records older than 90 days. */

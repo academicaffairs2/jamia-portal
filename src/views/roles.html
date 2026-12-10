@@ -1,0 +1,1191 @@
+<!-- ROLES & USERS: the hierarchy, what each role may open and do, the people and their sign-ins, looking at the portal
+     as someone else, the teaching grid, the close of the academic year and the alumni controls. -->
+<style>
+  .rl-card { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1rem 1.15rem; margin-bottom:1rem; }
+  .rl-t { width:100%; border-collapse:collapse; }
+  .rl-t th { text-align:left; font-size:.7rem; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); padding:.5rem .55rem; border-bottom:1px solid var(--line); }
+  .rl-t td { padding:.5rem .55rem; border-bottom:1px solid var(--line); vertical-align:middle; }
+  .rl-t tr:last-child td { border-bottom:0; }
+  .rl-t tr.off td { opacity:.5; }
+  .rl-lvl { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:8px; background:var(--soft); font-weight:800; font-size:.78rem; flex:none; }
+  .rl-name { display:flex; align-items:center; gap:.55rem; min-width:0; }
+  .rl-name b { overflow-wrap:anywhere; }
+  .rl-pill { display:inline-block; font-size:.68rem; font-weight:800; padding:.08rem .5rem; border-radius:99px; background:var(--soft); color:var(--mute); }
+  .rl-pill.edit { background:color-mix(in srgb,var(--ok) 18%,transparent); color:var(--ok); }
+  .rl-pill.view { background:color-mix(in srgb,var(--accent) 18%,transparent); color:var(--accent); }
+  .rl-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:.5rem .9rem; }
+  .rl-gr { display:flex; align-items:center; gap:.5rem; } .rl-gr label { flex:1; font-size:.88rem; }
+  .rl-gr select { width:92px; }
+  .rl-peek { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1rem 1.1rem; margin-bottom:1rem; }
+  .rl-peek .pk-head { display:flex; flex-wrap:wrap; gap:.5rem .8rem; align-items:baseline; margin-bottom:.6rem; }
+  .rl-peek .pk-head h4 { margin:0; font-family:Newsreader,Georgia,serif; font-size:1.25rem; }
+  .rl-peek .pk-grid { display:grid; grid-template-columns:minmax(220px,1fr) minmax(260px,2fr); gap:1rem 1.4rem; }
+  @media (max-width:820px) { .rl-peek .pk-grid { grid-template-columns:1fr; } }
+  .rl-peek .pk-menu { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--bg); }
+  .rl-peek .pk-menu .ph { font-size:.64rem; text-transform:uppercase; letter-spacing:.07em; color:var(--mute); padding:.5rem .7rem .15rem; }
+  .rl-peek .pk-menu .pm { display:flex; align-items:center; gap:.5rem; padding:.3rem .7rem; font-size:.84rem; }
+  .rl-peek .pk-menu .pm.off { color:var(--mute); text-decoration:line-through; opacity:.6; }
+  .rl-peek .pk-menu .pm b { font-weight:600; }
+  .rl-peek .pk-menu .pm i { margin-left:auto; font-style:normal; font-size:.66rem; font-weight:700; letter-spacing:.04em; padding:.08rem .45rem; border-radius:20px; }
+  .rl-peek .pm i.edit { background:color-mix(in srgb,var(--ok) 18%,transparent); color:var(--ok); }
+  .rl-peek .pm i.view { background:color-mix(in srgb,var(--wait) 22%,transparent); color:var(--wait); }
+  .rl-peek .pm i.none { background:var(--soft); color:var(--mute); }
+  .rl-peek .pk-sec { margin-bottom:.8rem; } .rl-peek .pk-sec .eyebrow { margin-bottom:.25rem; }
+  .rl-peek .pk-chip { display:inline-block; font-size:.74rem; font-weight:600; padding:.15rem .55rem; border-radius:20px; background:var(--soft); margin:.12rem .25rem .12rem 0; }
+  .rl-peek .pk-chip.warn { background:color-mix(in srgb,var(--bad) 14%,transparent); color:var(--bad); }
+  .rl-peek .pk-feat { font-size:.8rem; display:flex; gap:.45rem; align-items:flex-start; padding:.12rem 0; }
+  .rl-peek .pk-feat.off { color:var(--mute); } .rl-peek .pk-feat .tick { flex:none; width:1.1rem; font-weight:700; }
+  .rl-peek .pk-feat.on .tick { color:var(--ok); }
+  .rl-bar { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; padding:.6rem .9rem; border-radius:12px; background:color-mix(in srgb,var(--wait) 14%,var(--card)); border:1px solid var(--line); margin-bottom:1rem; }
+  /* the search under "What does someone see?": the name first, their role and address under it */
+  .rl-pvfind { position:relative; }
+  .rl-sug { position:absolute; top:100%; left:0; min-width:100%; width:max-content; max-width:min(26rem,90vw); margin-top:.25rem; z-index:40; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); max-height:min(60vh,24rem); overflow:auto; padding:.25rem; }
+  .rl-sug .sg { display:flex; flex-direction:column; gap:.05rem; padding:.4rem .6rem; border-radius:8px; cursor:pointer; line-height:1.25; }
+  .rl-sug .sg b { font-size:.92rem; font-weight:700; overflow-wrap:anywhere; }
+  .rl-sug .sg small { font-size:.74rem; color:var(--mute); overflow-wrap:anywhere; }
+  .rl-sug .sg.on, .rl-sug .sg:hover { background:var(--soft); }
+  .rl-sug .sg.more { cursor:default; color:var(--mute); font-size:.78rem; background:none; }
+  .rl-peek .ql-body { padding:.2rem 0 0; overflow:visible; }
+  .rl-drag { cursor:grab; color:var(--mute); }
+  .rl-sub { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; padding:.35rem .9rem; font-weight:600; font-size:.88rem; cursor:pointer; }
+  .rl-sub.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  /* ---- a phone: each role and each person becomes a small card instead of a row of a wide table ---- */
+  @media (max-width:760px) {
+    .rl-card { padding:.9rem .85rem; }
+    .rl-card > .d-flex .btn { flex:0 0 auto; }
+    .rl-bar > div.ms-auto { margin-left:0 !important; width:100%; }
+    .rl-bar .rl-pvfind { flex:1 1 9rem; min-width:0; }
+    .rl-bar #rl_pvq { width:100% !important; min-width:0; }
+    .rl-bar #rl_pv { flex:1 1 100%; width:100% !important; }
+    #rl_uq { flex:1 1 100%; width:100% !important; }
+    .rl-roles, .rl-roles tbody, .rl-people, .rl-people tbody { display:block; width:100%; }
+    .rl-roles tr.rl-h, .rl-people tr.rl-h { display:none; }
+    .rl-roles tr, .rl-people tr { display:grid; gap:.3rem .6rem; padding:.8rem 0; border-bottom:1px solid var(--line); }
+    .rl-roles tr:last-child, .rl-people tr:last-child { border-bottom:0; padding-bottom:.2rem; }
+    .rl-roles td, .rl-people td { display:block; padding:0; border:0; min-width:0; }
+    /* a role: handle | level + name ............ people
+                      | campus and programmes
+                      | scope, tabs
+       buttons across the foot */
+    .rl-roles tr { grid-template-columns:1.4rem minmax(0,1fr) auto; grid-template-areas:"drag name people" "drag campus campus" "drag pills pills" "acts acts acts"; align-items:center; }
+    .rl-roles td:nth-child(1) { grid-area:drag; align-self:start; padding-top:.2rem; font-size:1.1rem; touch-action:none; }
+    .rl-roles td:nth-child(2) { grid-area:name; } .rl-roles .rl-name b { font-size:.98rem; line-height:1.25; }
+    .rl-roles td:nth-child(3) { grid-area:campus; }
+    .rl-roles td:nth-child(4) { grid-area:pills; }
+    .rl-roles td:nth-child(5) { grid-area:people; justify-self:end; align-self:start; white-space:nowrap; color:var(--mute); } .rl-roles td:nth-child(5)::before { content:'People '; }
+    .rl-roles td:nth-child(6) { grid-area:pills; justify-self:end; white-space:nowrap; }   /* shares the line with the scope tag, at the other end */
+    .rl-roles td:nth-child(7) { grid-area:acts; }
+    /* a person: name (+ their tags), email, roles, sign-in state, then the buttons */
+    .rl-people tr { grid-template-columns:minmax(0,1fr); }
+    .rl-people tr[hidden] { display:none; }
+    .rl-people td:nth-child(1) b { font-size:.98rem; }
+    .rl-people td:nth-child(2) { overflow-wrap:anywhere; }
+    .rl-people td:nth-child(3)::before { content:'Roles: '; color:var(--mute); }
+    .rl-people td:nth-child(4)::before { content:'Sign-in: '; color:var(--mute); }
+    .rl-roles td:last-child, .rl-people td:last-child { display:grid; gap:.35rem; white-space:normal !important; text-align:left !important; margin-top:.35rem; }
+    .rl-roles td:last-child { grid-template-columns:repeat(5, minmax(0,1fr)); } .rl-people td:last-child { grid-template-columns:repeat(3, minmax(0,1fr)); }
+    .rl-roles td:last-child .btn, .rl-people td:last-child .btn { padding:.45rem .15rem; font-size:.78rem; }
+    .rl-grid { grid-template-columns:1fr; }
+  }
+</style>
+<div id="rl_root">
+  <div class="mb-3">
+    <div class="d-flex flex-wrap gap-2 align-items-center"><h2 class="mb-0 me-auto" style="font-size:1.5rem">Roles &amp; Users</h2>
+      <button class="btn btn-outline-dark btn-sm" onclick="RLS.reload()">Refresh</button></div></div>
+  <div id="rl_subs" class="d-flex flex-wrap gap-2 mb-3"></div>
+  <div id="rl_preview"></div>
+  <div id="rl_body"><div class="skel"><i></i><i></i><i></i></div></div>
+</div>
+
+<div class="modal fade" id="rl_m" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="rl_mt">Role</h5></div>
+  <div class="modal-body">
+    <div id="rl_err" class="alert alert-danger py-2 small" hidden></div>
+    <div><label class="small fw-semibold">Role name</label><input id="rl_rname" class="form-control" maxlength="120"></div>
+    <div class="row g-3 mt-1">
+      <div class="col-4"><label class="small fw-semibold">Level</label><input id="rl_rlevel" type="number" min="1" max="99" class="form-control">
+        <div class="small mute mt-1">1 is highest.</div></div>
+      <div class="col-4"><label class="small fw-semibold">Campus</label><select id="rl_rcampus" class="form-select"></select></div>
+      <div class="col-4"><label class="small fw-semibold">Data scope</label><select id="rl_rscope" class="form-select"></select></div>
+    </div>
+    <div class="mt-3"><label class="small fw-semibold">Programmes</label><div id="rl_rprogs" class="rl-grid" style="border:1px solid var(--line);border-radius:10px;padding:.55rem .7rem"></div>
+      <div class="small mute mt-1">Tick none to cover every programme. Ticking Jamia only keeps Hifz out, including the Chicago campus.</div></div>
+    <div class="form-check mt-3"><input type="checkbox" id="rl_rread" class="form-check-input"><label for="rl_rread" class="form-check-label">Read only - can open everything allowed, but cannot change anything</label></div>
+    <div class="small mute mt-2">A role with no campus covers every campus and outranks the same level everywhere. Scope <b>all</b> sees every campus, <b>campus</b> only its own, <b>own</b> only what names the person.</div>
+    <div class="form-check mt-3"><input type="checkbox" id="rl_ractive" class="form-check-input" checked><label for="rl_ractive" class="form-check-label">Active</label></div>
+    <div class="mt-2"><label class="small fw-semibold">Notes</label><input id="rl_rnotes" class="form-control" maxlength="200"></div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-dark" onclick="RLS.close('m')">Cancel</button><button type="button" id="rl_rgo" class="btn btn-dark" onclick="RLS.saveRole()">Save role</button></div>
+</div></div></div>
+
+<div class="modal fade" id="rl_u" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="rl_ut">User</h5></div>
+  <div class="modal-body">
+    <div id="rl_uerr" class="alert alert-danger py-2 small" hidden></div>
+    <div class="row g-3">
+      <div class="col-md-7"><label class="small fw-semibold" id="rl_uemaill">Email</label><input id="rl_uemail" class="form-control" maxlength="160"></div>
+      <div class="col-md-5"><label class="small fw-semibold">Name</label><input id="rl_uname" class="form-control" maxlength="120"></div>
+    </div>
+    <div class="mt-3"><label class="small fw-semibold">Roles</label><div id="rl_uroles" class="rl-grid" style="border:1px solid var(--line);border-radius:10px;padding:.6rem .7rem;max-height:240px;overflow:auto"></div>
+      <div class="small mute mt-1">Tick more than one if a person holds several. They work in one at a time: the highest when they sign in, and they can switch with the box under their name.</div></div>
+    <div id="rl_ustu" class="mt-3" style="border:1px solid var(--line);border-radius:10px;padding:.8rem .9rem" hidden>
+      <div class="fw-semibold mb-2">Student Details</div>
+      <div class="row g-3">
+        <div class="col-md-4"><label class="small fw-semibold">Campus</label><div id="rl_ucamp" class="form-control" style="background:var(--soft)" aria-readonly="true"></div></div>
+        <div class="col-md-4"><label class="small fw-semibold" for="rl_uprog">Programme</label><select id="rl_uprog" class="form-select" onchange="RLS.stuNote()"></select></div>
+        <div class="col-md-4"><label class="small fw-semibold" for="rl_ugrade">Year</label><select id="rl_ugrade" class="form-select" onchange="RLS.stuNote()"></select></div>
+      </div>
+      <div class="form-check mt-3" id="rl_urosw"><input type="checkbox" id="rl_uros" class="form-check-input" onchange="RLS.stuNote()"><label for="rl_uros" class="form-check-label" id="rl_urosl">Add them to the roster</label></div>
+      <div class="small mute mt-2" id="rl_ustunote"></div>
+    </div>
+    <div class="form-check mt-3"><input type="checkbox" id="rl_uactive" class="form-check-input" checked><label for="rl_uactive" class="form-check-label">Active</label></div>
+    <div class="mt-3"><div class="form-check"><input type="checkbox" id="rl_uover" class="form-check-input" onchange="RLS.overToggle()"><label for="rl_uover" class="form-check-label">Limit this person to certain tabs only</label></div>
+      <div id="rl_utabs" class="rl-grid mt-2" style="border:1px solid var(--line);border-radius:10px;padding:.6rem .7rem" hidden></div>
+      <div class="small mute mt-1">Leave off unless one person needs something different from everyone in their role.</div></div>
+    <div class="mt-2"><label class="small fw-semibold">Notes</label><input id="rl_unotes" class="form-control" maxlength="200"></div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-dark" onclick="RLS.close('u')">Cancel</button><button type="button" id="rl_ugo" class="btn btn-dark" onclick="RLS.saveUser()">Save user</button></div>
+</div></div></div>
+
+<div class="modal fade" id="rl_p" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="rl_pt">Sign-In Details</h5></div>
+  <div class="modal-body">
+    <div id="rl_perr" class="alert alert-danger py-2 small" hidden></div>
+    <div class="small mute mb-3" id="rl_pwho"></div>
+    <div><label class="small fw-semibold">Username</label><input id="rl_puser" class="form-control" maxlength="40" autocapitalize="none" spellcheck="false">
+      <div class="small mute mt-1">Letters, numbers, dots, dashes and underscores. This is what they type to sign in.</div></div>
+    <div class="mt-3"><label class="small fw-semibold">New password</label><input id="rl_ppass" class="form-control" maxlength="200">
+      <div class="small mute mt-1">At least 8 characters, not only numbers. Tell it to them once: it cannot be read back from here afterwards. <a href="#" onclick="document.getElementById('rl_ppass').value = JTM.pw.make(); return false">Make one for me</a></div></div>
+    <div class="form-check mt-3"><input type="checkbox" id="rl_pmust" class="form-check-input" checked><label for="rl_pmust" class="form-check-label">Ask them to choose their own password next time they sign in</label></div>
+    <div class="small mute mt-3">Setting a password ends every session that person currently has.</div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-danger me-auto" id="rl_pclear" onclick="RLS.clearPw()">Remove password</button>
+    <button type="button" class="btn btn-outline-dark" onclick="RLS.close('p')">Cancel</button><button type="button" id="rl_pgo" class="btn btn-dark" onclick="RLS.savePw()">Save</button></div>
+</div></div></div>
+
+<div class="modal fade" id="rl_s" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="rl_st">Student Sign-Ins</h5></div>
+  <div class="modal-body" id="rl_sbody"></div>
+  <div class="modal-footer" id="rl_sfoot"></div>
+</div></div></div>
+
+<div class="modal fade" id="rl_f" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="rl_ft">Tab Permissions</h5></div>
+  <div class="modal-body">
+    <div id="rl_ferr" class="alert alert-danger py-2 small" hidden></div>
+    <div class="small mute mb-3">Tab access decides whether a tab opens at all. These decide what is inside it once it does.</div>
+    <div class="d-flex flex-wrap gap-2 mb-3"><button type="button" class="btn btn-sm btn-outline-dark" onclick="RLS.setAllF(false)">Untick all</button>
+      <button type="button" class="btn btn-sm btn-outline-dark" onclick="RLS.setAllF(true)">Tick all</button>
+      <button type="button" class="btn btn-sm btn-outline-dark ms-auto" onclick="RLS.setAllF('default')">Back to the default for this level</button></div>
+    <div id="rl_fgrid"></div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-dark" onclick="RLS.close('f')">Cancel</button><button type="button" id="rl_fgo" class="btn btn-dark" onclick="RLS.saveFeats()">Save</button></div>
+</div></div></div>
+
+<div class="modal fade" id="rl_a" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="rl_at">Tab Access</h5></div>
+  <div class="modal-body">
+    <div id="rl_aerr" class="alert alert-danger py-2 small" hidden></div>
+    <div class="d-flex flex-wrap gap-2 mb-3"><button type="button" class="btn btn-sm btn-outline-dark" onclick="RLS.setAll('none')">All none</button>
+      <button type="button" class="btn btn-sm btn-outline-dark" onclick="RLS.setAll('view')">All view</button>
+      <button type="button" class="btn btn-sm btn-outline-dark" onclick="RLS.setAll('edit')">All edit</button>
+      <button type="button" class="btn btn-sm btn-outline-dark ms-auto" onclick="RLS.setAll('default')">Back to the default for this level</button></div>
+    <div id="rl_agrid" class="rl-grid"></div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-dark" onclick="RLS.close('a')">Cancel</button><button type="button" id="rl_ago" class="btn btn-dark" onclick="RLS.saveAccess()">Save access</button></div>
+</div></div></div>
+
+<script>
+(function () {
+  var S = { D: null, creds: {}, loginsOn: false, domain: '', pwUser: null, sub: 'people', loaded: false, role: null, user: null, acc: null, feat: null, sortable: null, m: {} };
+  function g(id) { return document.getElementById('rl_' + id); }
+  function e2(s) { return String(s == null ? '' : s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;'); }
+  function modal(k) { if (!S.m[k]) S.m[k] = new bootstrap.Modal(g(k), { backdrop: 'static', keyboard: false }); return S.m[k]; }
+  function close(k) { if (S.m[k]) S.m[k].hide(); }
+  function err(k, m) { g(k + 'err').textContent = m; g(k + 'err').hidden = false; }
+
+  function load(after) {
+    loadCreds(function () {});
+    GS().withSuccessHandler(function (d) { S.D = d; S.loaded = true; if (after) after(); })
+      .withFailureHandler(function (e) { g('body').innerHTML = '<div class="rl-card text-danger">' + e2(e.message) + '</div>'; }).getRolesPage();
+  }
+  function subs() {
+    g('subs').innerHTML = [['people', 'Roles &amp; People'], ['teach', 'Teaching Grid']].map(function (t) {
+      return '<button class="rl-sub' + (S.sub === t[0] ? ' on' : '') + '" data-s="' + t[0] + '" onclick="RLS.sub(this.dataset.s)">' + t[1] + '</button>';
+    }).join('');
+  }
+  function setSub(v) {
+    S.sub = v; subs();
+    var teach = document.getElementById('rl_teach');
+    g('preview').hidden = v !== 'people'; g('body').hidden = v !== 'people';
+    if (teach) teach.hidden = v !== 'teach';
+    if (v === 'teach' && window.TG) TG.open();
+  }
+  function openPage() { subs(); if (S.loaded) draw(); load(draw); if (S.sub === 'teach' && window.TG) TG.open(); }
+  function reload() { load(draw); }
+  function draw() {
+    var open = S.peek && S.peek.ctx ? S.peek : null;                       // someone is being looked at: redrawing the page must not close them
+    try { drawInner(); } catch (e) { g('body').innerHTML = '<div class="text-danger">This page could not be drawn: ' + e2(e.message) + '</div>'; }
+    if (open && !window.PV_RETURN && g('peek')) {
+      if (open.ctx.role && g('pv')) g('pv').value = open.ctx.role;
+      if (open.ctx.email && g('pvq')) { g('pvq').value = open.ctx.name || open.ctx.email; S.pvPicked = { email: open.ctx.email, text: String(open.ctx.name || open.ctx.email) }; }
+      S.peek = open; if (open.view === 'sees') showSees(); else showWork(open.ctx);
+    }
+    if (window.PV_RETURN) {                                               // just back from clicking through someone's portal
+      var r = window.PV_RETURN; window.PV_RETURN = null;
+      if (r.who && g('pvq')) { g('pvq').value = r.who; peek(); } else if (r.role) { if (g('pv')) g('pv').value = r.role; peekRole(r.role); }
+    }
+  }
+
+  function drawInner() {
+    var D = S.D; if (!D) return;
+    var me = D.me || {}, roles = D.roles || [], users = D.users || [];
+    /* preview and enforcement bar */
+    var canPv = {}; (D.previewable || []).forEach(function (e) { canPv[String(e).toLowerCase()] = 1; });
+    var pvUsers = users.filter(function (u) { return canPv[String(u.email).toLowerCase()]; });
+    S.pvUsers = pvUsers;
+    g('preview').innerHTML = '<div class="rl-bar">' +
+      (me.previewing ? '<b>Previewing as ' + e2(me.previewing) + '</b><span class="mute small">Every page shows exactly what they see, and nothing can be saved until you stop.</span>' +
+        '<button class="btn btn-sm btn-dark ms-auto" onclick="RLS.stopPreview()">Stop previewing</button>'
+        : '<div><b>What does someone see?</b></div>' +
+          '<div class="ms-auto d-flex gap-2 align-items-center" style="flex-wrap:wrap">' +
+          '<div class="rl-pvfind"><input id="rl_pvq" class="form-control form-control-sm" style="width:16rem" placeholder="Type a name (' + pvUsers.length + ' people)" autocomplete="off" aria-label="Find a person by name" oninput="RLS.pvType()" onfocus="RLS.pvType()" onblur="RLS.pvBlur()" onkeydown="RLS.pvKey(event)">' +
+          '<div id="rl_pvsug" class="rl-sug" hidden></div></div>' +
+          '<button class="btn btn-sm btn-dark" onclick="RLS.peek()">Show</button>' +
+          '<select id="rl_pv" class="form-select form-select-sm" style="width:auto" title="Or a role in general" onchange="RLS.peekRole(this.value)"><option value="">...or a role</option>' +
+          roles.filter(function (r) { return r.active && (D.previewRoles || []).indexOf(r.role) > -1; }).map(function (r) { return '<option>' + e2(r.role) + '</option>'; }).join('') + '</select></div>') +   // only roles below yours
+      '</div><div id="rl_peek" hidden></div>';
+    
+    /* roles */
+    var rh = '<div class="rl-card"><div class="d-flex flex-wrap gap-2 align-items-center mb-2"><div><b>Hierarchy</b></div>' +
+      (D.canHierarchy ? '<button class="btn btn-sm btn-outline-dark ms-auto" onclick="RLS.seed(false)">Add The Standard Roles</button>' +
+      '<button class="btn btn-sm btn-dark" onclick="RLS.newRole()">+ New Role</button>' : '<span class="small mute ms-auto">Only the Developer can change the hierarchy.</span>') + '</div>' +
+      '<table class="rl-t rl-roles"><tr class="rl-h"><th style="width:26px"></th><th>Role</th><th>Campus</th><th>Scope</th><th>People</th><th>Tabs</th><th></th></tr><tbody id="rl_rows">' +
+      roles.map(function (r) {
+        var ed = 0, vw = 0;
+        (D.tabsList || []).forEach(function (t) { var v = (r.access || {})[t]; if (v === 'edit') ed++; else if (v === 'view') vw++; });
+        return '<tr class="' + (r.active ? '' : 'off') + '" data-role="' + e2(r.role) + '">' +
+          '<td class="rl-drag" title="Drag to reorder">' + (D.canHierarchy ? '&#8942;&#8942;' : '') + '</td>' +
+          '<td><div class="rl-name"><span class="rl-lvl">' + r.level + '</span><b>' + e2(r.role) + '</b></div></td>' +
+          '<td class="small mute">' + e2(r.campus || 'All campuses') + ((r.programs || []).length ? ' &middot; ' + e2(r.programs.join(', ')) : '') + (r.readOnly ? ' <span class="rl-pill">read only</span>' : '') + '</td>' +
+          '<td><span class="rl-pill">' + e2(r.scope) + '</span></td>' +
+          '<td class="small">' + r.users + '</td>' +
+          '<td><span class="rl-pill edit">' + ed + ' edit</span> <span class="rl-pill view">' + vw + ' view</span></td>' +
+          '<td class="text-end text-nowrap">' + (!D.canHierarchy ? '' : '<button class="btn btn-sm btn-outline-dark" data-r="' + e2(r.role) + '" onclick="RLS.access(this.dataset.r)">Tabs</button> ' +
+          '<button class="btn btn-sm btn-outline-dark" data-r="' + e2(r.role) + '" onclick="RLS.feats(this.dataset.r)">Inside</button> ' +
+          '<button class="btn btn-sm btn-outline-dark" data-r="' + e2(r.role) + '" onclick="RLS.editRole(this.dataset.r)">Edit</button> ' +
+          '<button class="btn btn-sm btn-outline-dark" data-r="' + e2(r.role) + '" onclick="RLS.resetRole(this.dataset.r)" title="Put the tab access and the in-tab features back to the standard for this rank">Reset</button> ' +
+          '<button class="btn btn-sm btn-outline-danger" data-r="' + e2(r.role) + '" onclick="RLS.delRole(this.dataset.r)">Delete</button>') + '</td></tr>';
+      }).join('') + '</tbody></table>' + (roles.length ? '' : '<div class="mute small mt-2">No roles yet. Add the standard roles to start with the eighteen in your hierarchy.</div>') + '</div>';
+
+    /* users */
+    var stuRole = {}; (D.studentRoles || []).forEach(function (r) { stuRole[r.toLowerCase()] = 1; });
+    var isStu = function (u) { return u.roles.some(function (r) { return stuRole[r.toLowerCase()]; }); };
+    var alRole = {}; (D.alumniRoles || []).forEach(function (r) { alRole[r.toLowerCase()] = 1; });
+    var isAlum = function (u) { return !isStu(u) && u.roles.length > 0 && u.roles.every(function (r) { return alRole[r.toLowerCase()]; }); };   // a graduate and nothing else
+    var hasAlum = function (u) { return u.roles.some(function (r) { return alRole[r.toLowerCase()]; }); };
+    var students = users.filter(isStu), alumni = users.filter(isAlum), staff = users.filter(function (u) { return !isStu(u) && !isAlum(u); });
+    var uh = '<div class="rl-card"><div class="d-flex flex-wrap gap-2 align-items-center mb-2"><div><b>People</b> <span class="small mute">' + staff.length + ' staff &middot; ' + students.length + ' students &middot; ' + alumni.length + ' alumni</span></div>' +
+      '<button class="btn btn-sm btn-outline-dark ms-auto" onclick="RLS.importStudents()" title="Makes an account for any student on a roster who has none, and puts right any account that has drifted from its roster line. Safe to run again.">Check Student Accounts</button>' +
+      (students.length ? '<button class="btn btn-sm btn-outline-dark" onclick="RLS.studentPw()">Student Passwords</button>' : '') +
+      '<button class="btn btn-sm btn-outline-dark" onclick="YE.open()" title="The checklist for the end of the academic year, and the one button that moves every roster and the portal into the next year.">Close The Academic Year</button>' +
+      '<button class="btn btn-sm btn-outline-dark" onclick="ALU.add()" title="Adds a graduate to his campus\'s Alumni tab and makes his account.">+ New Alumni</button>' +
+      (D.canHierarchy ? '<button class="btn btn-sm btn-outline-dark" onclick="RLS.seed(true)">Add Test People</button>' : '') +
+      '<button class="btn btn-sm btn-dark" onclick="RLS.newUser()">+ New Person</button></div>' +
+      '<div class="d-flex flex-wrap gap-2 align-items-center mb-2"><input id="rl_uq" class="form-control form-control-sm" style="width:16rem" placeholder="Search name, email, role, grade" autocomplete="off" oninput="RLS.filterPeople()">' +
+      '<div class="d-flex gap-1 flex-wrap" id="rl_uchips">' + [['all', 'Everyone'], ['staff', 'Staff'], ['students', 'Students'], ['alumni', 'Alumni']].map(function (c) { return '<button class="btn btn-sm ' + ((S.pf || 'all') === c[0] ? 'btn-dark' : 'btn-outline-dark') + '" onclick="RLS.filterPeople(\'' + c[0] + '\')">' + c[1] + '</button>'; }).join('') + '</div>' +
+      '<span class="small mute" id="rl_ucount"></span></div>' +
+      '<table class="rl-t rl-people" id="rl_utable"><tr class="rl-h"><th>Name</th><th>Email / username</th><th>Roles</th><th>Sign-in</th><th></th></tr>' +
+      users.map(function (u) {
+        var stu = isStu(u), hay = (u.name + ' ' + u.email + ' ' + u.roles.join(' ') + ' ' + (u.grade || '') + ' ' + (u.campus || '')).toLowerCase();
+        var alum = isAlum(u);
+        return '<tr class="' + (u.active ? '' : 'off') + '" data-kind="' + (stu ? 'students' : alum ? 'alumni' : 'staff') + '" data-hay="' + e2(hay + (hasAlum(u) ? ' alumni graduate' : '')) + '"><td><b>' + e2(u.name || '(no name)') + '</b>' + (stu ? ' <span class="rl-pill">' + e2(u.grade || 'no grade') + (u.campus ? ' &middot; ' + e2(u.campus) : '') + '</span>' : '') + (u.tabs.length ? ' <span class="rl-pill">limited tabs</span>' : '') + (u.active ? '' : ' <span class="rl-pill">off</span>') + '</td>' +
+          '<td class="small mute">' + e2(/\.student$/.test(u.email) ? u.username : u.email) + '</td><td class="small">' + (u.roles.length ? e2(stu ? u.roles.map(function (r) { return r.split('(')[0].trim(); }).join(', ') : u.roles.join(', ')) : '<span class="mute">none</span>') + '</td>' +
+          '<td class="small">' + signinCell(u.email) + '</td>' +
+          '<td class="text-end text-nowrap">' + (hasAlum(u) ? '' : '<button class="btn btn-sm btn-outline-dark" data-e="' + e2(u.email) + '" onclick="ALU.move(this.dataset.e)" title="' + (stu ? 'Takes him off the roster, puts him on its Alumni tab and makes his account an alumni account.' : 'For staff who graduated from the Jamia: adds him to the Alumni tab and gives him the Alumni role beside his own.') + '">' + (stu ? 'Move To Alumni' : 'Also Alumni') + '</button> ') +
+          '<button class="btn btn-sm btn-outline-dark" data-e="' + e2(u.email) + '" onclick="RLS.password(this.dataset.e)">Password</button> ' +
+          '<button class="btn btn-sm btn-outline-dark" data-e="' + e2(u.email) + '" onclick="RLS.editUser(this.dataset.e)">Edit</button> ' +
+          '<button class="btn btn-sm btn-outline-danger" data-e="' + e2(u.email) + '" onclick="RLS.delUser(this.dataset.e)">Delete</button></td></tr>';
+      }).join('') + '</table>' + (users.length ? '' : '<div class="mute small mt-2">Nobody is listed yet. Add test people to try the hierarchy, or add the real addresses now.</div>') + '</div>';
+
+    g('body').innerHTML = rh + uh;
+    filterPeople();
+    if (window.Sortable && g('rows') && D.canHierarchy) {
+      S.sortable = Sortable.create(g('rows'), { handle: '.rl-drag', animation: 150, onEnd: function () {
+        var names = Array.prototype.map.call(g('rows').children, function (tr) { return tr.getAttribute('data-role'); });
+        GS().withSuccessHandler(function () { window.toast('Order saved'); load(draw); }).withFailureHandler(function (e) { window.toast(e.message, true); load(draw); }).reorderRoles(names);
+      } });
+    }
+  }
+
+  /* ---- roles ---- */
+  function newRole() { openRole(null); }
+  function editRole(name) { openRole((S.D.roles || []).filter(function (r) { return r.role === name; })[0] || null); }
+  function openRole(r) {
+    var D = S.D; S.role = r;
+    g('mt').textContent = r ? 'Edit Role' : 'New Role';
+    g('rname').value = r ? r.role : ''; g('rlevel').value = r ? r.level : 5;
+    g('rcampus').innerHTML = '<option value="">All campuses</option>' + (D.campuses || []).map(function (c) { return '<option' + (r && r.campus === c ? ' selected' : '') + '>' + e2(c) + '</option>'; }).join('');
+    g('rscope').innerHTML = (D.scopes || []).map(function (sc) { return '<option' + (r && r.scope === sc ? ' selected' : '') + '>' + e2(sc) + '</option>'; }).join('');
+    g('rprogs').innerHTML = (D.programsList || []).map(function (p) {
+      return '<label class="form-check"><input type="checkbox" class="form-check-input rl-rp" value="' + e2(p) + '"' + (r && (r.programs || []).indexOf(p) > -1 ? ' checked' : '') + '> ' + e2(p) + '</label>';
+    }).join('');
+    g('rread').checked = !!(r && r.readOnly);
+    g('ractive').checked = r ? r.active : true; g('rnotes').value = r ? r.notes : '';
+    g('err').hidden = true; g('rgo').disabled = false; modal('m').show();
+  }
+  function saveRole() {
+    var progs = Array.prototype.slice.call(document.querySelectorAll('.rl-rp')).filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+    var q = { oldRole: S.role ? S.role.role : '', role: g('rname').value.trim(), level: +g('rlevel').value, campus: g('rcampus').value,
+      scope: g('rscope').value, programs: progs, readOnly: g('rread').checked, active: g('ractive').checked, notes: g('rnotes').value.trim() };
+    if (!q.role) return err('', 'Give the role a name.');
+    g('rgo').disabled = true;
+    GS().withSuccessHandler(function () { close('m'); window.toast('Role saved'); load(draw); })
+      .withFailureHandler(function (e) { g('rgo').disabled = false; err('', e.message); }).saveRole(q);
+  }
+  function delRole(name) {
+    var r = (S.D.roles || []).filter(function (x) { return x.role === name; })[0];
+    if (!confirm('Delete the role "' + name + '"?' + (r && r.users ? ' It is held by ' + r.users + ' person(s), and it will be taken off them.' : ''))) return;
+    GS().withSuccessHandler(function () { window.toast('Role deleted'); load(draw); }).withFailureHandler(function (e) { window.toast(e.message, true); }).deleteRole(name);
+  }
+  /* ---- access grid ---- */
+  function access(name) {
+    var r = (S.D.roles || []).filter(function (x) { return x.role === name; })[0]; if (!r) return;
+    S.acc = r;
+    g('at').textContent = 'Tab Access: ' + name;
+    g('agrid').innerHTML = (S.D.tabsList || []).map(function (t) {
+      var v = (r.access || {})[t] || 'none';
+      return '<div class="rl-gr"><label>' + e2(t) + '</label><select class="form-select form-select-sm rl-acc" data-t="' + e2(t) + '">' +
+        ['none', 'view', 'edit'].map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>';
+    }).join('');
+    g('aerr').hidden = true; g('ago').disabled = false; modal('a').show();
+  }
+  function setAll(v) {
+    document.querySelectorAll('.rl-acc').forEach(function (sel) {
+      if (v === 'default') { sel.value = 'none'; return; }
+      sel.value = v;
+    });
+    if (v === 'default' && S.acc) {
+      g('ago').disabled = true;
+      GS().withSuccessHandler(function (d) {
+        g('ago').disabled = false;
+        var m = d || {};
+        document.querySelectorAll('.rl-acc').forEach(function (sel) { sel.value = m[sel.dataset.t] || 'none'; });
+      }).withFailureHandler(function (e) { g('ago').disabled = false; err('a', e.message); }).defaultAccessFor(S.acc.level);
+    }
+  }
+  function saveAccess() {
+    if (!S.acc) return;
+    var m = {}; document.querySelectorAll('.rl-acc').forEach(function (sel) { m[sel.dataset.t] = sel.value; });
+    g('ago').disabled = true;
+    GS().withSuccessHandler(function () { close('a'); window.toast('Access saved'); load(draw); })
+      .withFailureHandler(function (e) { g('ago').disabled = false; err('a', e.message); }).saveAccess(S.acc.role, m);
+  }
+  function resetRole(name) {
+    if (!confirm('Put "' + name + '" back to the standard set-up for its rank? Any tab access or feature you changed by hand for this role is replaced.')) return;
+    GS().withSuccessHandler(function () { window.toast('Reset to the standard'); load(draw); }).withFailureHandler(function (e) { window.toast(e.message, true); }).resetRoleToDefault(name);
+  }
+  /* ---- sign-in details ---- */
+  function cred(email) { return (S.creds && S.creds[email]) || null; }
+  function signinCell(email) {
+    var c = cred(email);
+    if (!c) return '<span class="mute">-</span>';
+    if (c.locked) return '<span class="rl-pill" style="background:color-mix(in srgb,var(--bad) 20%,transparent);color:var(--bad)">locked</span> ' +
+      '<button class="btn btn-sm btn-outline-dark" data-e="' + e2(email) + '" onclick="RLS.unlock(this.dataset.e)">Unlock</button>';
+    if (!c.hasPassword) return '<span class="text-danger small">no password yet</span>';
+    return '<b>' + e2(c.username || '(no username)') + '</b>' + (c.mustChange ? ' <span class="rl-pill">must change</span>' : '');
+  }
+  function loadCreds(after) {
+    GS().withFailureHandler(function () { if (after) after(); })
+      .withSuccessHandler(function (d) {
+        S.creds = {}; ((d && d.rows) || []).forEach(function (r) { S.creds[r.email] = r; });
+        S.loginsOn = !!(d && d.loginsOn); S.googleOn = !d || d.googleOn !== false; S.domain = (d && d.domain) || '';
+        if (after) after();
+      }).getCredentialSummary();
+  }
+  function password(email) {
+    var u = (S.D.users || []).filter(function (x) { return x.email === email; })[0]; if (!u) return;
+    var c = cred(email) || {};
+    S.pwUser = u;
+    g('pt').textContent = c.hasPassword ? 'Reset Password' : 'Set Password';
+    g('pwho').innerHTML = '<b>' + e2(u.name || u.email) + '</b><br>' + e2(u.email);
+    g('puser').value = c.username || u.username || String(u.email).split('@')[0];
+    g('ppass').value = ''; g('pmust').checked = true;
+    g('pclear').hidden = !c.hasPassword;
+    g('perr').hidden = true; g('pgo').disabled = false;
+    modal('p').show();
+  }
+  function savePw() {
+    if (!S.pwUser) return;
+    var pw = g('ppass').value, un = g('puser').value.trim();
+    if (!pw) return err('p', 'Type a password for them.');
+    var why = JTM.pw.check(pw, un, S.pwUser.name); if (why) return err('p', why);
+    g('pgo').disabled = true;
+    var must = g('pmust').checked, email = S.pwUser.email;
+    JTM.pw.seal(pw).then(function (sealed) { return api('setUserPassword', email, sealed, un, must); }).then(function () {
+      close('p'); window.toast('Saved. Tell them the password now: it cannot be read back.');
+      loadCreds(function () { draw(); });
+    }).catch(function (e) { g('pgo').disabled = false; err('p', e.message); });
+  }
+  function clearPw() {
+    if (!S.pwUser) return;
+    if (!confirm('Remove the password for ' + (S.pwUser.name || S.pwUser.email) + '? They will not be able to sign in until a new password is set.')) return;
+    GS().withSuccessHandler(function () { close('p'); window.toast('Password removed'); loadCreds(function () { draw(); }); })
+      .withFailureHandler(function (e) { err('p', e.message); }).clearUserPassword(S.pwUser.email);
+  }
+  function unlock(email) {
+    GS().withSuccessHandler(function () { window.toast('Unlocked'); loadCreds(function () { draw(); }); })
+      .withFailureHandler(function (e) { window.toast(e.message, true); }).unlockUser(email);
+  }
+  /* ---- what they can do inside a tab ---- */
+  function feats(name) {
+    var r = (S.D.roles || []).filter(function (x) { return x.role === name; })[0]; if (!r) return;
+    S.feat = r;
+    g('ft').textContent = 'Tab Permissions: ' + name;
+    var byTab = {};
+    (S.D.featureList || []).forEach(function (f) { (byTab[f.tab] = byTab[f.tab] || []).push(f); });
+    g('fgrid').innerHTML = Object.keys(byTab).map(function (t) {
+      return '<div class="mb-3"><div class="eyebrow">' + e2(t) + '</div>' + byTab[t].map(function (f) {
+        return '<label class="form-check"><input type="checkbox" class="form-check-input rl-ft" data-k="' + e2(f.key) + '"' + ((r.features || {})[f.key] ? ' checked' : '') + '> ' + e2(f.label) + '</label>';
+      }).join('') + '</div>';
+    }).join('');
+    g('ferr').hidden = true; g('fgo').disabled = false; modal('f').show();
+  }
+  function setAllF(v) {
+    if (v === 'default') {
+      g('fgo').disabled = true;
+      return GS().withSuccessHandler(function (m) {
+        g('fgo').disabled = false; m = m || {};
+        document.querySelectorAll('.rl-ft').forEach(function (b) { b.checked = !!m[b.dataset.k]; });
+      }).withFailureHandler(function (e) { g('fgo').disabled = false; err('f', e.message); }).defaultFeaturesFor(S.feat.level, S.feat.readOnly);
+    }
+    document.querySelectorAll('.rl-ft').forEach(function (b) { b.checked = !!v; });
+  }
+  function saveFeats() {
+    if (!S.feat) return;
+    var m = {}; document.querySelectorAll('.rl-ft').forEach(function (b) { m[b.dataset.k] = b.checked; });
+    g('fgo').disabled = true;
+    GS().withSuccessHandler(function () { close('f'); window.toast('Saved'); load(draw); })
+      .withFailureHandler(function (e) { g('fgo').disabled = false; err('f', e.message); }).saveFeatures(S.feat.role, m);
+  }
+  /* ---- users ---- */
+  function filterPeople(kind) {
+    if (kind) { S.pf = kind; var chips = g('uchips'); if (chips) Array.prototype.forEach.call(chips.children, function (b) { b.className = 'btn btn-sm ' + (b.textContent === { all: 'Everyone', staff: 'Staff', students: 'Students', alumni: 'Alumni' }[kind] ? 'btn-dark' : 'btn-outline-dark'); }); }
+    var t = g('utable'), q = String(g('uq') && g('uq').value || '').trim().toLowerCase(), want = S.pf || 'all', shown = 0, total = 0;
+    if (!t) return;
+    Array.prototype.forEach.call(t.querySelectorAll('tr[data-kind]'), function (tr) {
+      total++; var ok = (want === 'all' || tr.dataset.kind === want) && (!q || tr.dataset.hay.indexOf(q) > -1); tr.hidden = !ok; if (ok) shown++;
+    });
+    var c = g('ucount'); if (c) c.textContent = shown === total ? total + ' people' : shown + ' of ' + total;
+  }
+  /* Every Jamia student on a roster becomes a person here (Students.gs). Running it again only updates what changed. */
+  function importStudents() {
+    window.toast('Checking the rosters...');
+    GS().withSuccessHandler(function (r) {
+      var lines = (r.campuses || []).map(function (c) { return c.campus + ' ' + c.program + ': ' + c.students + ' on the roster, ' + c.added + ' added, ' + c.updated + ' updated'; });
+      var msg = r.added + ' added, ' + r.updated + ' updated, ' + r.unchanged + ' already up to date' + (r.deactivated ? ', ' + r.deactivated + ' turned off (no longer on a roster)' : '') + '.';
+      if (r.alumni) lines.push('Alumni tabs: ' + r.alumni.added + ' accounts made, ' + r.alumni.updated + ' changed to alumni, ' + r.alumni.unchanged + ' already right' + ((r.alumni.linked || []).length ? ', ' + r.alumni.linked.length + ' on staff given the Alumni role on the account they have (' + r.alumni.linked.join(', ') + ')' : '') + (r.alumni.deactivated ? ', ' + r.alumni.deactivated + ' turned off (no longer on an Alumni tab)' : '') + ((r.alumni.skipped || []).length ? '. Skipped: ' + r.alumni.skipped.join('; ') : ''));
+      if (r.alumniError) lines.push('Alumni tabs could not be read: ' + r.alumniError);
+      g('st').textContent = 'Student Accounts';
+      g('sbody').innerHTML = '<div class="mb-2"><b>' + e2(msg) + '</b></div><ul class="small">' + lines.map(function (l) { return '<li>' + e2(l) + '</li>'; }).join('') + '</ul>' +
+        ((r.skipped || []).length ? '<div class="small text-danger">Skipped: ' + r.skipped.map(e2).join('; ') + '</div>' : '') +
+        '<div class="small mute mt-2">A student is given his account the moment he is added to a roster, so this only finds students who were added before their campus had a Student role. Each signs in with the username shown beside his name, once a password is set. Use <b>Student Passwords</b> to set temporary passwords for a whole campus at once.</div>';
+      g('sfoot').innerHTML = '<button type="button" class="btn btn-dark" onclick="RLS.close(\'s\')">Done</button>';
+      modal('s').show(); load(draw);
+    }).withFailureHandler(function (e) { window.toast(e.message, true); }).importStudents({});
+  }
+  /* Temporary passwords for every student (of one campus) who has none yet. The list is shown once; print or copy it before closing. */
+  function studentPw() {
+    var D = S.D || {}, camps = (D.campuses || []);
+    g('st').textContent = 'Student Passwords';
+    g('sbody').innerHTML = '<div class="small mute mb-3">Gives every active student who has <b>no password yet</b> a temporary one, which they must change the first time they sign in. ' +
+      'The list appears once, here, for handing out. It cannot be read back afterwards. Students who already have a password are left alone unless you tick the box.</div>' +
+      '<div class="d-flex flex-wrap gap-2 align-items-end"><div><label class="small fw-semibold">Campus</label><select id="rl_spc" class="form-select form-select-sm"><option value="">All campuses</option>' + camps.map(function (c) { return '<option>' + e2(c) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="form-check ms-2 mb-1"><input type="checkbox" id="rl_spall" class="form-check-input"><label for="rl_spall" class="form-check-label small">Also reset students who already have a password</label></div></div>' +
+      '<div id="rl_sperr" class="alert alert-danger py-2 small mt-3" hidden></div>';
+    g('sfoot').innerHTML = '<button type="button" class="btn btn-outline-dark" onclick="RLS.close(\'s\')">Cancel</button><button type="button" id="rl_spgo" class="btn btn-dark" onclick="RLS.studentPwGo()">Set Passwords</button>';
+    modal('s').show();
+  }
+  /* The passwords are made here, in the browser, and only their sealed form is sent, 25 students at a time. */
+  var STU_WORDS = ['Noor', 'Sabr', 'Adab', 'Shukr', 'Hikmah', 'Iman', 'Ilm', 'Amal', 'Husn', 'Barakah', 'Taqwa', 'Ihsan'];
+  function stuTemp() { var r = new Uint32Array(2); crypto.getRandomValues(r); return STU_WORDS[r[0] % STU_WORDS.length] + '-' + (1000 + r[1] % 9000); }
+  function studentPwGo() {
+    var campus = g('spc').value, all = g('spall').checked;
+    if (all && !confirm('Reset the password of EVERY student' + (campus ? ' at ' + campus : '') + '? They will all be signed out and need the new one.')) return;
+    var btn = g('spgo'), stop = function (m) { btn.disabled = false; btn.textContent = 'Set Passwords'; g('sperr').textContent = m; g('sperr').hidden = false; };
+    btn.disabled = true; btn.textContent = 'Working...'; g('sperr').hidden = true;
+    api('getStudentsForPasswords', campus, all).then(function (r) {
+      var list = (r.rows || []).map(function (x) { return Object.assign({ password: stuTemp() }, x); });
+      if (!list.length) return stop(r.note || 'Nothing to do.');
+      var done = [], at = 0;
+      var step = function () {
+        if (at >= list.length) return finish();
+        var part = list.slice(at, at + 25);
+        btn.textContent = 'Setting ' + (at + 1) + ' to ' + (at + part.length) + ' of ' + list.length + '...';
+        Promise.all(part.map(function (x) { return JTM.pw.seal(x.password).then(function (sl) { return { email: x.email, clientSalt: sl.clientSalt, clientHash: sl.clientHash }; }); }))
+          .then(function (sealed) { return api('setStudentPasswords', sealed); })
+          .then(function () { done = done.concat(part); at += part.length; step(); })
+          .catch(function (e) { if (done.length) { list = done; finish(' It stopped after ' + done.length + ' of them: ' + e.message); } else stop(e.message); });
+      };
+      var finish = function (extra) {
+        S.pwList = done;
+        g('sbody').innerHTML = '<div class="mb-2"><b>' + done.length + ' temporary password' + (done.length === 1 ? '' : 's') + ' set.</b> <span class="small mute">Hand these out now. Once this window closes they cannot be shown again. Each student is asked to choose his own password at the first sign-in.' + e2(extra || '') + '</span></div>' +
+          '<table class="rl-t"><tr><th>Student</th><th>Grade</th><th>Username</th><th>Temporary password</th></tr>' + done.map(function (x) { return '<tr><td><b>' + e2(x.name) + '</b><div class="small mute">' + e2(x.campus || '') + '</div></td><td class="small">' + e2(yr(x.grade || '')) + '</td><td><code>' + e2(x.username) + '</code></td><td><code>' + e2(x.password) + '</code></td></tr>'; }).join('') + '</table>';
+        g('sfoot').innerHTML = '<button type="button" class="btn btn-outline-dark me-auto" onclick="RLS.copyPw()">Copy List</button><button type="button" class="btn btn-outline-dark" onclick="RLS.printPw()">Print</button><button type="button" class="btn btn-dark" onclick="RLS.closePw()">Done</button>';
+        loadCreds(function () { draw(); });
+      };
+      step();
+    }).catch(function (e) { stop(e.message); });
+  }
+  function pwText() { return (S.pwList || []).map(function (x) { return x.name + ' (' + (x.grade || '') + ', ' + (x.campus || '') + ')\tusername: ' + x.username + '\tpassword: ' + x.password; }).join('\n'); }
+  function copyPw() { var done = function () { window.toast('Copied'); }, old = function () { var ta = document.createElement('textarea'); ta.value = pwText(); ta.style.position = 'fixed'; ta.style.opacity = '0'; g('sbody').appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { window.toast('Select the list and copy it by hand.', true); } ta.remove(); };
+    try { navigator.clipboard.writeText(pwText()).then(done, old); } catch (e) { old(); } }
+  function printPw() {
+    var w = window.open('', '_blank'); if (!w) return window.toast('Allow pop-ups to print', true);
+    w.document.write('<title>Student sign-ins</title><style>body{font:14px system-ui;padding:24px}table{border-collapse:collapse}td,th{border:1px solid #999;padding:6px 10px;text-align:left}code{font-size:15px}</style><h2>Student sign-ins (temporary passwords)</h2><p>Each student must choose a new password the first time they sign in.</p><table><tr><th>Student</th><th>Grade</th><th>Campus</th><th>Username</th><th>Temporary password</th></tr>' +
+      (S.pwList || []).map(function (x) { return '<tr><td>' + e2(x.name) + '</td><td>' + e2(x.grade || '') + '</td><td>' + e2(x.campus || '') + '</td><td><code>' + e2(x.username) + '</code></td><td><code>' + e2(x.password) + '</code></td></tr>'; }).join('') + '</table>');
+    w.document.close(); w.focus(); w.print();
+  }
+  function closePw() { if (!confirm('Close the list? It cannot be shown again.')) return; S.pwList = null; close('s'); }
+  function newUser() { openUser(null); }
+  function editUser(email) { openUser((S.D.users || []).filter(function (u) { return u.email === email; })[0] || null); }
+  function openUser(u) {
+    var D = S.D; S.user = u;
+    g('ut').textContent = u ? 'Edit Person' : 'New Person';
+    g('uemail').value = u ? u.email : ''; g('uname').value = u ? u.name : '';
+    g('uroles').innerHTML = (D.roles || []).filter(function (r) { return r.active || (u && u.roles.indexOf(r.role) > -1); }).map(function (r) {
+      return '<label class="form-check"><input type="checkbox" class="form-check-input rl-ur" value="' + e2(r.role) + '"' + (u && u.roles.indexOf(r.role) > -1 ? ' checked' : '') + '> ' + e2(r.role) + '</label>';
+    }).join('');
+    g('uactive').checked = u ? u.active : true; g('unotes').value = u ? u.notes : '';
+    var gl = (D.grades || []).slice(), cur = u ? (u.grade || '') : ''; if (cur && gl.indexOf(cur) < 0) gl.unshift(cur);
+    g('ugrade').innerHTML = '<option value="">Choose a year</option>' + gl.map(function (x) { return '<option value="' + e2(x) + '"' + (x === cur ? ' selected' : '') + '>' + e2(yr(x)) + '</option>'; }).join('');
+    S.linked = !!(u && u.onRoster);                                               // already a roster student: the roster line and the account move together
+    g('uros').checked = !u;                                                       // a new student goes on the roster unless unticked
+    Array.prototype.forEach.call(document.querySelectorAll('.rl-ur'), function (b) { b.onchange = stuToggle; }); stuToggle();
+    g('uover').checked = !!(u && u.tabs.length);
+    g('utabs').innerHTML = (D.tabsList || []).map(function (t) {
+      return '<label class="form-check"><input type="checkbox" class="form-check-input rl-ut" value="' + e2(t) + '"' + (u && u.tabs.indexOf(t) > -1 ? ' checked' : '') + '> ' + e2(t) + '</label>';
+    }).join('');
+    overToggle();
+    g('uerr').hidden = true; g('ugo').disabled = false; modal('u').show();
+  }
+  function overToggle() { g('utabs').hidden = !g('uover').checked; }
+  /* The rosters and the Curriculum tab call a class "1st Grade"; for people it is the 1st Year. Only the label changes. */
+  function yr(x) { return String(x == null ? '' : x).replace(/^(\d+(?:st|nd|rd|th))\s+Grade$/i, '$1 Year'); }
+  function stuRoleOn() {   // the student role ticked, if any (its campus is the student's campus)
+    var stu = {}; ((S.D && S.D.studentRoles) || []).forEach(function (r) { stu[r.toLowerCase()] = 1; });
+    var b = Array.prototype.filter.call(document.querySelectorAll('.rl-ur'), function (x) { return x.checked && stu[x.value.toLowerCase()]; })[0];
+    if (!b) return null;
+    var r = (S.D.roles || []).filter(function (x) { return x.role === b.value; })[0];
+    return r ? { role: r.role, campus: r.campus } : null;
+  }
+  function stuToggle() {   // student details only for a student role
+    var r = stuRoleOn(), u = S.user;
+    g('ustu').hidden = !r;
+    g('uemaill').textContent = r ? 'Username (leave blank to make one from the name)' : 'Email';
+    g('uemail').placeholder = r ? 'for example ali.khan' : '';
+    if (!r) return;
+    g('ucamp').textContent = r.campus;
+    var progs = ((S.D.rosterPrograms || {})[r.campus] || []).slice(); if (!progs.length) progs = ['Jamia'];
+    var curP = (u && u.program) || g('uprog').value || (progs.indexOf('Jamia') > -1 ? 'Jamia' : progs[0]); if (progs.indexOf(curP) < 0) progs.unshift(curP);
+    g('uprog').innerHTML = progs.map(function (p) { return '<option' + (p === curP ? ' selected' : '') + '>' + e2(p) + '</option>'; }).join('');
+    g('urosw').hidden = S.linked;
+    stuNote();
+  }
+  function stuNote() {
+    var r = stuRoleOn(); if (!r) return;
+    var p = g('uprog').value, y = g('ugrade').value, on = !S.linked && g('uros').checked;
+    g('urosl').textContent = 'Add them to the ' + r.campus + ' ' + p + ' roster' + (y ? ' in the ' + yr(y) : '');
+    g('ustunote').textContent = S.linked ? 'On the ' + r.campus + ' ' + p + ' roster. A new name or year is changed on the roster too, and with it in attendance, announcements, assignments and the Gradebook.'
+      : on ? 'They join the roster like any other student: attendance, announcements, assignments and the Gradebook all pick them up from there.'
+      : 'Not on a roster: they can sign in and see their year\'s announcements and assignments, but are not in attendance or the Gradebook until they are added to the roster.';
+  }
+  function saveUser() {
+    var roles = Array.prototype.slice.call(document.querySelectorAll('.rl-ur')).filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+    var tabs = g('uover').checked ? Array.prototype.slice.call(document.querySelectorAll('.rl-ut')).filter(function (b) { return b.checked; }).map(function (b) { return b.value; }) : [];
+    var q = { oldEmail: S.user ? S.user.email : '', email: g('uemail').value.trim(), name: g('uname').value.trim(), roles: roles,
+      active: g('uactive').checked, tabs: tabs, notes: g('unotes').value.trim() };
+    if (!g('ustu').hidden) {
+      q.grade = g('ugrade').value; q.student = { program: g('uprog').value, roster: !S.linked && g('uros').checked };
+      if (!q.grade && (q.student.roster || S.linked)) return err('u', 'Choose their year.');
+      if (!q.name) return err('u', 'Enter their name.');
+    } else if (S.user && S.user.grade) q.grade = '';   // a person who stops being a student loses the grade
+    if (!q.email && g('ustu').hidden) return err('u', 'Enter their email address.');
+    if (g('uover').checked && !tabs.length) return err('u', 'Tick at least one tab, or turn the limit off.');
+    if (S.user && q.email.toLowerCase() !== S.user.email.toLowerCase() &&
+      !confirm('Change ' + S.user.email + ' to ' + q.email + '?\n\nEverything that is theirs stays theirs: password and username, settings, planner, to-dos, requests, teaching-grid squares and Gradebook marks. They stay signed in.')) return;
+    g('ugo').disabled = true;
+    GS().withSuccessHandler(function (r) {
+      close('u');
+      var bits = [];
+      var gbFail = r && r.moved && Object.keys(r.moved).filter(function (k) { return /could not be updated/.test(k); })[0];
+      if (r && r.moved) { var n = 0; Object.keys(r.moved).forEach(function (k) { n += r.moved[k]; }); bits.push(n + ' record' + (n === 1 ? '' : 's') + ' moved to the new address'); }
+      if (gbFail) bits.push('the Gradebook was NOT updated (' + gbFail.replace(/^gradebook \(could not be updated: /, '').replace(/\)$/, '') + '). Report this before marks are entered under the new address');
+      if (r && r.roster) bits.push(r.roster.added ? 'added to the roster' : r.roster.linked ? 'already on the roster, linked to that line' + (r.roster.cells !== undefined ? ' and moved to the year chosen' : '') : r.roster.error ? 'NOT added to the roster: ' + r.roster.error : r.roster.found ? 'roster updated' + (r.roster.cells ? ', ' + r.roster.cells + ' attendance cell' + (r.roster.cells === 1 ? '' : 's') + ' too' : '') : 'not found on the roster - change it there as well');
+      if (r && r.username && !S.user) bits.push('username ' + r.username);
+      window.toast('Person saved' + (bits.length ? ': ' + bits.join('; ') : ''), !!(r && r.roster && (!r.roster.found || r.roster.error)) || !!gbFail);
+      if (r && r.roster && r.roster.found) { try { window.ROSTER_VER++; Object.keys(window.SV || {}).forEach(function (k) { if (window.SV[k].invalidate) window.SV[k].invalidate(); }); } catch (e) {} }
+      load(draw);
+    })
+      .withFailureHandler(function (e) { g('ugo').disabled = false; err('u', e.message); }).saveUser(q);
+  }
+  function delUser(email) {
+    if (!confirm('Remove ' + email + '?\n\nEverything that is theirs goes with them: their sign-in, planner entries, to-dos, announcements and Action Center requests. A student stays on his roster; only the account goes.\n\nWho they were is kept in the record of changes.')) return;
+    GS().withSuccessHandler(function (r) {
+      var got = r && r.removed ? Object.keys(r.removed).map(function (k) { return r.removed[k] + ' ' + k; }) : [];
+      window.toast('Person removed' + (got.length ? ', along with ' + got.join(', ') + '.' : '.'));
+      load(draw); if (window.refreshPlanner) { try { refreshPlanner(true); } catch (e) {} }
+    }).withFailureHandler(function (e) { window.toast(e.message, true); }).deleteUser(email);
+  }
+  /* Opening the portal as a role: the server remembers the preview and the page starts again inside it. */
+  function preview(role) { JTM.preview(role ? { role: role } : null); }
+  /* THE LIST UNDER THE BOX. Each match shows the NAME first, in bold, with the one role they are seen as and their
+     address under it. Arrow keys move, Enter picks, a click picks. Picking opens that person's planner and Action Center. */
+  function roleShort(r) { return String(r || '').replace('Jamia tul Madinah ', ''); }
+  function pvType() {
+    var box = g('pvsug'), inp = g('pvq'); if (!box || !inp) return;
+    var q = String(inp.value || '').trim().toLowerCase(); S.pvPicked = null;
+    if (!q) { box.hidden = true; S.pvHits = []; return; }
+    var hits = (S.pvUsers || []).filter(function (u) { return (String(u.name || '') + ' ' + u.email + ' ' + (u.standing || '')).toLowerCase().indexOf(q) > -1; });
+    var rank = function (u) { var n = String(u.name || '').toLowerCase(); return n.indexOf(q) === 0 ? 0 : n.indexOf(' ' + q) > -1 ? 1 : n.indexOf(q) > -1 ? 2 : 3; };
+    hits.sort(function (a, b) { return rank(a) - rank(b) || String(a.name || '').localeCompare(String(b.name || '')); });
+    S.pvHits = hits.slice(0, 8); S.pvAt = 0;
+    box.innerHTML = hits.length ? S.pvHits.map(function (u, i) {
+      return '<div class="sg' + (i === 0 ? ' on' : '') + '" role="option" onmousedown="event.preventDefault()" onclick="RLS.pvPick(' + i + ')"><b>' + e2(u.name || u.email) + '</b><small>' + e2([roleShort(u.standing || (u.roles || [])[0] || 'No role'), u.email].join(' - ')) + '</small></div>'; }).join('') +
+      (hits.length > 8 ? '<div class="sg more">' + (hits.length - 8) + ' more. Keep typing.</div>' : '') : '<div class="sg more">Nobody on your list matches that.</div>';
+    box.hidden = false;
+  }
+  function pvKey(ev) {
+    var box = g('pvsug'), open = box && !box.hidden && (S.pvHits || []).length;
+    if (ev.key === 'Escape') { if (box) box.hidden = true; return; }
+    if (ev.key === 'Enter') { ev.preventDefault(); if (open) pvPick(S.pvAt || 0); else peek(); return; }
+    if (!open || (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp')) return;
+    ev.preventDefault();
+    S.pvAt = Math.max(0, Math.min(S.pvHits.length - 1, (S.pvAt || 0) + (ev.key === 'ArrowDown' ? 1 : -1)));
+    [].forEach.call(box.querySelectorAll('.sg[role=option]'), function (el, i) { el.classList.toggle('on', i === S.pvAt); if (i === S.pvAt && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); });
+  }
+  function pvBlur() { setTimeout(function () { var box = g('pvsug'); if (box) box.hidden = true; }, 160); }
+  function pvPick(i) {
+    var u = (S.pvHits || [])[i]; if (!u) return;
+    var inp = g('pvq'), box = g('pvsug'); if (inp) inp.value = u.name || u.email; if (box) box.hidden = true;
+    S.pvPicked = { email: u.email, text: String(u.name || u.email) };
+    showWork({ email: u.email, name: u.name || u.email });
+  }
+  /* The box accepts a name or an address; what was picked from the list wins, so two people with one name are never mixed up. */
+  function matchPerson() {
+    var box = g('pvq'), raw = String(box && box.value || '').trim(), q = raw.toLowerCase(); if (!q) { window.toast('Type a name first', true); return null; }
+    var list = S.pvUsers || [];
+    if (S.pvPicked && S.pvPicked.text === raw) { var same = list.filter(function (u) { return u.email === S.pvPicked.email; })[0]; if (same) return same; }
+    var hit = list.filter(function (u) { return String(u.email).toLowerCase() === q; })[0], exact = list.filter(function (u) { return String(u.name || '').toLowerCase() === q; });
+    if (!hit && exact.length === 1) hit = exact[0];
+    if (!hit && exact.length > 1) { window.toast(exact.length + ' people have that name. Pick one from the list.', true); pvType(); return null; }
+    if (!hit) { var near = list.filter(function (u) { return (String(u.name || '') + ' ' + u.email).toLowerCase().indexOf(q) > -1; }); if (near.length === 1) hit = near[0]; else if (near.length > 1) { window.toast(near.length + ' people match. Pick one from the list.', true); pvType(); return null; } }
+    if (!hit) { window.toast('Nobody on your list matches that', true); return null; }
+    return hit;
+  }
+  function previewUser(email) {
+    var hit = email ? { email: email } : matchPerson(); if (!hit) return;
+    var u = (S.pvUsers || []).filter(function (x) { return x.email === hit.email; })[0];
+    JTM.preview({ user: hit.email }, (u && u.name) || hit.email);
+  }
+  /* ---- LOOKING AT SOMEONE: nothing is saved, nothing reloads ----
+     First their planner and their Action Center (what is in front of them right now). From there two buttons:
+     What They Can See (their menu, limits and switches) and Open The Portal As Them (the full click-through). */
+  function peek() {
+    var hit = matchPerson(); if (!hit) return;
+    var sg = g('pvsug'), inp = g('pvq'); if (sg) sg.hidden = true;
+    if (inp) inp.value = hit.name || hit.email; S.pvPicked = { email: hit.email, text: String(hit.name || hit.email) };   // the box shows the name, whatever was typed
+    showWork({ email: hit.email, name: hit.name || hit.email });
+  }
+  function peekRole(role) { if (!role) return; showWork({ role: role }); }
+  function openAs(ctx) { return ctx.email ? 'RLS.previewUser(\'' + e2(ctx.email).split('\'').join('') + '\')' : 'RLS.preview(\'' + e2(ctx.role).split('\'').join('') + '\')'; }
+  function panel(ctx, sub, inner) {
+    return '<div class="rl-peek"><div class="pk-head"><h4>' + e2(ctx.email ? (ctx.name || ctx.email) : ctx.role) + '</h4>' +
+      '<span class="mute small">' + e2(sub || '') + (ctx.email ? (sub ? ' &middot; ' : '') + e2(ctx.email) : '') + '</span></div>' +
+      (ctx.email ? '' : '<div class="small mute mb-2">What everyone holding this role is shown: shared planner entries, requests sent to the whole role and its automatic notifications. Nothing that belongs to one person is part of it.</div>') +
+      inner +
+      '<div class="d-flex flex-wrap gap-2 align-items-center mt-3 pt-3" style="border-top:1px solid var(--line)"><span class="small mute me-auto">This is what they see right now. Nothing was opened or changed.</span>' +
+      '<button class="btn btn-sm btn-outline-dark" onclick="RLS.showSees()">What They Can See</button>' +
+      '<button class="btn btn-sm btn-outline-dark" onclick="' + openAs(ctx) + '">Open The Portal As Them</button><button class="btn btn-sm btn-dark" onclick="RLS.peekClose()">Close</button></div></div>';
+  }
+  var SKEL = '<div class="ql-body"><div><div class="skel"><i></i><i></i><i></i></div></div><div><div class="skel"><i></i><i></i><i></i></div></div></div>';
+  function showWork(ctx) {
+    ctx = ctx || (S.peek && S.peek.ctx); var box = g('peek'); if (!box || !ctx) return;
+    var turn = (S.peekTurn = (S.peekTurn || 0) + 1); S.peek = { ctx: ctx, view: 'work' };
+    box.hidden = false; box.innerHTML = panel(ctx, '', SKEL);
+    try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+    GS().withSuccessHandler(function (d) {
+      if (turn !== S.peekTurn) return;                                              // another person or role was chosen meanwhile
+      var r = window.qlRender ? window.qlRender(d || {}) : { body: '<div class="text-danger">This page needs a refresh to show that.</div>', sub: '' };
+      if (d && d.name && ctx.email) ctx.name = d.name;
+      box.innerHTML = panel(ctx, r.sub, r.body);
+    }).withFailureHandler(function (e) { if (turn !== S.peekTurn) return; box.innerHTML = panel(ctx, '', '<div class="text-danger">' + e2((e && e.message) || 'That could not be loaded.') + '</div>'); })
+      .peekWork(ctx.email || 'role:' + ctx.role);
+  }
+  function showSees() {
+    var ctx = S.peek && S.peek.ctx, box = g('peek'); if (!box || !ctx) return;
+    var turn = (S.peekTurn = (S.peekTurn || 0) + 1); S.peek = { ctx: ctx, view: 'sees' };
+    box.innerHTML = '<div class="rl-peek"><div class="skel"><i></i><i></i><i></i></div></div>';
+    var run = GS().withSuccessHandler(function (p) { if (turn !== S.peekTurn) return; S.peek.p = p; box.innerHTML = peekHtml(p, ctx); })
+      .withFailureHandler(function (e) { if (turn !== S.peekTurn) return; box.innerHTML = '<div class="rl-peek text-danger">' + e2(e.message) + ' <button class="btn btn-sm btn-dark ms-2" onclick="RLS.peekClose()">Close</button></div>'; });
+    if (ctx.email) run.peekUser(ctx.email); else run.peekRole(ctx.role);
+  }
+  function peekClose() { S.peekTurn = (S.peekTurn || 0) + 1; S.peek = null; var box = g('peek'); if (box) { box.hidden = true; box.innerHTML = ''; } var s = g('pv'); if (s) s.value = ''; }
+  /* The menu as that person sees it, in the order the real menu uses, then their limits and the switches inside each page. */
+  function peekHtml(p, ctx) {
+    var sections = [['Today', ['Action Center', 'Planner', 'Campus Status']], ['People', ['Rosters', 'Roles & Users']],
+      ['Programmes', ['Islamic Studies', 'Academic Coursework', 'Personal Development', 'Behavior & Conduct']],
+      ['Communication', ['Announcements', 'Progress Reports', 'Resource Center', 'Help Center']],
+      ['More', ['Admissions', 'Alumni', 'Gradebook', 'Settings']]];
+    var seen = {}, menu = '';
+    sections.forEach(function (sec) {
+      var rows = sec[1].filter(function (t) { return p.tabs[t] !== undefined; }); if (!rows.length) return;
+      menu += '<div class="ph">' + e2(sec[0]) + '</div>' + rows.map(function (t) { seen[t] = 1; var v = p.tabs[t] || 'none';
+        return '<div class="pm ' + (v === 'none' ? 'off' : '') + '"><b>' + e2(t) + '</b><i class="' + v + '">' + (v === 'edit' ? 'CAN EDIT' : v === 'view' ? 'VIEW ONLY' : 'HIDDEN') + '</i></div>'; }).join('');
+    });
+    var rest = (p.tabOrder || []).filter(function (t) { return !seen[t]; });
+    if (rest.length) menu += '<div class="ph">Other</div>' + rest.map(function (t) { var v = p.tabs[t] || 'none'; return '<div class="pm ' + (v === 'none' ? 'off' : '') + '"><b>' + e2(t) + '</b><i class="' + v + '">' + (v === 'edit' ? 'CAN EDIT' : v === 'view' ? 'VIEW ONLY' : 'HIDDEN') + '</i></div>'; }).join('');
+    var visible = Object.keys(p.tabs).filter(function (t) { return p.tabs[t] !== 'none'; }).length, editable = Object.keys(p.tabs).filter(function (t) { return p.tabs[t] === 'edit'; }).length;
+    var chips = (p.campuses && p.campuses.length ? p.campuses.map(function (c) { return '<span class="pk-chip">' + e2(c) + ' only</span>'; }).join('') : '<span class="pk-chip">All campuses</span>') +
+      (p.programs && p.programs.length ? p.programs.map(function (c) { return '<span class="pk-chip">' + e2(c) + '</span>'; }).join('') : '<span class="pk-chip">All programmes</span>') +
+      (p.rowScope === 'own' ? '<span class="pk-chip warn">Only rows carrying their own name</span>' : '') + (p.readOnly ? '<span class="pk-chip warn">Read only everywhere</span>' : '');
+    var byTab = {}; Object.keys(p.featureLabels || {}).forEach(function (k) { var f = p.featureLabels[k]; (byTab[f.tab] = byTab[f.tab] || []).push({ key: k, label: f.label, on: !!p.features[k] }); });
+    var feats = Object.keys(byTab).filter(function (t) { return p.tabs[t] !== 'none'; }).map(function (t) {
+      return '<div class="pk-sec"><div class="eyebrow">' + e2(t.toUpperCase()) + '</div>' + byTab[t].map(function (f) { return '<div class="pk-feat ' + (f.on ? 'on' : 'off') + '"><span class="tick">' + (f.on ? '&#10003;' : '&ndash;') + '</span><span>' + e2(f.label) + '</span></div>'; }).join('') + '</div>';
+    }).join('');
+    var reach = p.tabs['Planner'] !== 'none' && p.features['planner.editShared'] ? '<div class="pk-sec"><div class="eyebrow">SHARED PLANNER ENTRIES REACH</div>' + (p.reach || []).map(function (r) { return '<span class="pk-chip">' + e2(r) + '</span>'; }).join('') + '</div>' : '';
+    var who = ctx.email ? (p.name || ctx.email) : ctx.role;
+    return '<div class="rl-peek"><div class="pk-head"><h4>What ' + e2(who) + ' can see</h4>' +
+      '<span class="mute small">' + e2((p.roles || []).join(', ') || 'no active role') + (ctx.email ? ' &middot; ' + e2(ctx.email) : '') + '</span>' +
+      '<span class="ms-auto small mute">' + visible + ' of ' + Object.keys(p.tabs).length + ' tabs, ' + editable + ' editable</span></div>' +
+      (p.known === false ? '<div class="text-danger small mb-2">This person is not active, so they would see nothing at all.</div>' : '') +
+      '<div class="pk-grid"><div><div class="eyebrow mb-1">THEIR MENU</div><div class="pk-menu">' + menu + '</div></div>' +
+      '<div><div class="pk-sec"><div class="eyebrow">LIMITS</div>' + chips + '</div>' + reach + feats + '</div></div>' +
+      '<div class="d-flex flex-wrap gap-2 align-items-center mt-3 pt-3" style="border-top:1px solid var(--line)"><span class="small mute me-auto">Need to click through their pages yourself? Opening the portal as them is slower, and nothing can be saved while it runs.</span>' +
+      '<button class="btn btn-sm btn-outline-dark" onclick="RLS.showWork()">Their Planner And Action Center</button>' +
+      '<button class="btn btn-sm btn-outline-dark" onclick="' + openAs(ctx) + '">Open The Portal As Them</button><button class="btn btn-sm btn-dark" onclick="RLS.peekClose()">Close</button></div></div>';
+  }
+  function seed(withUsers) {
+    GS().withSuccessHandler(function (r) {
+      window.toast(withUsers ? (r.testUsers || 0) + ' test people added' : (r.rolesAdded || 0) + (r.rolesAdded === 1 ? ' role added' : ' roles added'));
+      load(draw);
+    }).withFailureHandler(function (e) { window.toast(e.message, true); }).seedRoles(!!withUsers);
+  }
+  function stopPreview() { preview(''); }
+  window.RLS = { open: openPage, reload: reload, data: function () { return S.D; }, stopPreview: stopPreview, sub: setSub, close: close, newRole: newRole, editRole: editRole, saveRole: saveRole, delRole: delRole,
+    access: access, setAll: setAll, saveAccess: saveAccess, resetRole: resetRole, stuNote: stuNote,
+    password: password, savePw: savePw, clearPw: clearPw, unlock: unlock, feats: feats, setAllF: setAllF, saveFeats: saveFeats, newUser: newUser, editUser: editUser, saveUser: saveUser, delUser: delUser,
+    overToggle: overToggle, preview: preview, previewUser: previewUser, peek: peek, peekRole: peekRole, peekClose: peekClose, showWork: showWork, showSees: showSees,
+    pvType: pvType, pvKey: pvKey, pvBlur: pvBlur, pvPick: pvPick, seed: seed,
+    filterPeople: filterPeople, importStudents: importStudents, studentPw: studentPw, studentPwGo: studentPwGo, copyPw: copyPw, printPw: printPw, closePw: closePw };
+})();
+</script>
+
+<div id="rl_teach" hidden>
+<style>
+  .tg-wrap { display:grid; grid-template-columns:230px 1fr; gap:1rem; align-items:start; }
+  @media (max-width: 900px) { .tg-wrap { grid-template-columns:1fr; } }
+  .tg-pool { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:.9rem; position:sticky; top:.5rem; max-height:78vh; overflow:auto; }
+  .tg-card { display:flex; align-items:center; gap:.55rem; padding:.5rem .6rem; margin-bottom:.45rem; border:1px solid var(--line); border-radius:11px; background:var(--card); cursor:grab; user-select:none; }
+  .tg-card:active { cursor:grabbing; }
+  .tg-card.drag { opacity:.45; }
+  .tg-card .av { flex:none; width:30px; height:30px; border-radius:9px; display:grid; place-items:center; font-weight:800; font-size:.76rem; color:#fff; }
+  .tg-card .nm { flex:1; min-width:0; } .tg-card .nm b { display:block; font-size:.86rem; overflow-wrap:anywhere; }
+  .tg-card .nm span { font-size:.68rem; color:var(--mute); }
+  .tg-card .ct { flex:none; font-size:.66rem; font-weight:800; color:var(--mute); background:var(--soft); border-radius:99px; padding:.05rem .4rem; }
+  .tg-board { overflow:auto; background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:.9rem; }
+  .tg-t { border-collapse:separate; border-spacing:0; width:100%; min-width:760px; }
+  .tg-t th { padding:.5rem .6rem; font-size:.74rem; text-transform:uppercase; letter-spacing:.05em; color:var(--mute); text-align:left; border-bottom:2px solid var(--line); white-space:nowrap; }
+  .tg-t th.ph { color:var(--ink); font-size:.85rem; text-transform:none; letter-spacing:0; font-weight:700; border-right:2px solid var(--line); width:96px; }
+  .tg-t td { border-bottom:1px solid var(--line); border-right:1px solid var(--line); vertical-align:top; padding:.4rem; min-width:150px; }
+  .tg-t td:last-child { border-right:0; }
+  .tg-cell { min-height:62px; border-radius:10px; padding:.3rem; transition:background .12s, box-shadow .12s; }
+  .tg-cell.over { background:color-mix(in srgb,var(--accent) 16%,transparent); box-shadow:inset 0 0 0 2px var(--accent); }
+  .tg-cell.off { opacity:.45; }
+  .tg-chip { display:inline-flex; align-items:center; gap:.3rem; font-size:.74rem; font-weight:600; border-radius:99px; padding:.12rem .25rem .12rem .45rem; margin:0 .25rem .25rem 0; color:#fff; cursor:grab; }
+  .tg-chip button { border:0; background:rgba(255,255,255,.25); color:#fff; width:16px; height:16px; line-height:1; border-radius:99px; font-size:.72rem; cursor:pointer; padding:0; }
+  .tg-chip button:hover { background:rgba(0,0,0,.3); }
+  .tg-empty { color:var(--mute); font-size:.72rem; padding:.3rem .2rem; }
+  .tg-bar { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-bottom:.8rem; }
+  .tg-ct { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; padding:.3rem .85rem; font-weight:600; font-size:.85rem; cursor:pointer; }
+  .tg-ct.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+</style>
+<div id="tg_root">
+  <div class="tg-bar">
+    <div id="tg_camps" class="d-flex flex-wrap gap-2"></div>
+    <button class="btn btn-outline-dark btn-sm ms-auto" onclick="TG.reload()">Refresh</button>
+  </div>
+  <div id="tg_note" class="small mute mb-2"></div>
+  <div class="tg-wrap">
+    <div class="tg-pool">
+      <div class="eyebrow mb-1">Teachers</div>
+      <input id="tg_find" class="form-control form-control-sm mb-2" placeholder="Find a name" oninput="TG.find(this.value)">
+      <div id="tg_pool"></div>
+    </div>
+    <div class="tg-board"><div id="tg_board"></div></div>
+  </div>
+</div>
+<script>
+(function () {
+  var S = { D: null, campus: '', q: '', loaded: false, drag: null, busy: false };
+  function g(id) { return document.getElementById('tg_' + id); }
+  function e2(s) { return String(s == null ? '' : s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;'); }
+  var HUES = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#dc2626', '#0891b2', '#db2777', '#65a30d', '#4f46e5', '#ea580c'];
+  function hue(email) { var n = 0; for (var i = 0; i < email.length; i++) n = (n * 31 + email.charCodeAt(i)) % 9973; return HUES[n % HUES.length]; }
+  function initials(name) { return String(name || '?').split(' ').filter(Boolean).slice(0, 2).map(function (w) { return w[0].toUpperCase(); }).join('') || '?'; }
+  function who(email) { return (S.D.teachers || []).filter(function (t) { return t.email === email; })[0] || { email: email, name: email, short: '' }; }
+
+  function load(after) {
+    GS().withSuccessHandler(function (d) { S.D = d; S.loaded = true; if (!S.campus || d.campuses.indexOf(S.campus) < 0) S.campus = d.campuses[0] || ''; if (after) after(); })
+      .withFailureHandler(function (e) { g('board').innerHTML = '<div class="text-danger">' + e2(e.message) + '</div>'; }).getTeachingGrid();
+  }
+  function openPage() { if (S.loaded) draw(); load(draw); }
+  function reload() { load(draw); }
+  function setCampus(c) { S.campus = c; draw(); }
+  function find(v) { S.q = String(v || '').toLowerCase(); drawPool(); }
+  function draw() { try { drawInner(); } catch (e) { g('board').innerHTML = '<div class="text-danger">The grid could not be drawn: ' + e2(e.message) + '</div>'; } }
+
+  function drawInner() {
+    var D = S.D; if (!D) return;
+    g('camps').innerHTML = (D.campuses || []).map(function (c) {
+      return '<button class="tg-ct' + (c === S.campus ? ' on' : '') + '" data-c="' + e2(c) + '" onclick="TG.campus(this.dataset.c)">' + e2(c) + '</button>';
+    }).join('');
+    g('note').innerHTML = D.canEdit
+      ? 'Drag a teacher from the left into any square. The same teacher can sit in as many squares as you like, and a square can hold several. Whoever is in a square sees that period in Islamic Studies, and nothing else.'
+      : 'You can see the grid but not change it.';
+    drawPool(); drawBoard();
+  }
+  function drawPool() {
+    var D = S.D; if (!D) return;
+    var list = (D.teachers || []).filter(function (t) {
+      if (t.campuses.length && t.campuses.indexOf(S.campus) < 0) return false;       // a campus role only appears on its own campus
+      return !S.q || t.name.toLowerCase().indexOf(S.q) > -1 || t.email.indexOf(S.q) > -1;
+    });
+    g('pool').innerHTML = list.map(function (t) {
+      return '<div class="tg-card" draggable="' + (D.canEdit ? 'true' : 'false') + '" data-e="' + e2(t.email) + '">' +
+        '<span class="av" style="background:' + hue(t.email) + '">' + e2(initials(t.name)) + '</span>' +
+        '<span class="nm"><b>' + e2(t.name) + '</b><span>' + e2(t.short || t.role || '') + '</span></span>' +
+        (t.slots ? '<span class="ct" title="Squares held">' + t.slots + '</span>' : '') + '</div>';
+    }).join('') || '<div class="tg-empty">Nobody on the people list belongs to this campus yet. Add them under Roles &amp; People.</div>';
+  }
+  function drawBoard() {
+    var D = S.D, cells = D.cells || {};
+    var keys = Object.keys(cells).filter(function (k) { return cells[k].campus === S.campus; });
+    if (!keys.length) { g('board').innerHTML = '<div class="tg-empty">This campus has no periods set up yet.</div>'; return; }
+    var years = [], periods = [];
+    keys.forEach(function (k) {
+      if (years.indexOf(cells[k].year) < 0) years.push(cells[k].year);
+      if (periods.indexOf(cells[k].period) < 0) periods.push(cells[k].period);
+    });
+    var num = function (s) { var m = /^\s*(\d+)/.exec(String(s || '')); return m ? Number(m[1]) : 1e9; };   // "1st Period" < "2nd Period"; Dora Tul Hadith last
+    var ord = function (a, b) { return num(a) - num(b) || String(a).localeCompare(String(b)); };
+    years.sort(ord); periods.sort(ord);
+    var at = {}; keys.forEach(function (k) { at[cells[k].year + '|' + cells[k].period] = cells[k]; });
+    var h = '<table class="tg-t"><thead><tr><th class="ph">Period</th>' + years.map(function (y) { return '<th>' + e2(y) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    periods.forEach(function (p) {
+      h += '<tr><th class="ph">' + e2(p) + '</th>';
+      years.forEach(function (y) {
+        var c = at[y + '|' + p];
+        if (!c) { h += '<td><div class="tg-cell off"><div class="tg-empty">not set up</div></div></td>'; return; }
+        h += '<td><div class="tg-cell' + (c.active ? '' : ' off') + '" data-k="' + e2(c.key) + '">' +
+          (c.teachers.length ? c.teachers.map(function (e) {
+            var t = who(e);
+            return '<span class="tg-chip" draggable="' + (D.canEdit ? 'true' : 'false') + '" data-e="' + e2(e) + '" data-from="' + e2(c.key) + '" style="background:' + hue(e) + '" title="' + e2(t.name + ' - ' + e) + '">' + e2(t.name) +
+              (D.canEdit ? '<button type="button" data-k="' + e2(c.key) + '" data-e="' + e2(e) + '" onclick="TG.drop(this.dataset.k,this.dataset.e)" title="Take off">&times;</button>' : '') + '</span>';
+          }).join('') : '<div class="tg-empty">' + (c.active ? 'drop a teacher here' : 'not enrolled') + '</div>') +
+          '</div></td>';
+      });
+      h += '</tr>';
+    });
+    g('board').innerHTML = h + '</tbody></table>';
+    if (D.canEdit) wire();
+    if (window.GBK) { try { GBK.decorateGrid(g('board')); } catch (e) {} }     // the subjects taught in each square (GradebookView.html)
+  }
+  /* ---- drag and drop ---- */
+  function wire() {
+    document.querySelectorAll('#tg_pool .tg-card, #tg_board .tg-chip').forEach(function (el) {
+      el.addEventListener('dragstart', function (ev) {
+        S.drag = { email: el.dataset.e, from: el.dataset.from || '' };
+        el.classList.add('drag');
+        try { ev.dataTransfer.setData('text/plain', el.dataset.e); ev.dataTransfer.effectAllowed = 'copy'; } catch (e) {}
+      });
+      el.addEventListener('dragend', function () { el.classList.remove('drag'); S.drag = null; });
+    });
+    document.querySelectorAll('#tg_board .tg-cell[data-k]').forEach(function (cell) {
+      cell.addEventListener('dragover', function (ev) { ev.preventDefault(); cell.classList.add('over'); try { ev.dataTransfer.dropEffect = 'copy'; } catch (e) {} });
+      cell.addEventListener('dragleave', function () { cell.classList.remove('over'); });
+      cell.addEventListener('drop', function (ev) {
+        ev.preventDefault(); cell.classList.remove('over');
+        var email = (S.drag && S.drag.email) || (ev.dataTransfer && ev.dataTransfer.getData('text/plain'));
+        if (email) put(cell.dataset.k, email);
+      });
+    });
+  }
+  function put(key, email) {
+    var c = S.D.cells[key]; if (!c) return;
+    if (c.teachers.indexOf(email) > -1) return window.toast(who(email).name + ' is already in that square');
+    c.teachers = c.teachers.concat([email]);                                   // shown at once, then confirmed by the server
+    var t = (S.D.teachers || []).filter(function (x) { return x.email === email; })[0]; if (t) t.slots = (t.slots || 0) + 1;
+    drawPool(); drawBoard();
+    GS().withSuccessHandler(function (r) { S.D.cells[key].teachers = r.teachers; })
+      .withFailureHandler(function (e) { window.toast(e.message, true); load(draw); }).assignTeacher(key, email, true);
+  }
+  function drop(key, email) {
+    var c = S.D.cells[key]; if (!c) return;
+    c.teachers = c.teachers.filter(function (x) { return x !== email; });
+    var t = (S.D.teachers || []).filter(function (x) { return x.email === email; })[0]; if (t && t.slots) t.slots--;
+    drawPool(); drawBoard();
+    GS().withSuccessHandler(function (r) { S.D.cells[key].teachers = r.teachers; })
+      .withFailureHandler(function (e) { window.toast(e.message, true); load(draw); }).assignTeacher(key, email, false);
+  }
+  window.TG = { open: openPage, reload: reload, campus: setCampus, find: find, drop: drop };
+})();
+</script>
+</div>
+
+<!-- YEAR-END CLOSE (YearEnd.gs). Opened from Roles & Users with "Close The Academic Year". Reads the checklist first; nothing changes
+     until the person types the new year and presses Close The Year Now. -->
+<style>
+  #ye_wrap { position:fixed; inset:0; z-index:1085; background:color-mix(in srgb,var(--ink) 55%,transparent); overflow:auto; padding:2.5vh 12px; }
+  #ye_wrap[hidden] { display:none; }
+  .ye-sheet { max-width:920px; margin:0 auto; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); }
+  .ye-head { display:flex; gap:1rem; align-items:flex-start; justify-content:space-between; padding:1.1rem 1.25rem .9rem; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); border-radius:14px 14px 0 0; z-index:2; }
+  .ye-head h3 { margin:0; font-family:Newsreader,Georgia,serif; font-size:1.45rem; }
+  .ye-head p { margin:.15rem 0 0; color:var(--mute); font-size:.9rem; }
+  #ye_body { padding:1rem 1.25rem 1.35rem; }
+  .ye-note { border:1px solid var(--line); border-left:4px solid var(--wait); background:var(--card); border-radius:10px; padding:.7rem .9rem; margin-bottom:1rem; font-size:.92rem; }
+  .ye-note.go { border-left-color:var(--ok); }
+  .ye-step { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:.9rem 1rem; margin-bottom:.8rem; display:grid; grid-template-columns:2.1rem 1fr; gap:.2rem .7rem; }
+  .ye-num { width:2rem; height:2rem; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:.9rem; background:var(--soft); color:var(--ink); grid-row:1 / span 2; }
+  .ye-step h4 { margin:.2rem 0 .1rem; font-size:1.02rem; font-weight:700; }
+  .ye-step .ye-in { grid-column:2; min-width:0; font-size:.92rem; }
+  .ye-step p { margin:.2rem 0 .45rem; color:var(--mute); }
+  .ye-line { display:flex; gap:.5rem; align-items:baseline; padding:.18rem 0; }
+  .ye-dot { flex:none; width:.6rem; height:.6rem; border-radius:50%; background:var(--ok); transform:translateY(-.05rem); }
+  .ye-dot.warn { background:var(--wait); } .ye-dot.bad { background:var(--bad); } .ye-dot.idle { background:var(--line); }
+  .ye-tick { display:flex; gap:.55rem; align-items:flex-start; padding:.3rem 0; cursor:pointer; }
+  .ye-tick input { margin-top:.2rem; width:1.05rem; height:1.05rem; flex:none; }
+  .ye-camp { font-weight:700; margin:.55rem 0 .15rem; }
+  .ye-chips { display:flex; flex-wrap:wrap; gap:.3rem; margin:.2rem 0 .35rem; }
+  .ye-chip { font-size:.78rem; font-weight:700; padding:.12rem .55rem; border-radius:99px; background:var(--soft); color:var(--ink); }
+  .ye-chip.warn { background:color-mix(in srgb,var(--wait) 20%,transparent); color:var(--wait); }
+  .ye-list { width:100%; border-collapse:collapse; margin:.15rem 0 .5rem; }
+  .ye-list td { padding:.22rem .5rem .22rem 0; border-top:1px solid var(--line); vertical-align:top; }
+  .ye-list td + td { color:var(--mute); }
+  .ye-sheet details { margin:.15rem 0; } .ye-sheet summary { cursor:pointer; font-weight:600; padding:.15rem 0; }
+  .ye-final { background:var(--card); border:2px solid var(--line); border-radius:12px; padding:1rem; }
+  .ye-final input[type=text] { max-width:11rem; }
+  .ye-run { display:flex; gap:.6rem; align-items:baseline; padding:.3rem 0; border-top:1px solid var(--line); }
+  .ye-run:first-child { border-top:0; } .ye-run b { flex:none; min-width:11.5rem; } .ye-run span { color:var(--mute); min-width:0; overflow-wrap:anywhere; }
+  .ye-run.err span { color:var(--bad); }
+  @media (max-width:640px) { .ye-step { grid-template-columns:1fr; } .ye-num { grid-row:auto; } .ye-step .ye-in { grid-column:1; } .ye-run { flex-direction:column; gap:0; } .ye-run b { min-width:0; } }
+</style>
+<div id="ye_wrap" hidden>
+  <div class="ye-sheet" role="dialog" aria-modal="true" aria-labelledby="ye_title">
+    <div class="ye-head"><div><h3 id="ye_title">Close The Academic Year</h3><p id="ye_sub">Reading the rosters...</p></div><button type="button" class="btn btn-sm btn-outline-dark" onclick="YE.close()">Leave This Page</button></div>
+    <div id="ye_body"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var D = null, hold = {}, early = {}, ticks = {}, busy = false, runs = [];
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function el(id) { return document.getElementById(id); }
+  function day(d) { var p = String(d || '').slice(0, 10).split('-'); return p.length === 3 ? (+p[2]) + ' ' + MONTHS[+p[1] - 1] + ' ' + p[0] : String(d || ''); }
+  function many(n, one, more) { return n + ' ' + (n === 1 ? one : more); }
+  function yr(g) { return String(g || '').replace(/^(\d+(?:st|nd|rd|th))\s+Grade$/i, '$1 Year') || 'No year'; }
+  function act(s) { return early[s.key] ? 'alumni' : hold[s.key] ? 'stay' : s.act; }            // the same rule the server applies to the graduating list
+  function picks() { return { hold: Object.keys(hold), early: Object.keys(early) }; }
+  function say(msg, bad) { if (window.toast) window.toast(msg, bad); }
+
+  function open() {
+    el('ye_wrap').hidden = false; document.body.style.overflow = 'hidden';
+    if (busy) return;
+    D = null; hold = {}; early = {}; ticks = {}; runs = [];
+    el('ye_sub').textContent = 'Reading the rosters...';
+    el('ye_body').innerHTML = '<div class="ye-note">Reading every Jamia roster, the exam scores and the gradebook. This can take up to a minute. Nothing is being changed.</div>';
+    GS().withSuccessHandler(function (r) { D = r; draw(); }).withFailureHandler(function (e) {
+      el('ye_sub').textContent = 'The checklist could not be read.';
+      el('ye_body').innerHTML = '<div class="ye-note" style="border-left-color:var(--bad)">' + h(e && e.message || e) + '</div><button type="button" class="btn btn-dark" onclick="YE.open()">Try Again</button>';
+    }).yeStatus(null);
+  }
+  function close() { if (busy) { say('The close is still running. Stay on this page until it finishes.', true); return; } el('ye_wrap').hidden = true; document.body.style.overflow = ''; }
+
+  function line(kind, text) { return '<div class="ye-line"><i class="ye-dot ' + kind + '"></i><span>' + text + '</span></div>'; }
+  function step(n, title, inner) { return '<section class="ye-step"><div class="ye-num">' + n + '</div><h4>' + title + '</h4><div class="ye-in">' + inner + '</div></section>'; }
+  function tick(id, text) { return '<label class="ye-tick"><input type="checkbox" ' + (ticks[id] ? 'checked' : '') + ' onchange="YE.tick(\'' + id + '\', this.checked)"><span>' + text + '</span></label>'; }
+  function group(c, kind, title, f) {
+    var list = c.students.filter(function (s) { return act(s) === kind; }); if (!list.length) return '';
+    return '<details><summary>' + title + ' (' + list.length + ')</summary><table class="ye-list">' + list.map(function (s) { return '<tr><td>' + h(s.name) + '</td><td>' + h(f(s)) + '</td></tr>'; }).join('') + '</table></details>';
+  }
+  function counts(c) { var n = { up: 0, alumni: 0, stay: 0, fresh: 0, inactive: 0, unknown: 0 }; c.students.forEach(function (s) { n[act(s)]++; }); return n; }
+
+  function draw() {
+    var live = D.campuses.filter(function (c) { return !c.error && !c.moved; }), body = '';
+    el('ye_sub').textContent = 'Closing ' + D.year + ' and opening ' + D.next + '.';
+    if (!D.open) body += '<div class="ye-note"><b>This can be done from ' + day(D.opens) + '.</b> Until then this page is a rehearsal. It shows exactly what the close would do today and changes nothing.</div>';
+    else body += '<div class="ye-note go"><b>Read each step in order.</b> Nothing changes until you press Close The Year Now at the bottom.</div>';
+    if (!D.mayClose) body += '<div class="ye-note">You can read this checklist. Closing the year needs the right to change Roles &amp; Users. Ask your Principal. They will escalate it and get it taken care of.</div>';
+    D.campuses.filter(function (c) { return c.error; }).forEach(function (c) { body += '<div class="ye-note" style="border-left-color:var(--bad)"><b>' + h(c.campus) + ':</b> the roster could not be read. ' + h(c.error) + '</div>'; });
+
+    body += step(1, 'Exam Scores', '<p>Final examination scores still missing for ' + h(D.year) + '. The Islamic Studies score currently comes from: ' + h(D.source) + '.</p>' + (live.map(function (c) {
+      if (!c.exams) return line('idle', '<b>' + h(c.campus) + ':</b> could not be checked.');
+      if (!c.exams.total) return line('idle', '<b>' + h(c.campus) + ':</b> no classes are on the teaching grid, so there is nothing to enter.');
+      return c.exams.missing ? line('warn', '<b>' + h(c.campus) + ':</b> ' + c.exams.missing + ' of ' + c.exams.total + ' scores are not entered.') : line('', '<b>' + h(c.campus) + ':</b> all ' + c.exams.total + ' scores are entered.');
+    }).join('') || line('idle', 'Nothing to check.')));
+
+    body += step(2, 'Gradebook Marks', '<p>Marks that teachers have not entered, and columns that are not yet published to students.</p>' + (live.map(function (c) {
+      if (!c.marks) return line('idle', '<b>' + h(c.campus) + ':</b> could not be checked.');
+      if (c.marks.none) return line('idle', '<b>' + h(c.campus) + ':</b> no gradebook this year.');
+      return (c.marks.toEnter || c.marks.unpublished) ? line('warn', '<b>' + h(c.campus) + ':</b> ' + many(c.marks.toEnter, 'mark', 'marks') + ' to enter, ' + many(c.marks.unpublished, 'column', 'columns') + ' not published.') : line('', '<b>' + h(c.campus) + ':</b> every mark is entered and published.');
+    }).join('') || line('idle', 'Nothing to check.')));
+
+    body += step(3, 'Tiers And Reports', '<p>' + (D.tiersLast ? 'Tiers were last updated on ' + h(D.tiersLast) + '.' : 'There is no record of the last tier update.') + ' Update the tiers, then save the year-end reports you need as PDFs. After the close, reports for ' + h(D.year) + ' can no longer be made. Each student\'s final points and tier are saved in the Year Records tab by the close itself.</p>' +
+      tick('reports', 'The tiers are up to date and I have saved the reports I need.'));
+
+    var inactive = 0; live.forEach(function (c) { inactive += c.students.filter(function (s) { return s.act === 'inactive'; }).length; });
+    body += step(4, 'Students Who Have Left', '<p>' + many(inactive, 'inactive student stays', 'inactive students stay') + ' in the same year and off every list. Anyone who has left and is still marked active would be moved up with the others.</p>' +
+      tick('leavers', 'Everyone who has left is marked inactive on the Rosters page.'));
+
+    body += step(5, 'Graduating List', '<p>Every active Dora Tul Hadith student graduates and moves to the Alumni tab. Untick anyone who is not graduating: he stays in Dora Tul Hadith. A student of a lower year who is graduating early can be added.</p>' + (live.map(function (c) {
+      var dora = c.students.filter(function (s) { return s.act === 'alumni'; }), others = c.students.filter(function (s) { return s.act === 'up' || s.act === 'fresh'; });
+      var chosen = others.filter(function (s) { return early[s.key]; }), left = others.filter(function (s) { return !early[s.key]; });
+      return '<div class="ye-camp">' + h(c.campus) + '</div>' +
+        (dora.length ? dora.map(function (s) { return '<label class="ye-tick"><input type="checkbox" ' + (hold[s.key] ? '' : 'checked') + ' onchange="YE.grad(this.dataset.k, this.checked)" data-k="' + h(s.key) + '"><span>' + h(s.name) + ' <span class="mute">' + h(s.id || 'no Student ID yet') + '</span></span></label>'; }).join('') : '<div class="mute">Nobody is in Dora Tul Hadith.</div>') +
+        chosen.map(function (s) { return '<div class="ye-line"><i class="ye-dot warn"></i><span>' + h(s.name) + ', ' + h(yr(s.grade)) + ', graduating early. <button type="button" class="btn btn-sm btn-link p-0 align-baseline" data-k="' + h(s.key) + '" onclick="YE.early(this.dataset.k, false)">Remove</button></span></div>'; }).join('') +
+        (left.length ? '<select class="form-select form-select-sm mt-1" style="max-width:22rem" aria-label="Add an early graduate at ' + h(c.campus) + '" onchange="YE.early(this.value, true)"><option value="">Add An Early Graduate...</option>' + left.map(function (s) { return '<option value="' + h(s.key) + '">' + h(s.name) + ' (' + h(yr(s.grade)) + ')</option>'; }).join('') + '</select>' : '');
+    }).join('') || '<div class="mute">No roster is waiting to be moved.</div>') + tick('grads', 'The graduating list is right.'));
+
+    body += step(6, 'What Will Happen', '<p>A hidden copy of each roster is kept first. Open a group to see the names.</p>' + D.campuses.map(function (c) {
+      if (c.error) return '';
+      if (c.moved) return '<div class="ye-camp">' + h(c.campus) + '</div>' + line('', 'This roster has already been moved into ' + h(D.next) + '.');
+      var n = counts(c);
+      return '<div class="ye-camp">' + h(c.campus) + '</div><div class="ye-chips"><span class="ye-chip">' + n.up + ' move up</span><span class="ye-chip">' + n.alumni + ' graduate</span>' + (n.stay ? '<span class="ye-chip">' + n.stay + ' stay in Dora Tul Hadith</span>' : '') +
+        '<span class="ye-chip">' + n.fresh + ' new for ' + h(D.next) + '</span><span class="ye-chip">' + n.inactive + ' inactive</span>' + (n.unknown ? '<span class="ye-chip warn">' + n.unknown + ' skipped</span>' : '') + '</div>' +
+        group(c, 'up', 'Moving up a year', function (s) { return yr(s.grade) + ' to ' + yr(s.to); }) + group(c, 'alumni', 'Graduating to the Alumni tab', function (s) { return yr(s.grade); }) +
+        group(c, 'stay', 'Staying in Dora Tul Hadith', function (s) { return 'Not graduating this year'; }) + group(c, 'fresh', 'Added for ' + h(D.next) + ', staying where they are', function (s) { return yr(s.grade); }) +
+        group(c, 'inactive', 'Inactive, staying where they are', function (s) { return yr(s.grade); }) + group(c, 'unknown', 'Skipped: the year on the roster is not recognised', function (s) { return s.grade || 'no year'; }) +
+        (n.unknown ? line('warn', 'Fix the year of the skipped students on the roster, then open this page again.') : '') +
+        (c.noId ? line('warn', many(c.noId, 'student has', 'students have') + ' no Student ID yet. Open the roster sheet once and the IDs fill in.') : '');
+    }).join('') + '<div class="ye-camp">The Portal</div>' + line('', 'The academic year becomes ' + h(D.next) + '. Tiers start again and a new gradebook begins.') +
+      line('', many(D.assignments, 'assignment moves', 'assignments move') + ' to the Assignments Archive tab. Nothing is deleted.') + line('', 'Student accounts follow the rosters. Graduates keep their sign-in and become alumni accounts.'));
+
+    body += '<div class="ye-final" id="ye_final">' + finalBox() + '</div>';
+    el('ye_body').innerHTML = body;
+  }
+  function ready() { return D && D.open && D.mayClose && ticks.reports && ticks.leavers && ticks.grads && String((el('ye_type') || {}).value || '').trim() === D.next; }
+  function finalBox() {
+    if (!D.open) return '<b>Not open yet.</b> <span class="mute">The close for ' + h(D.year) + ' opens on ' + day(D.opens) + '.</span>';
+    if (!D.mayClose) return '<b>Your role cannot close the year.</b>';
+    return '<h4 style="margin:0 0 .3rem;font-size:1.05rem">Close ' + h(D.year) + '</h4><p class="mute" style="margin:0 0 .6rem">This moves every roster, saves the year\'s records and opens ' + h(D.next) + ' in one go. Keep this page open until it says it has finished.</p>' +
+      '<label for="ye_type" class="form-label mb-1">Type <b>' + h(D.next) + '</b> to confirm</label><div class="d-flex flex-wrap gap-2 align-items-center"><input id="ye_type" type="text" class="form-control" autocomplete="off" oninput="YE.check()">' +
+      '<button type="button" id="ye_go" class="btn btn-danger" disabled onclick="YE.run()">Close The Year Now</button></div><div class="small mute mt-2" id="ye_why">Tick the three boxes above and type the year.</div>';
+  }
+  function check() {
+    var go = el('ye_go'); if (!go) return; var ok = ready(); go.disabled = !ok;
+    var miss = []; if (!ticks.reports) miss.push('step 3'); if (!ticks.leavers) miss.push('step 4'); if (!ticks.grads) miss.push('step 5');
+    el('ye_why').textContent = ok ? 'Ready.' : (miss.length ? 'Still to tick: ' + miss.join(', ') + '. ' : '') + (String((el('ye_type') || {}).value || '').trim() === D.next ? '' : 'Type ' + D.next + ' exactly.');
+  }
+  function setTick(id, on) { ticks[id] = !!on; check(); }
+  function redraw() { var typed = (el('ye_type') || {}).value || '', y = el('ye_wrap').scrollTop; draw(); if (el('ye_type')) el('ye_type').value = typed; check(); el('ye_wrap').scrollTop = y; }
+  function grad(key, on) { if (on) delete hold[key]; else hold[key] = 1; ticks.grads = false; redraw(); }
+  function setEarly(key, on) { if (!key) return; if (on) early[key] = 1; else delete early[key]; ticks.grads = false; redraw(); }
+
+  function run() {
+    if (busy || !ready()) return;
+    if (!confirm('Close ' + D.year + ' and open ' + D.next + ' now?\n\nEvery roster is moved and the portal changes year. A copy of each roster and of the settings workbook is kept first.')) return;
+    var q = { next: D.next, picks: picks() }, live = D.campuses.filter(function (c) { return !c.error; }).map(function (c) { return c.campus; });
+    runs = [{ k: 'backup', c: '', t: 'Copy of the workbook' }].concat(live.map(function (c) { return { k: 'records', c: c, t: 'Year records, ' + c }; }), live.map(function (c) { return { k: 'roster', c: c, t: 'Roster, ' + c }; }),
+      [{ k: 'switch', c: '', t: 'The portal year' }, { k: 'accounts', c: '', t: 'Student accounts' }]);
+    busy = true; go(0, q);
+  }
+  function showRuns(done) {
+    el('ye_final').innerHTML = '<h4 style="margin:0 0 .4rem;font-size:1.05rem">' + (done ? 'The year is closed' : 'Closing the year. Keep this page open.') + '</h4>' + runs.map(function (r) {
+      return '<div class="ye-run ' + (r.s === 'err' ? 'err' : '') + '"><b><i class="ye-dot ' + (r.s === 'ok' ? '' : r.s === 'err' ? 'bad' : r.s === 'on' ? 'warn' : 'idle') + '" style="display:inline-block;margin-right:.45rem"></i>' + h(r.t) + '</b><span>' + h(r.m || (r.s === 'on' ? 'Working...' : r.s ? '' : 'Waiting')) + '</span></div>'; }).join('') +
+      (done ? '<div class="mt-3"><b>Next</b><ol class="mb-2 mt-1"><li>Set the semester dates for ' + h(D.next) + ' in the Gradebook set-up.</li><li>Check each year\'s teachers and subjects on the teaching grid.</li><li>Students now in Dora Tul Hadith need a black ID card: open the roster, Student IDs, Cards To Make.</li><li>Give new students their passwords with Student Passwords.</li></ol><button type="button" class="btn btn-dark" onclick="YE.finish()">Done</button></div>' : '');
+  }
+  function go(i, q) {
+    if (i >= runs.length) { busy = false; showRuns(true); say('The ' + D.year + ' year is closed. The portal is now in ' + D.next + '.'); return; }
+    var r = runs[i]; r.s = 'on'; r.m = ''; showRuns(false);
+    GS().withSuccessHandler(function (res) { r.s = 'ok'; r.m = (res && res.text) || 'Done.'; go(i + 1, q); }).withFailureHandler(function (e) {
+      r.s = 'err'; r.m = String(e && e.message || e).replace(/^Error:\s*/, ''); busy = false; showRuns(false);
+      el('ye_final').insertAdjacentHTML('beforeend', '<div class="mt-3"><p class="mb-2">The close stopped at this step. What is finished stays finished, and nothing is done twice.</p><button type="button" class="btn btn-danger" id="ye_retry">Try Again From This Step</button></div>');
+      el('ye_retry').onclick = function () { busy = true; go(i, q); };
+    }).yeStep(r.k, r.c, q);
+  }
+  function finish() { busy = false; el('ye_wrap').hidden = true; document.body.style.overflow = ''; try { if (window.RLS && RLS.reload) RLS.reload(); } catch (e) {} }
+
+  window.YE = { open: open, close: close, tick: setTick, check: check, grad: grad, early: setEarly, run: run, finish: finish };
+})();
+</script>
+
+<!-- ALUMNI FROM ROLES & USERS (Alumni.gs): Move To Alumni on a student's row, Also Alumni on a staff row, + New Alumni for someone new. -->
+<div id="alu_wrap" hidden style="position:fixed;inset:0;z-index:1086;background:color-mix(in srgb,var(--ink) 55%,transparent);overflow:auto;padding:8vh 12px">
+  <div class="ye-sheet" style="max-width:520px" role="dialog" aria-modal="true" aria-labelledby="alu_title">
+    <div class="ye-head" style="position:static"><div><h3 id="alu_title">Alumni</h3><p id="alu_sub"></p></div></div>
+    <div style="padding:1rem 1.25rem 1.25rem"><div id="alu_form"></div><div class="small text-danger mt-2" id="alu_err" role="alert"></div>
+      <div class="d-flex gap-2 mt-3"><button type="button" class="btn btn-dark" id="alu_go" onclick="ALU.go()">Save</button><button type="button" class="btn btn-outline-dark" onclick="ALU.close()">Cancel</button></div></div>
+  </div>
+</div>
+<script>
+(function () {
+  var mode = '', who = null, busy = false, lines = null, unread = false;
+  function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function el(id) { return document.getElementById(id); }
+  function page() { try { return RLS.data ? RLS.data() : null; } catch (e) { return null; } }
+  function campuses() { var d = page() || {}, seen = {}, out = []; (d.alumniCampuses || d.campuses || []).forEach(function (c) { if (!seen[c]) { seen[c] = 1; out.push(c); } }); return out; }
+  function field(id, label, inner) { return '<div class="mb-2"><label for="' + id + '" class="form-label mb-1" style="font-weight:600;font-size:.88rem">' + label + '</label>' + inner + '</div>'; }
+  function campusBox(sel) { return field('alu_campus', 'Campus he graduated from', '<select id="alu_campus" class="form-select"><option value="">Choose...</option>' + campuses().map(function (c) { return '<option ' + (sel === c ? 'selected' : '') + '>' + h(c) + '</option>'; }).join('') + '</select>'); }
+  function yearBox() { return field('alu_year', 'Year he graduated', '<input id="alu_year" class="form-control" inputmode="numeric" maxlength="4" placeholder="For example 2027" style="max-width:10rem">'); }
+  function show(title, sub, form, btn) { el('alu_title').textContent = title; el('alu_sub').textContent = sub; el('alu_form').innerHTML = form; el('alu_err').textContent = ''; el('alu_go').textContent = btn; el('alu_go').disabled = false; el('alu_wrap').hidden = false; var f = el('alu_form').querySelector('input, select'); if (f) try { f.focus(); } catch (e) {} }
+  function close() { if (busy) return; el('alu_wrap').hidden = true; }
+  // Staff only. The Alumni tab may already have him under a name written differently from his account: choosing that line
+  // joins the two, so he is not listed twice and gets no second account. Lines whose own account is in use are left out.
+  function asBox(name) { return field('alu_as', 'On the Alumni tab as', '<select id="alu_as" class="form-select"><option value="">Not on it yet. Add him as ' + h(name) + '</option></select><div class="form-text" id="alu_as_note">Reading the Alumni tabs...</div>'); }
+  function asFill() {
+    var box = el('alu_as'), note = el('alu_as_note'); if (!box || !who) return;
+    var campus = String((el('alu_campus') || {}).value || ''), keep = box.value, own = String(who.name || '').toLowerCase();
+    var list = (lines || []).filter(function (x) { return x.campus === campus && !x.staff && x.account !== 'ready' && String(x.name).toLowerCase() !== own; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+    box.innerHTML = '<option value="">Not on it yet. Add him as ' + h(who.name) + '</option>' + list.map(function (x) { return '<option value="' + h(x.name) + '">' + h(x.name) + (x.graduated ? ', class of ' + h(x.graduated) : '') + '</option>'; }).join('');
+    box.value = keep; if (box.value !== keep) box.value = '';
+    if (note) note.textContent = lines === null ? 'Reading the Alumni tabs...' : unread ? 'The Alumni tabs could not be read just now, so the names on them are not shown. Close this and try again if he is already on a tab under another name.' : !campus ? 'Choose the campus to see the names on its Alumni tab.' : list.length ? 'If the tab already has him under another name, choose that line. He is then not listed twice and no second account is made.' : 'No free line on the ' + campus + ' Alumni tab. He will be added under the name above.';
+    asPick();
+  }
+  function asPick() { var y = el('alu_year'), on = !!String((el('alu_as') || {}).value || ''); if (y) { y.disabled = on; if (on) y.value = ''; y.placeholder = on ? 'From the tab' : 'For example 2027'; } }
+  function asLoad() {
+    lines = null; unread = false; asFill();
+    GS().withSuccessHandler(function (r) { lines = (r && r.alumni) || []; asFill(); }).withFailureHandler(function () { lines = []; unread = true; asFill(); }).getAlumni();
+  }
+
+  function move(email) {
+    var d = page() || {}, u = (d.users || []).filter(function (x) { return x.email === email; })[0]; if (!u) return;
+    var stuRole = {}; (d.studentRoles || []).forEach(function (r) { stuRole[r.toLowerCase()] = 1; });
+    var stu = u.roles.some(function (r) { return stuRole[r.toLowerCase()]; });
+    mode = 'move'; who = { email: email, stu: stu, name: u.name || email };
+    if (stu) show('Move To Alumni', (u.name || email) + (u.campus ? ', ' + u.campus : ''), '<p style="margin:0 0 .8rem">He is taken off the roster and put on its Alumni tab with the same Student ID. His account keeps its username and password and becomes an alumni account. The year-end close does this for every graduate, so use this only for one student outside the close.</p>' + yearBox(), 'Move To Alumni');
+    else show('Also Alumni', u.name || email, '<p style="margin:0 0 .8rem">For someone on staff who graduated from the Jamia. He is added to that campus\'s Alumni tab and gains the Alumni role beside the roles he has. He keeps his one account, opens the portal in his staff role and can switch from the box in the header.</p>' + campusBox(u.campus || '') + asBox(u.name || email) + yearBox(), 'Add The Alumni Role');
+    if (!stu) { el('alu_campus').onchange = asFill; el('alu_as').onchange = asPick; asLoad(); }
+  }
+  function add() { mode = 'add'; who = null; show('New Alumni', 'Someone who is not on the portal yet', '<p style="margin:0 0 .8rem">He is added to the Alumni tab of his campus\'s roster and gets an account. His Student ID fills in the next time that roster sheet is opened. He cannot sign in until you set a password with the Password button on his row. If he is already on staff under the same name, no second account is made: the Alumni role is added to the account he has.</p>' + field('alu_name', 'Full name', '<input id="alu_name" class="form-control" maxlength="80" autocomplete="off">') + campusBox('') + yearBox(), 'Add Him'); }
+  function go() {
+    if (busy) return; var err = el('alu_err'), yr = String((el('alu_year') || {}).value || '').trim(), campus = String((el('alu_campus') || {}).value || '');
+    err.textContent = '';
+    if (yr && !/^\d{4}$/.test(yr)) { err.textContent = 'Enter the year as four digits, for example 2027.'; return; }
+    var done = function (text) { busy = false; el('alu_wrap').hidden = true; if (window.toast) window.toast(text); try { RLS.reload(); } catch (e) {} };
+    var bad = function (e) { busy = false; el('alu_go').disabled = false; err.textContent = String(e && e.message || e).replace(/^Error:\s*/, ''); };
+    if (mode === 'add') {
+      var name = String(el('alu_name').value || '').trim(); if (!name) { err.textContent = 'Enter his name.'; return; } if (!campus) { err.textContent = 'Choose the campus.'; return; }
+      busy = true; el('alu_go').disabled = true;
+      GS().withSuccessHandler(function (r) { done(r.already ? name + ' was already on the Alumni tab. His account is in step with it.' : r.staff ? name + ' is on the ' + campus + ' Alumni tab. He already has an account on staff, so the Alumni role was added to it. No second account was made.' : name + ' is on the ' + campus + ' Alumni tab and has an account. Set his password to let him sign in.'); }).withFailureHandler(bad).alAddPerson({ name: name, campus: campus, graduated: yr });
+    } else {
+      if (!who.stu && !campus) { err.textContent = 'Choose the campus.'; return; }
+      var as = who.stu ? '' : String((el('alu_as') || {}).value || '');
+      busy = true; el('alu_go').disabled = true;
+      GS().withSuccessHandler(function (r) { done(r.kind === 'student' ? (r.moved ? 'Moved to the ' + r.campus + ' Alumni tab. His account is now an alumni account.' : 'He was not on the roster, so he was added to the ' + r.campus + ' Alumni tab. His account is now an alumni account.') : r.listedAs ? 'Joined to ' + r.listedAs + ' on the ' + r.campus + ' Alumni tab. He holds the Alumni role on the account he has. No second account.' : 'Added to the ' + r.campus + ' Alumni tab. He now holds the Alumni role as well.'); }).withFailureHandler(bad).alMakeAlumni({ email: who.email, graduated: yr, campus: campus, listedAs: as });
+    }
+  }
+  window.ALU = { move: move, add: add, go: go, close: close };
+})();
+</script>
+<script>JTM.page(JTM.NUM['Roles & Users'], { open: function () { RLS.open(); } });</script>

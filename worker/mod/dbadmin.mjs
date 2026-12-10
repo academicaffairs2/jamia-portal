@@ -16,20 +16,35 @@ import { register, audit, bumpSettings } from '../core/api.mjs';
 import { TABLE_NOTES, safeName } from '../core/db.mjs';
 import { bumpRoles } from '../core/roles.mjs';
 
-const PAGE = 50, MAX_QUERY_ROWS = 500, EXPORT_CHUNK = 1000, IMPORT_CHUNK = 200;
+const PAGE = 50, MAX_QUERY_ROWS = 500, EXPORT_CHUNK = 1000, IMPORT_CHUNK = 200, BIG = 20000;
 /** What may be shown of a sealed table. */
 const SEALED_SHOW = { creds: ['user_id', 'must_change', 'failed', 'locked_until', 'updated_at'], sessions: ['user_id', 'created', 'expires', 'active_at'] };
 /** Tables whose changes mean the people or settings caches must be read again. */
 const ROLE_TABLES = { roles: 1, role_access: 1, role_features: 1, users: 1, user_roles: 1, campuses: 1 }, SET_TABLES = { settings: 1 };
 
-async function tableNames(c) {
-  const rows = await c.db.all(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%' ORDER BY name`);
-  return rows.map((r) => r.name).filter(safeName);
+/* The free plan allows 50 statements for one request, so the page never asks table by table: the names and columns of
+   every table come in ONE statement, and so do the line counts. */
+async function schema(c) {
+  if (c.dbSchema) return c.dbSchema;
+  const out = {}, order = [];
+  let rows;
+  try {
+    rows = await c.db.all(`SELECT m.name AS t, p.name AS name, p.type AS type, p."notnull" AS nn, p.dflt_value AS dflt, p.pk AS pk FROM sqlite_master m JOIN pragma_table_info(m.name) p
+      WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%' AND m.name NOT LIKE '_cf_%' AND m.name NOT LIKE 'd1_%' ORDER BY m.name, p.cid`);
+  } catch (e) {                                                         // a database that will not join against its own description: ask table by table instead
+    const names = (await c.db.all(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%' ORDER BY name`)).map((r) => r.name).filter(safeName);
+    rows = [];
+    for (const n of names.slice(0, 30)) (await c.db.all('PRAGMA table_info("' + n + '")')).forEach((r) => rows.push({ t: n, name: r.name, type: r.type, nn: r.notnull, dflt: r.dflt_value, pk: r.pk }));
+  }
+  rows.forEach((r) => {
+    if (!safeName(r.t) || !safeName(r.name)) return;
+    if (!out[r.t]) { out[r.t] = []; order.push(r.t); }
+    out[r.t].push({ name: r.name, type: String(r.type || '').toUpperCase(), notNull: !!r.nn, dflt: r.dflt, pk: r.pk });
+  });
+  return (c.dbSchema = { cols: out, names: order });
 }
-async function columnsOf(c, table) {
-  const rows = await c.db.all('PRAGMA table_info("' + table + '")');
-  return rows.map((r) => ({ name: r.name, type: String(r.type || '').toUpperCase(), notNull: !!r.notnull, dflt: r.dflt_value, pk: r.pk })).filter((x) => safeName(x.name));
-}
+async function tableNames(c) { return (await schema(c)).names; }
+async function columnsOf(c, table) { return (await schema(c)).cols[table] || []; }
 const guardOf = (table) => (TABLE_NOTES[table] || {}).guard || '';
 async function need(c, table) {
   const t = String(table || '');
@@ -57,14 +72,20 @@ function writable(t, what) {
   if (t.guard === 'secret' && what !== 'delete') fail('The "' + t.name + '" table is sealed. A line can be removed, but not added or changed.');
 }
 
-/** Every table: what it is for, how many lines, its columns. */
+/** Every table: what it is for, how many lines, its columns. A table past 20,000 lines is not counted line by line
+ *  (that would read every one of them): its highest line number is shown instead, marked as about. */
 async function dbTables(c) {
-  const names = await tableNames(c);
-  const counts = await c.db.batch(names.map((n) => c.db.st('SELECT COUNT(*) AS n FROM ' + q(n))));
+  const names = await tableNames(c), counts = {}, approx = {};
+  if (names.length) {
+    const top = (await c.db.one('SELECT ' + names.map((n, i) => '(SELECT MAX(rowid) FROM ' + q(n) + ') AS c' + i).join(', '))) || {};
+    const small = names.filter((n, i) => (top['c' + i] || 0) <= BIG);
+    names.forEach((n, i) => { if ((top['c' + i] || 0) > BIG) { counts[n] = top['c' + i]; approx[n] = true; } });
+    if (small.length) { const r = (await c.db.one('SELECT ' + small.map((n, i) => '(SELECT COUNT(*) FROM ' + q(n) + ') AS c' + i).join(', '))) || {}; small.forEach((n, i) => { counts[n] = r['c' + i] || 0; }); }
+  }
   const out = [];
-  for (let i = 0; i < names.length; i++) {
-    const n = names[i], t = { name: n, cols: await columnsOf(c, n), guard: guardOf(n) };
-    out.push({ name: n, about: (TABLE_NOTES[n] || {}).about || '', guard: t.guard, rows: ((counts[i].results || [])[0] || {}).n || 0, cols: shown(t).map((x) => ({ name: x.name, type: x.type, pk: x.pk, notNull: x.notNull })) });
+  for (const n of names) {
+    const t = { name: n, cols: await columnsOf(c, n), guard: guardOf(n) };
+    out.push({ name: n, about: (TABLE_NOTES[n] || {}).about || '', guard: t.guard, rows: counts[n] || 0, approx: !!approx[n], cols: shown(t).map((x) => ({ name: x.name, type: x.type, pk: x.pk, notNull: x.notNull })) });
   }
   return { tables: out, page: PAGE };
 }
@@ -84,12 +105,15 @@ async function dbRows(c, table, o) {
   const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
   const sort = names.indexOf(String(o.sort)) > -1 ? q(o.sort) : 'rowid', dir = o.dir === 'desc' ? 'DESC' : 'ASC';
   const page = Math.max(1, Math.floor(Number(o.page) || 1));
-  const [rows, total] = await c.db.batch([
+  const [rows, top] = await c.db.batch([
     c.db.st('SELECT rowid AS _id, ' + names.map(q).join(', ') + ' FROM ' + q(t.name) + w + ' ORDER BY ' + sort + ' ' + dir + ', rowid ASC LIMIT ' + PAGE + ' OFFSET ' + (page - 1) * PAGE, args),
-    c.db.st('SELECT COUNT(*) AS n FROM ' + q(t.name) + w, args)
+    c.db.st('SELECT MAX(rowid) AS n FROM ' + q(t.name))
   ]);
+  /* Counting reads every line, so a very large table is counted only when it has been narrowed; otherwise its highest line number stands in. */
+  const high = ((top.results || [])[0] || {}).n || 0, approx = high > BIG && !where.length;
+  const total = approx ? high : ((await c.db.one('SELECT COUNT(*) AS n FROM ' + q(t.name) + w, ...args)) || {}).n || 0;
   return { table: t.name, guard: t.guard, about: (TABLE_NOTES[t.name] || {}).about || '', cols: cols.map((x) => ({ name: x.name, type: x.type, pk: x.pk, notNull: x.notNull })),
-    rows: rows.results || [], total: ((total.results || [])[0] || {}).n || 0, page: page, size: PAGE };
+    rows: rows.results || [], total: total, approx: approx, page: page, size: PAGE };
 }
 async function rowAt(c, t, id) {
   const r = await c.db.one('SELECT rowid AS _id, * FROM ' + q(t.name) + ' WHERE rowid = ?1', Number(id));
@@ -228,13 +252,19 @@ async function dbImport(c, table, rows) {
   const t = await need(c, table); writable(t, 'insert');
   if (!Array.isArray(rows) || !rows.length) fail('There are no lines to add.');
   if (rows.length > IMPORT_CHUNK) fail('At most ' + IMPORT_CHUNK + ' lines at a time.');
-  const list = rows.map((r, n) => {
+  /* One statement for all the lines: they travel as one JSON text and SQLite unpacks them. A cell left out takes the
+     column's own starting value, exactly as it would in Add A Line. */
+  const used = {}, clean2 = rows.map((r, n) => {
     const keys = Object.keys(r || {}).filter((k) => r[k] !== '' && r[k] !== null && r[k] !== undefined);
     if (!keys.length) fail('Line ' + (n + 1) + ' is empty.');
-    const args = keys.map((k) => { const col = t.cols.filter((x) => x.name === k)[0]; if (!col) fail('Line ' + (n + 1) + ': there is no column called "' + clean(k, 40) + '" in ' + t.name + '.'); return coerce(col, r[k]); });
-    return c.db.st('INSERT INTO ' + q(t.name) + ' (' + keys.map(q).join(', ') + ') VALUES (' + keys.map((k, i) => '?' + (i + 1)).join(', ') + ')', args);
+    const o = {};
+    keys.forEach((k) => { const col = t.cols.filter((x) => x.name === k)[0]; if (!col) fail('Line ' + (n + 1) + ': there is no column called "' + clean(k, 40) + '" in ' + t.name + '.'); o[k] = coerce(col, r[k]); used[k] = col; });
+    return o;
   });
-  try { await c.db.batch(list); } catch (e) { fail('Nothing was added. ' + sqlWhy(e)); }
+  const cols = Object.keys(used);
+  const pick = cols.map((k) => { const d = used[k].dflt; return d === null || d === undefined ? `json_extract(value, '$.${k}')` : `COALESCE(json_extract(value, '$.${k}'), ${d})`; });
+  try { await c.db.run('INSERT INTO ' + q(t.name) + ' (' + cols.map(q).join(', ') + ') SELECT ' + pick.join(', ') + ' FROM json_each(?1)', JSON.stringify(clean2)); }
+  catch (e) { fail('Nothing was added. ' + sqlWhy(e)); }
   await audit(c, 'db.import', t.name, '', null, null, rows.length + ' line(s) added');
   await afterChange(c, t.name);
   return { ok: true, added: rows.length };

@@ -50,7 +50,7 @@ register({
   /** Who has a password, who must change it, who is locked out. */
   getCredentialSummary: { rule: ['Roles & Users', 'view'], run: async (c) => {
     const creds = {}; (await c.db.all('SELECT user_id, must_change, locked_until, updated_at FROM creds')).forEach((r) => { creds[r.user_id] = r; });
-    return { rows: (await allUsers(c)).map((u) => { const cr = creds[u.id]; return { email: u.email, name: u.name, active: u.active, username: u.username, hasPassword: !!cr, mustChange: !!(cr && cr.must_change),
+    return { loginsOn: true, googleOn: false, domain: '', rows: (await allUsers(c)).map((u) => { const cr = creds[u.id]; return { email: u.email, name: u.name, active: u.active, username: u.username, hasPassword: !!cr, mustChange: !!(cr && cr.must_change),
       locked: cr && cr.locked_until > c.now ? 'until ' + nowIso(cr.locked_until) : '' }; }) };
   } }
 });

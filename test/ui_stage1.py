@@ -80,7 +80,7 @@ async def main():
         await pg.click('[data-db-t=campuses]'); await wait(pg, "document.querySelector('.db-head h3').textContent === 'campuses'")
         async with pg.expect_download() as dl: await pg.click('[data-db=export]')
         d = await dl.value; path = await d.path(); text = open(path, encoding='utf-8-sig').read()
-        ok('a copy downloads as CSV', d.suggested_filename.startswith('campuses-') and text.splitlines()[0] == 'id,name,tz,sort,active' and len(text.splitlines()) == 5, text[:200])
+        ok('a copy downloads as CSV', d.suggested_filename.startswith('campuses-') and text.splitlines()[0] == 'id,name,tz,sort,active,number,id_next' and len(text.splitlines()) == 5, text[:200])
         # import
         open('/tmp/shots/in.csv', 'w').write('name,tz,sort\n"Dallas, TX",America/Chicago,60\nAustin,America/Chicago,70\n')
         await pg.set_input_files('#db_file', '/tmp/shots/in.csv'); await pg.wait_for_selector('#jtmAsk')

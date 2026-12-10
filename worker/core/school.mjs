@@ -7,7 +7,7 @@ export const portalTz = (c) => String((c.set || {})['Time Zone'] || 'America/Chi
 export const today = (c) => dayIn(portalTz(c), c.now);
 
 /* ------------------------------------------------------------------ years of the programme */
-export const JAMIA_GRADES = ['1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', 'Dora-e-Hadith'];
+export const JAMIA_GRADES = ['1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', 'Dora Tul Hadith'];
 /** The grade choices of a roster. Settings may replace the Jamia list ("Jamia Grades": names separated by |). */
 export function gradesOf(c, program) {
   if (/hifz/i.test(String(program))) return ['Hifz'];
@@ -25,11 +25,11 @@ export function gradeKey(g) {
 export const sameGrade = (a, b) => { const x = gradeKey(a), y = gradeKey(b); return !!x && x === y; };
 /** A sort key: 1st, 2nd ... then Dora, then Hifz, then anything else, then no grade. */
 export function gradeOrd(g) { const k = gradeKey(g); if (!k) return 99; if (k === 'dora') return 50; if (k === 'hifz') return 60; const m = /^g(\d+)$/.exec(k); return m ? Number(m[1]) : 70; }
-/** 1 to 5 for the numbered years, 6 for Dora-e-Hadith, 0 when it cannot be told. */
+/** 1 to 5 for the numbered years, 6 for Dora Tul Hadith, 0 when it cannot be told. */
 export function gradeLevel(g) { const k = gradeKey(g), m = /^g(\d+)$/.exec(k); return k === 'dora' ? 6 : (m && +m[1] >= 1 && +m[1] <= 5 ? +m[1] : 0); }
 /** How a class is called on the Islamic Studies pages: "1st Year", never "1st Grade". */
 export function yearName(g) {
-  const lv = gradeLevel(g); if (lv === 6) return 'Dora-e-Hadith'; if (!lv) return clean(g, 40);
+  const lv = gradeLevel(g); if (lv === 6) return 'Dora Tul Hadith'; if (!lv) return clean(g, 40);
   return lv + (lv === 1 ? 'st' : lv === 2 ? 'nd' : lv === 3 ? 'rd' : 'th') + ' Year';
 }
 /** 1st, 2nd ... by the number in front; anything without a number last. */

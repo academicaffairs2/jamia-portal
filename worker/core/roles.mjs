@@ -139,12 +139,12 @@ export async function roleData(c) {
   const ver = c.roleVer || '0';
   if (mem.data && mem.ver === ver) return mem.data;
   const [rs, acc, feat] = await c.db.batch([
-    c.db.st('SELECT id, name, level, campus, scope, programs, read_only, active, sort FROM roles ORDER BY sort, id'),
+    c.db.st('SELECT id, name, level, campus, scope, programs, read_only, active, sort, notes FROM roles ORDER BY sort, id'),
     c.db.st('SELECT role_id, tab, access FROM role_access'),
     c.db.st('SELECT role_id, feature, allowed FROM role_features')
   ]);
   const roles = (rs.results || []).map((r) => ({ id: r.id, role: r.name, level: Number(r.level) || 99, campus: r.campus || '', scope: SCOPES.indexOf(r.scope) > -1 ? r.scope : 'campus',
-    programs: String(r.programs || '').split(',').map((s) => s.trim()).filter((p) => PROGRAMS.indexOf(p) > -1), readOnly: !!r.read_only, active: !!r.active, order: r.sort }));
+    programs: String(r.programs || '').split(',').map((s) => s.trim()).filter((p) => PROGRAMS.indexOf(p) > -1), readOnly: !!r.read_only, active: !!r.active, order: r.sort, notes: r.notes || '' }));
   const byId = {}, byName = {}; roles.forEach((r) => { byId[r.id] = r; byName[r.role.toLowerCase()] = r; });
   const access = {}, features = {};
   (acc.results || []).forEach((a) => { const r = byId[a.role_id]; if (!r) return; (access[r.role.toLowerCase()] = access[r.role.toLowerCase()] || {})[a.tab] = a.access; });

@@ -5,6 +5,8 @@ import './mod/session.mjs';
 import './mod/dbadmin.mjs';
 import './mod/people.mjs';
 import './mod/students.mjs';
+import './mod/classes.mjs';
+import './mod/rolesadmin.mjs';
 
 export default {
   async fetch(req, env) {
