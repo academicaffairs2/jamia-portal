@@ -1,0 +1,239 @@
+<!-- THE ACTION CENTER. Carried over from the old portal by tools/port_action.py. -->
+<style>
+  .ac-card { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:.85rem 1rem; margin-bottom:.6rem; border-left:5px solid var(--line); display:flex; gap:.85rem; align-items:flex-start; }
+  .ac-card.p-high { border-left-color:var(--wait); } .ac-card.p-urgent { border-left-color:var(--bad); } .ac-card.p-over { border-left-color:var(--bad); background:var(--missbg); }
+  .ac-card.k-request { border-left-color:var(--accent); } .ac-card.k-request.p-over { border-left-color:var(--bad); }
+  .ac-ico { flex:none; width:38px; height:38px; border-radius:11px; display:grid; place-items:center; background:var(--soft); color:var(--mute); }
+  .ac-ico svg { width:19px; height:19px; }
+  .ac-b { flex:1; min-width:0; }
+  .ac-t { font-weight:700; overflow-wrap:anywhere; }
+  .ac-m { font-size:.78rem; color:var(--mute); display:flex; flex-wrap:wrap; gap:.15rem .6rem; margin-top:.1rem; }
+  .ac-body { margin-top:.4rem; white-space:pre-wrap; overflow-wrap:anywhere; font-size:.9rem; }
+  .ac-act { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.55rem; }
+  .ac-tag { display:inline-block; font-size:.68rem; font-weight:800; letter-spacing:.03em; padding:.1rem .5rem; border-radius:99px; background:var(--soft); }
+  .ac-tag.ov { background:color-mix(in srgb,var(--bad) 20%,transparent); color:var(--bad); }
+  .ac-tag.ur { background:color-mix(in srgb,var(--bad) 18%,transparent); color:var(--bad); }
+  .ac-tag.hi { background:color-mix(in srgb,var(--wait) 20%,transparent); color:var(--wait); }
+  .ac-tag.ok { background:color-mix(in srgb,var(--ok) 18%,transparent); color:var(--ok); }
+  .ac-chip { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; padding:.3rem .85rem; font-weight:600; font-size:.85rem; cursor:pointer; }
+  .ac-chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .ac-chip .n { opacity:.75; font-weight:700; }
+  .ac-empty { text-align:center; padding:2.6rem 1rem; background:var(--card); border:1px dashed var(--line); border-radius:14px; }
+  .ac-person { display:flex; align-items:center; gap:.5rem; padding:.4rem .2rem; border-top:1px solid var(--line); font-size:.9rem; }
+  .ac-rel { font-size:.66rem; font-weight:800; padding:.05rem .45rem; border-radius:99px; background:var(--soft); color:var(--mute); }
+</style>
+<div id="ac_root">
+  <div class="mb-3">
+    <div class="d-flex flex-wrap gap-2 align-items-center"><h2 class="mb-0 me-auto" style="font-size:1.5rem">Action Center</h2>
+      <button class="btn btn-outline-dark btn-sm" onclick="ACT.reload()">Refresh</button>
+      <button class="btn btn-dark btn-sm" onclick="ACT.compose()">+ New request</button></div>
+    <div id="ac_who" class="small mute mt-1"></div></div>
+  <div id="ac_chips" class="d-flex flex-wrap gap-2 mb-3"></div>
+  <div id="ac_body"><div class="skel"><i></i><i></i><i></i></div></div>
+</div>
+
+<div class="modal fade" id="ac_m" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title">New Request</h5></div>
+  <div class="modal-body">
+    <div id="ac_err" class="alert alert-danger py-2 small" hidden></div>
+    <div class="row g-3">
+      <div class="col-md-6"><label class="small fw-semibold">Send to</label>
+        <select id="ac_to" class="form-select" onchange="ACT.toChanged()"></select>
+        <div class="small mute mt-1">People you may write to, by rank. A role sends it to everyone holding that role.</div></div>
+      <div class="col-md-3"><label class="small fw-semibold">Due <span class="mute fw-normal">(optional)</span></label><input id="ac_due" type="date" min="2020-01-01" max="2100-12-31" class="form-control"></div>
+      <div class="col-md-3"><label class="small fw-semibold">Priority</label><select id="ac_pri" class="form-select"></select></div>
+    </div>
+    <div class="mt-3"><label class="small fw-semibold">Title</label><input id="ac_title" class="form-control" maxlength="200" placeholder="What needs doing"></div>
+    <div class="mt-2"><label class="small fw-semibold">Details</label><textarea id="ac_bodyf" class="form-control" rows="5" placeholder="Anything the person needs in order to act on this"></textarea></div>
+    <div id="ac_note" class="small mute mt-2"></div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-dark" onclick="ACT.cancel()">Cancel</button><button type="button" id="ac_go" class="btn btn-dark" onclick="ACT.send()">Send request</button></div>
+</div></div></div>
+
+<div class="modal fade" id="ac_r" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="ac_rt">Reply</h5></div>
+  <div class="modal-body">
+    <div id="ac_rerr" class="alert alert-danger py-2 small" hidden></div>
+    <div class="small mute mb-2" id="ac_rq"></div>
+    <label class="small fw-semibold">Note back to the sender <span class="mute fw-normal">(optional)</span></label>
+    <textarea id="ac_rbody" class="form-control" rows="4"></textarea>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-dark" onclick="ACT.closeReply()">Cancel</button><button type="button" id="ac_rgo" class="btn btn-dark" onclick="ACT.confirmReply()">Save</button></div>
+</div></div></div>
+
+<script>
+(function () {
+  var S = { D: null, view: 'inbox', loaded: false, busy: false, st: null, reply: null, newId: '', mc: null, mr: null };
+  function g(id) { return document.getElementById('ac_' + id); }
+  function e2(s) { return String(s == null ? '' : s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;'); }
+  function nice(k) { if (!k) return ''; var d = new Date(String(k).length > 10 ? String(k).replace(' ', 'T') : k + 'T00:00'); return isNaN(d) ? k : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+  var ICO = {
+    request: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    event: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    todo: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+    announcement: '<path d="M3 11l18-5v12L3 13v-2z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+    status: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+    problem: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>'
+  };
+  function ico(k) { return '<span class="ac-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (ICO[k] || ICO.event) + '</svg></span>'; }
+
+  function load(after, quiet) {
+    if (!quiet && !S.loaded) g('body').innerHTML = '<div class="skel"><i></i><i></i><i></i></div>';
+    GS().withSuccessHandler(function (d) { S.D = d; S.loaded = true; if (after) after(); })
+      .withFailureHandler(function (e) { g('body').innerHTML = '<div class="ac-card"><div class="ac-b text-danger">' + e2(e.message) + '</div></div>'; }).getActionCenter({ days: 7 });
+  }
+  function openPage() { if (S.loaded) draw(); load(draw); loadStatus(); }
+  function warmPage() { if (!S.loaded) load(function () {}, true); }
+  function reload() { S.st = null; load(draw); loadStatus(); }
+  function loadStatus() {
+    GS().withSuccessHandler(function (r) { var gone = S.gone || {}; if (r && r.rows) r.rows = r.rows.filter(function (x) { return !gone[x.key]; }); S.st = r; if (S.loaded) draw(); }).withFailureHandler(function () { S.st = { rows: [] }; }).getActionStatus();
+  }
+  function setView(v) { S.view = v; draw(); }
+
+  function draw() { try { drawInner(); } catch (e) { g('body').innerHTML = '<div class="text-danger">The list could not be drawn: ' + e2(e.message) + '</div>'; } }
+  function drawInner() {
+    var D = S.D; if (!D) return;
+    var me = D.me || {};
+    g('who').innerHTML = D.unknown ? '<span class="text-danger">You are not on the people list yet, so there is nothing addressed to you. Ask your Principal. They will escalate it and get it taken care of.</span>'
+      : 'Signed in as <b>' + e2(me.name || me.email || 'owner') + '</b>' + (me.roles && me.roles.length ? ' &middot; ' + e2(me.roles.join(', ')) : '') + (me.previewing ? ' &middot; <b>previewing</b>' : '');
+    var st = (S.st && S.st.rows) || [], c = D.counts || {};
+    var tabs = [['inbox', 'For Me', (c.inbox || 0) + st.length], ['sent', 'Sent', c.sent || 0], ['team', 'My Team', c.team || 0], ['done', 'Answered', c.done || 0]];
+    if (!(D.teamPeople || []).length && !(c.team || 0)) tabs = tabs.filter(function (t) { return t[0] !== 'team'; });
+    g('chips').innerHTML = tabs.map(function (t) {
+      return '<button class="ac-chip' + (S.view === t[0] ? ' on' : '') + '" data-v="' + t[0] + '" onclick="ACT.view(this.dataset.v)">' + t[1] + ' <span class="n">' + t[2] + '</span></button>';
+    }).join('');
+
+    var html = '';
+    if (S.view === 'inbox') {
+      var auto = st.map(function (r) {                                  // built on the server; an older server sent bare monitor rows
+        return r.title ? r : { key: r.key, kind: 'status', title: r.monitor + ' not submitted - ' + r.campus, body: r.detail, when: '', priority: 'High', source: 'Campus status', overdue: true };
+      });
+      var list = auto.concat(D.items || []);
+      html = list.length ? list.map(card).join('') : empty('Nothing needs you right now', 'Reminders from the Planner, the daily to-do list and announcements appear here, with any requests sent to you and any missing attendance at your campus.');
+    } else if (S.view === 'sent') {
+      html = (D.sent || []).length ? (D.sent || []).map(card).join('') : empty('You have not sent any requests', 'Use New request to ask someone for something, or to leave yourself a reminder.');
+    } else if (S.view === 'team') {
+      var people = D.teamPeople || [];
+      html = '<div class="ac-card" style="display:block"><div class="ac-t mb-1">Your Team</div>' +
+        (people.length ? people.map(function (p) { return '<div class="ac-person"><span class="ac-rel">' + e2(String(p.roles[0] || '').split('(')[0].trim()) + '</span><b>' + e2(p.name) + '</b><span class="mute small">' + e2(p.email) + '</span></div>'; }).join('')
+          : '<div class="mute small">Nobody is on your team yet.</div>') + '</div>' +
+        ((D.team || []).length ? (D.team || []).map(card).join('') : empty('No open requests in your team', 'Requests sent to or by the people above show here, so you can see what is outstanding without asking.'));
+    } else {
+      html = (D.done || []).length ? (D.done || []).map(card).join('') : empty('Nothing answered yet', 'Requests you have marked Done, Acknowledged or Declined are kept here.');
+    }
+    g('body').innerHTML = html;
+  }
+  function empty(t, m) { return '<div class="ac-empty"><h5 class="serif mb-1">' + e2(t) + '</h5><div class="mute">' + e2(m) + '</div></div>'; }
+  function card(x) {
+    var cls = 'ac-card k-' + x.kind + (x.overdue ? ' p-over' : x.priority === 'Urgent' ? ' p-urgent' : x.priority === 'High' ? ' p-high' : '');
+    var tags = [];
+    if (x.overdue) tags.push('<span class="ac-tag ov">Overdue</span>');
+    if (x.priority === 'Urgent') tags.push('<span class="ac-tag ur">Urgent</span>');
+    else if (x.priority === 'High' && !x.overdue) tags.push('<span class="ac-tag hi">High</span>');
+    if (x.status && x.status !== 'Open') tags.push('<span class="ac-tag' + (x.status === 'Done' ? ' ok' : '') + '">' + e2(x.status) + '</span>');
+    var meta = [];
+    if (x.source) meta.push(e2(x.source));
+    if (x.kind === 'request') {
+      if (x.mineSent || S.view === 'team') meta.push('To ' + e2(x.toName || x.to));
+      else meta.push('From ' + e2(x.fromName || x.from));
+      if (x.who) meta.push(e2(x.who));
+    }
+    if (x.due) meta.push('Due ' + e2(nice(x.due)));
+    else if (x.when) meta.push(e2(nice(x.when)));
+    if (x.category) meta.push(e2(x.category));
+    var acts = '';
+    if (x.kind === 'request' && (x.can || []).length) {
+      acts = (x.can || []).map(function (s) {
+        var lbl = s === 'Acknowledged' ? 'Acknowledge' : s === 'Done' ? 'Mark done' : s === 'Declined' ? 'Decline' : 'Cancel';
+        var k = s === 'Done' ? 'btn-dark' : s === 'Declined' || s === 'Cancelled' ? 'btn-outline-danger' : 'btn-outline-dark';
+        return '<button type="button" class="btn btn-sm ' + k + '" data-id="' + e2(x.id) + '" data-s="' + s + '" onclick="ACT.reply(this.dataset.id,this.dataset.s)">' + lbl + '</button>';
+      }).join(' ');
+    } else if (x.kind !== 'request' && x.kind !== 'problem') {
+      acts = '<button type="button" class="btn btn-sm btn-outline-dark" data-k="' + e2(x.key) + '" onclick="ACT.dismiss(this.dataset.k)">Dismiss</button>';
+    }
+    if (x.kind === 'request' && x.status && x.status !== 'Open' && x.status !== 'Acknowledged' && (S.view === 'done' || x.mineSent)) {
+      acts += (acts ? ' ' : '') + '<button type="button" class="btn btn-sm btn-outline-secondary" data-k="' + e2(x.key) + '" onclick="ACT.dismiss(this.dataset.k)" title="Take this answered card off your list. The request itself is kept.">Remove</button>';
+    }
+    return '<div class="' + cls + '">' + ico(x.kind) + '<div class="ac-b"><div class="ac-t">' + e2(x.title) + ' ' + tags.join(' ') + '</div>' +
+      (meta.length ? '<div class="ac-m"><span>' + meta.join('</span><span>') + '</span></div>' : '') +
+      (x.body ? '<div class="ac-body">' + e2(x.body) + '</div>' : '') +
+      (x.response ? '<div class="ac-body"><b>Reply:</b> ' + e2(x.response) + '</div>' : '') +
+      (acts ? '<div class="ac-act">' + acts + '</div>' : '') + '</div></div>';
+  }
+
+  /* ---- sending ---- */
+  function compose() {
+    var D = S.D; if (!D) return load(function () { compose(); });
+    if (D.unknown) return window.toast('You are not on the people list yet. Ask your Principal. They will escalate it and get it taken care of.', true);
+    S.newId = 'r' + Date.now() + String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+    var opts = '<option value="self">Myself (a reminder)</option>';
+    var rel = { above: 'People I Report To', peer: 'Alongside Me', below: 'My Team' };
+    ['above', 'peer', 'below'].forEach(function (r) {
+      var grp = (D.people || []).filter(function (p) { return p.rel === r; });
+      if (grp.length) opts += '<optgroup label="' + rel[r] + '">' + grp.map(function (p) { return '<option value="u:' + e2(p.email) + '">' + e2(p.name) + '</option>'; }).join('') + '</optgroup>';
+    });
+    if ((D.roles || []).length) opts += '<optgroup label="Everyone holding a role">' + (D.roles || []).map(function (r) { return '<option value="r:' + e2(r) + '">' + e2(r) + '</option>'; }).join('') + '</optgroup>';
+    g('to').innerHTML = opts;
+    g('pri').innerHTML = (D.priorities || ['Normal']).map(function (p) { return '<option>' + e2(p) + '</option>'; }).join('');
+    g('title').value = ''; g('bodyf').value = ''; g('due').value = ''; g('err').hidden = true;
+    S.busy = false; g('go').disabled = false; toChanged();
+    if (!S.mc) S.mc = new bootstrap.Modal(g('m'), { backdrop: 'static', keyboard: false });
+    S.mc.show(); setTimeout(function () { g('title').focus(); }, 250);
+  }
+  function toChanged() {
+    var v = g('to').value || '';
+    g('note').textContent = v === 'self' ? 'This will sit in your own For me list until you mark it done.'
+      : v.indexOf('r:') === 0 ? 'Everyone who holds this role sees it, and any one of them can answer it.'
+      : 'Only this person sees it. You will see the answer under Sent.';
+  }
+  function err(m) { g('err').textContent = m; g('err').hidden = false; }
+  function cancel() { if (S.mc) S.mc.hide(); }
+  function send() {
+    if (S.busy) return;
+    var D = S.D, v = g('to').value || '', q = { id: S.newId, title: g('title').value.trim(), body: g('bodyf').value.trim(), due: g('due').value, priority: g('pri').value, to: '', toRole: '' };
+    if (!q.title) { err('Give the request a title.'); return g('title').focus(); }
+    if (v === 'self') q.to = (D.me && D.me.email) || '';
+    else if (v.indexOf('u:') === 0) q.to = v.slice(2);
+    else if (v.indexOf('r:') === 0) q.toRole = v.slice(2);
+    else return err('Choose who this is for.');
+    g('err').hidden = true; S.busy = true; g('go').disabled = true;
+    GS().withSuccessHandler(function () { S.busy = false; g('go').disabled = false; S.mc.hide(); window.toast('Request sent'); S.view = v === 'self' ? 'inbox' : 'sent'; load(function () { draw(); badge(); }); })
+      .withFailureHandler(function (e) { S.busy = false; g('go').disabled = false; err(e.message); }).sendRequest(q);
+  }
+  /* ---- answering ---- */
+  function reply(id, status) {
+    var x = ((S.D && S.D.items) || []).concat((S.D && S.D.sent) || []).filter(function (c) { return c.id === id; })[0];
+    S.reply = { id: id, status: status };
+    g('rt').textContent = status === 'Done' ? 'Mark Done' : status === 'Declined' ? 'Decline Request' : status === 'Cancelled' ? 'Cancel Request' : 'Acknowledge';
+    g('rq').textContent = x ? x.title : '';
+    g('rbody').value = ''; g('rerr').hidden = true; g('rgo').disabled = false;
+    g('rgo').textContent = status === 'Cancelled' ? 'Cancel it' : 'Save';
+    if (!S.mr) S.mr = new bootstrap.Modal(g('r'), { backdrop: 'static', keyboard: false });
+    S.mr.show();
+  }
+  function closeReply() { if (S.mr) S.mr.hide(); S.reply = null; }
+  function confirmReply() {
+    if (!S.reply) return;
+    g('rgo').disabled = true;
+    GS().withSuccessHandler(function () { S.mr.hide(); window.toast('Saved'); S.reply = null; load(function () { draw(); badge(); }); })
+      .withFailureHandler(function (e) { g('rgo').disabled = false; g('rerr').textContent = e.message; g('rerr').hidden = false; }).updateRequest(S.reply.id, S.reply.status, g('rbody').value.trim());
+  }
+  function dismiss(key) {
+    var D = S.D;
+    if (D) {
+      D.items = (D.items || []).filter(function (x) { return x.key !== key; }); if (D.counts) D.counts.inbox = (D.items || []).length;
+      D.done = (D.done || []).filter(function (x) { return x.key !== key; }); if (D.counts) D.counts.done = (D.done || []).length;
+      D.sent = (D.sent || []).filter(function (x) { return x.key !== key; });
+    }
+    (S.gone = S.gone || {})[key] = 1;                                   // a reply already on its way cannot bring it back
+    if (S.st) S.st.rows = (S.st.rows || []).filter(function (r) { return r.key !== key; });
+    draw();
+    GS().withSuccessHandler(badge).withFailureHandler(function (e) { window.toast(e.message, true); load(draw); }).markNotice(key, true);
+  }
+  function badge() { if (window.navBadges) navBadges(); }          // one call refreshes the circle on every tab
+  window.ACT = { open: openPage, warm: warmPage, badge: badge, reload: reload, view: setView, compose: compose, cancel: cancel, send: send, toChanged: toChanged,
+    reply: reply, closeReply: closeReply, confirmReply: confirmReply, dismiss: dismiss };
+  setInterval(function () { var pg = document.getElementById('pg12'); if (pg && !pg.hidden && !document.hidden && !(g('m') && g('m').classList.contains('show'))) { load(draw, true); loadStatus(); } }, 90000);
+})();
+</script>
+<script>JTM.page(JTM.NUM['Action Center'], { open: ACT.open, warm: ACT.warm });</script>

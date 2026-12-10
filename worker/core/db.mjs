@@ -140,6 +140,15 @@ export const MIGRATIONS = [
     `CREATE INDEX todo_archive_user ON todo_archive(user_id)`,
     `CREATE TABLE announcements (id TEXT PRIMARY KEY, title TEXT NOT NULL, message TEXT NOT NULL DEFAULT '', campuses TEXT NOT NULL DEFAULT 'ALL', grades TEXT NOT NULL DEFAULT 'ALL', deadline TEXT NOT NULL DEFAULT '',
        dates TEXT NOT NULL DEFAULT '', posted TEXT NOT NULL, updated TEXT NOT NULL DEFAULT '', by_id INTEGER NOT NULL DEFAULT 0, also TEXT NOT NULL DEFAULT '', audience TEXT NOT NULL DEFAULT '')`
+  ] },
+  { v: 6, sql: [
+    // the Action Center: requests between people, what each person dismissed, and attendance that was never entered
+    `CREATE TABLE requests (id TEXT PRIMARY KEY, created TEXT NOT NULL, from_id INTEGER NOT NULL, to_id INTEGER NOT NULL DEFAULT 0, to_role TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
+       due TEXT NOT NULL DEFAULT '', priority TEXT NOT NULL DEFAULT 'Normal', status TEXT NOT NULL DEFAULT 'Open', updated TEXT NOT NULL DEFAULT '', closed_by INTEGER NOT NULL DEFAULT 0, response TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX requests_to ON requests(to_id)`,
+    `CREATE INDEX requests_from ON requests(from_id)`,
+    `CREATE TABLE notice_read (user_id INTEGER NOT NULL, key TEXT NOT NULL, read_at TEXT NOT NULL, PRIMARY KEY (user_id, key))`,
+    `CREATE TABLE missed_log (id INTEGER PRIMARY KEY, logged_at TEXT NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, monitor TEXT NOT NULL, day TEXT NOT NULL, UNIQUE (campus, monitor, day))`
   ] }
 ];
 
@@ -192,6 +201,9 @@ export const TABLE_NOTES = {
   todos: { about: 'Planner: each person\'s to-do list.' },
   todo_archive: { about: 'Planner: to-dos a person cleared away after finishing them.', guard: 'log' },
   announcements: { about: 'Announcements. Each one also has its own Planner entries (events whose id starts an_ and then its id).' },
+  requests: { about: 'Action Center: requests sent from one person to another, or to everyone holding a role. to_id 0 means it went to a role.' },
+  notice_read: { about: 'Action Center: the reminders and closed requests each person dismissed.', guard: 'system' },
+  missed_log: { about: 'Campus Status: attendance that was due, was never entered, and is now more than a month old.', guard: 'log' },
   gb_log: { about: 'Gradebook: every mark that was changed after it was first entered, and every column removed.', guard: 'log' },
   gb_history: { about: 'Gradebook: each student\'s overall result week by week, for the trend line.', guard: 'system' }
 };

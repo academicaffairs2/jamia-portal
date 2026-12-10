@@ -18,7 +18,7 @@ import { today } from '../core/school.mjs';
 
 /** What each person sets for themselves. */
 export const PERSONAL_KEYS = ['Default View', 'Week Starts On', 'Refresh Seconds', 'Event Style', 'Max Events Per Day', 'Priority Order', 'Holiday Color', 'Show Holidays',
-  'Category Colors', 'Extra Categories', 'Frame Height', 'Islamic Hidden'];
+  'Category Colors', 'Extra Categories', 'Frame Height', 'Islamic Hidden', 'Campus Order'];
 export const DEFAULTS = { 'Event Style': 'Comfortable', 'Max Events Per Day': 'All', 'Priority Categories': 'Urgent, Deadline', 'Holiday Color': '#b45309', 'Show Holidays': 'Yes', 'Priority Order': '',
   'Default View': 'Month', 'Week Starts On': 'Sunday', 'Refresh Seconds': 60, 'Digest Hour': 7, 'Your Time Zone': 'America/Chicago' };
 /** Institution settings that have a box on the Settings page. */

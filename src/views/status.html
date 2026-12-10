@@ -1,0 +1,41 @@
+<!-- CAMPUS STATUS: for every campus, what was due today and whether it is in. The server works it out afresh on each look. -->
+<div id="kpis" class="kpis"></div>
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  <h2 class="mb-0 me-auto" style="font-size:1.35rem">Campus Status</h2>
+  <span id="st_note" class="small mute"></span>
+  <button type="button" class="btn btn-outline-dark btn-sm" onclick="STS.load(true)">Refresh</button>
+</div>
+<div id="grid" class="row g-3"></div>
+<script>
+(function () {
+  var LABEL = { OK: 'Submitted', PENDING: 'Pending', MISSING: 'Missing', OFF: 'Not due' }, sorter = null, timer = null, last = null;
+  var h = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  function draw(d) {
+    if (!d) return; last = d; d.items = d.items || []; d.order = d.order || [];
+    window.STAT = d.items;                                               // the Planner's day panel says how many are missing
+    var by = {}; d.items.forEach(function (i) { (by[i.campus] = by[i.campus] || []).push(i); });
+    var pos = function (n) { var x = d.order.indexOf(n); return x < 0 ? 99 : x; }, names = Object.keys(by).sort(function (a, b) { return pos(a) - pos(b); }), n = function (s) { return d.items.filter(function (i) { return i.status === s; }).length; };
+    $('kpis').innerHTML = [['OK', 'Submitted', '--ok'], ['PENDING', 'Pending', '--wait'], ['MISSING', 'Missing', '--bad']].map(function (k) { return '<div class="kpi" style="--k:var(' + k[2] + ')"><div class="kn">' + n(k[0]) + '</div><div class="kl">' + k[1] + '</div></div>'; }).join('');
+    var u = $('upd'); if (u) { u.textContent = 'Status as of ' + new Date(+d.at || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); u.title = 'Worked out from what has been entered, each time this page is opened or refreshed.'; }
+    $('st_note').textContent = 'Attendance is due by ' + (d.deadline || '10:00 PM') + ', each campus by its own clock.';
+    $('grid').innerHTML = names.map(function (c) {
+      var L = by[c], sched = L.filter(function (i) { return i.status !== 'OFF'; }), ok = sched.filter(function (i) { return i.status === 'OK'; }).length;
+      return '<div class="col-md-6 col-xxl-4" data-n="' + h(c) + '"><div class="campus"><div class="chead"><div><div class="cname">' + h(c) + '</div><div class="csub">' + (sched.length ? ok + ' of ' + sched.length + ' submitted' : 'Nothing due today') + '</div></div>' +
+        (d.tools === false ? '' : '<span class="handle" title="Drag to reorder"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>') + '</div>' +
+        '<div class="cbar"><i style="width:' + (sched.length ? ok / sched.length * 100 : 0) + '%"></i></div>' +
+        L.map(function (i) { return '<div class="mrow ' + i.status + '"><span class="dot"></span><div class="mname">' + h(i.monitor) + '<small>' + (i.deadline ? 'Due ' + h(i.deadline) + ' &middot; ' : '') + h(i.detail) + '</small></div><span class="pill">' + LABEL[i.status] + '</span></div>'; }).join('') + '</div></div>';
+    }).join('') || '<p class="text-secondary">No campus with a roster is on your list yet.</p>';
+    if (!sorter && d.tools !== false && window.Sortable) sorter = Sortable.create($('grid'), { handle: '.handle', animation: 150, ghostClass: 'sortable-ghost', onEnd: function () { api('saveOrder', [].map.call($('grid').children, function (x) { return x.dataset.n; })).catch(function () {}); } });
+    if (window.renderToday) { try { renderToday(); } catch (e) {} }
+  }
+  function load(loud) {
+    var go = function () { return api('getDashboard').then(draw); };
+    (loud ? go() : window.quietly(go)).catch(function (e) { if (loud || !last) $('grid').innerHTML = '<p class="text-danger">' + h(e.message) + '</p>'; });
+  }
+  window.STS = { load: load };
+  JTM.page(JTM.NUM['Campus Status'], {
+    open: function () { load(!last); if (!timer) timer = setInterval(function () { if (!$('pg1').hidden && !document.hidden && window.SIGNED_IN) load(false); }, 60000); },
+    warm: function () { load(false); }
+  });
+})();
+</script>

@@ -115,15 +115,26 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
     "1st Year" for Islamic Studies classes; rosters keep "1st Grade" ... "Dora Tul Hadith".
   * Old pages use confirm(); browser walks accept dialogs with pg.on('dialog', ...).
 
+  DONE SINCE (10 Dec, later): Stage 3 page side (islamic.html, attendance.html with window.PER, gradebook.html inside Islamic
+    Studies: shell.js VIEW/NEEDS/JTM.gbInside/JTM.reroute). Stage 4: programs.mjs (Academic Coursework + Personal Development
+    attendance: pg_days/pg_marks/pg_changes), conduct.mjs, evals.mjs, one page file programs.html drawing pages 5, 6, 7
+    (VIEW { lib }). Stage 5 so far: planner.mjs + planner.html (FullCalendar and rrule vendored, shell.js SCRIPTS),
+    announcements.mjs + announcements.html, status.mjs + status.html (Campus Status worked out live; missed days 30-day
+    rule; missed_log by the hourly job; automatic notices), action.mjs + action.html (requests, reminders, peekWork, badges).
+  DECISIONS MADE ON THE WAY (to tell the user at the end):
+    - Expected days follow the old portal's Monitors tab (read 10 Dec): Academic Coursework Mon-Thu; Dars/Tilawat (schedule and
+      attendance) Mon-Thu; Madani Muzakara Mon-Thu; Weekly Ijtima Fri; Weekly Risala Thu; Neik Amaal and Qafila last day of the
+      month; deadline 10:00 PM; Conduct on the 3rd and 17th by 9:00 PM. The campus scripts' own statistics said Muzakara
+      Mon-Wed and Risala Wed. Settings key "Attendance Days" (JSON) changes any of them; "Status Deadline", "Conduct
+      Deadline", "Class Days" (Mon-Fri) likewise. A Settings card for these is still to build.
+    - Conduct: one line per student per half-month (scoring the same half again replaces it, whatever the date).
+    - Evaluations: staff only; year August to July; kept as lines, not .txt files.
+    - No email: notices live in the Action Center. "Check and send alerts now" and "Send test email" are gone.
+    - Planner: no monthly archive (every month stays); announcements keep the wording Grades.
+    - Old "Morning Attendance" monitors were switched off in the old portal, so they are not carried over.
   STILL TO DO, in order:
-  Stage 2 leftovers: the Settings PAGE (SettingsView: sections, categories, holidays card, excused days, Classes card,
-    auto-notify card) once the Planner exists; ID card maker on the Rosters page (old code: /mnt/user-data/outputs/rosters/
-    ids_Houston_Code.gs, ID_CARD_HTML_); the year-end and alumni parts inside roles.html still speak of sheets (Stage 6).
-  Stage 3 Islamic Studies: subjects and books (Islamic.gs getIslamic/saveCurriculum/copyCurriculum/addSubject/deleteSubject),
-    NATIVE class attendance (new page part, replaces PeriodsView and the Period Attendance app: tables att_days, att_marks,
-    att_changes; statuses Present, Tardy (time), Absent (reason), Excused (reason); a resubmission overwrites and logs the
-    change), assignments, the Gradebook (Gradebook.gs 1184 lines, GradebookView 926).
-  Stage 4 Academic Coursework, Personal Development, Behavior & Conduct as native forms (old: SystemView + campus scripts in
-    /mnt/user-data/outputs/campus). Stage 5 Campus Status, notices, Action Center, Planner, Announcements, Settings page.
+  Settings PAGE (port SettingsView: sections, categories, holidays card, excused days, Classes card, auto-notify card, Gradebook
+    set-up mount, plus a Developer card for Attendance Days / deadlines); ID card maker on Rosters; year-end and alumni parts
+    inside roles.html still speak of sheets (Stage 6).
   Stage 6 reports, tiers, exam scores, year-end close, Alumni. Stage 7 Resource Center, Progress Reports, Help Center,
     import from the old portal. Stage 8 whole-product check, limits, README, publish.

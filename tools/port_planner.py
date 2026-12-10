@@ -20,6 +20,9 @@ rep("if (!d) return $('planErr').textContent = 'Could not load planner data. Che
 rep("function refreshPlanner(force) {   // re-reads the spreadsheet so edits made there show up here", "function refreshPlanner(force) {   // reads the planner again, so changes made elsewhere show up here")
 rep("  function saveHistory() { GS().withSuccessHandler(alert).withFailureHandler(e => alert(e.message)).archiveNow(); }\n", "")
 rep("Holidays come from the Holidays tab of your settings sheet. Events and tasks on these days still show as normal.", "Holidays are kept in Settings, Holidays. Entries and tasks on these days still show as normal.")
+# the line about campus status is only for people who have that page
+rep("$('tAlerts').innerHTML = !today ? '<span class=\"mute\">Campus status is live for today only.</span>' : !st.length ? '<span class=\"mute\">Campus status loading...</span>' : miss.length",
+    "const noStatus = !$('b1') || $('b1').hidden; $('tAlerts').hidden = noStatus;\n    $('tAlerts').innerHTML = noStatus ? '' : !today ? '<span class=\"mute\">Campus status is live for today only.</span>' : !window.STAT ? '<span class=\"mute\">Campus status loading...</span>' : !st.length ? '<span class=\"mute\">Nothing is watched for your campuses yet.</span>' : miss.length")
 rep("function drawHolidays() {   // from the Holidays tab; shown", "function drawHolidays() {   // from the holidays list (Settings); shown")
 rep("managed in the Settings sheet", "managed in Settings") if "managed in the Settings sheet" in s else None
 rep('<button class="btn btn-link btn-sm p-0" onclick="tdClear()">Clear completed (saved to Todo Archive)</button>', '<button class="btn btn-link btn-sm p-0" onclick="tdClear()">Clear Completed</button>')

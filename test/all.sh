@@ -1,7 +1,8 @@
 #!/bin/sh
 # Every check, each on a clean local copy. sh test/all.sh  (add "ui" to run the browser walks as well)
+# A test that stops before its last line is reported as STOPPED, so a crash can never look like a pass.
 cd "$(dirname "$0")/.."
-fail=0
-node test/calc.mjs 2>&1 | grep -E "passed|FAIL" || fail=1
-for t in test/api*.mjs; do sh test/serve.sh > /dev/null || { echo "server did not start"; exit 1; }; node "$t" 2>&1 | grep -E "passed|FAIL" || fail=1; done
-if [ "$1" = "ui" ]; then for t in test/ui_*.py; do case "$t" in *ui_lib.py) continue;; esac; sh test/serve.sh > /dev/null; python3 "$t" 2>&1 | grep -E "passed|FAIL|Error|Exception" | cut -c1-300; done; fi
+run() { out=$("$@" 2>&1); echo "$out" | grep -E "FAIL" | cut -c1-300; echo "$out" | grep -E "[0-9]+ passed, [0-9]+ failed" || { echo "STOPPED: $*"; echo "$out" | grep -E "Error|Exception" | head -3 | cut -c1-300; }; }
+run node test/calc.mjs
+for t in test/api*.mjs; do sh test/serve.sh > /dev/null || { echo "server did not start"; exit 1; }; run node "$t"; done
+if [ "$1" = "ui" ]; then for t in test/ui_*.py; do case "$t" in *ui_lib.py) continue;; esac; sh test/serve.sh > /dev/null; run python3 "$t"; done; fi

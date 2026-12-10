@@ -98,7 +98,34 @@ export async function visibleEvents(c, me, myId) {
   const rows = await c.db.all('SELECT * FROM events WHERE owner_id = ?1 OR owner_id = 0', myId || -1);
   return rows.filter((e) => (e.owner_id ? true : (myId && e.by_id === myId) || (sharedOk && audienceOk(e.audience, me))));
 }
-const MANAGED = '(Managed in the Announcements tab. Edit or delete it there.)';
+/* Does a repeating entry fall on a day? The same reading of the repeat rule the calendar on the page makes. dayMs, startMs: UTC midnight. */
+function dayHit(m, startMs, dayMs) {
+  if (dayMs < startMs) return false;
+  const d = new Date(dayMs), s = new Date(startMs), n = +m.INTERVAL || 1, DOW = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+  if (m.UNTIL && dayMs > Date.UTC(+m.UNTIL.slice(0, 4), +m.UNTIL.slice(4, 6) - 1, +m.UNTIL.slice(6, 8))) return false;
+  const days = Math.round((dayMs - startMs) / 864e5), dom = d.getUTCDate(), dim = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  const mdiff = (d.getUTCFullYear() - s.getUTCFullYear()) * 12 + d.getUTCMonth() - s.getUTCMonth();
+  const by = (m.BYDAY || '').split(',').filter(Boolean), bmd = (m.BYMONTHDAY || '').split(',').filter(Boolean).map(Number);
+  const byHit = by.some((x) => { const g = x.match(/^(-?\d+)?([A-Z]{2})$/); if (!g || g[2] !== DOW[d.getUTCDay()]) return false; if (!g[1]) return true; const k = +g[1]; return k > 0 ? Math.ceil(dom / 7) === k : Math.floor((dim - dom) / 7) + 1 === -k; });
+  if (m.FREQ === 'DAILY') return days % n === 0;
+  if (m.FREQ === 'WEEKLY') return Math.floor((days + s.getUTCDay()) / 7) % n === 0 && (by.length ? byHit : d.getUTCDay() === s.getUTCDay());
+  if (m.FREQ === 'MONTHLY') { if (mdiff % n) return false; if (bmd.length) return bmd.some((k) => (k > 0 ? dom === k : dom === dim + k + 1)); return by.length ? byHit : dom === s.getUTCDate(); }
+  if (m.FREQ === 'YEARLY') return (d.getUTCFullYear() - s.getUTCFullYear()) % n === 0 && d.getUTCMonth() === s.getUTCMonth() && dom === s.getUTCDate();
+  return false;
+}
+/** e: an events line. day: 'yyyy-mm-dd'. */
+export function occursOn(e, day) {
+  const s = String(e.start || '').slice(0, 10); if (!s) return false;
+  const ms = (k) => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)), end = String(e.end || '').slice(0, 10);
+  if (!e.rrule) return end && end > s ? (e.all_day ? s <= day && day < end : s <= day && day <= end) : s === day;
+  if (String(e.exceptions || '').split(',').filter(Boolean).some((x) => x.slice(0, 10) === day)) return false;
+  const m = {}; String(e.rrule).split(';').filter(Boolean).forEach((x) => { const p = x.split('='); m[p[0]] = p[1]; });
+  const startMs = ms(s), dayMs = ms(day);
+  if (!m.COUNT) return dayHit(m, startMs, dayMs);
+  let n = 0; for (let t = startMs; t <= dayMs && n <= +m.COUNT; t += 864e5) if (dayHit(m, startMs, t) && ++n > +m.COUNT) return false;
+  return dayHit(m, startMs, dayMs);
+}
+export const MANAGED = '(Managed in the Announcements tab. Edit or delete it there.)';
 
 async function getPlanner(c) {
   const me = await whoIs(c), cfg = await cfgFor(c), myId = await viewedId(c, me), names = await userNames(c), may = await changeTest(c), canShare = hasFeature(me, 'planner.editShared');

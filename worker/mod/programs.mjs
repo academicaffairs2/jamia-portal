@@ -24,13 +24,15 @@ const CODE = { Present: 'P', Tardy: 'T', Absent: 'A', Excused: 'E' }, WORD = { P
 const describe = (status, note) => WORD[status] + (note ? ' (' + (status === 'T' ? 'arrived ' : '') + note + ')' : '');
 const MON_THU = [1, 2, 3, 4];
 /** days: the weekdays a kind is expected on (0 Sunday). lastDay: expected on the last day of the month instead.
- *  sessions: [name, { days | lastDay, weight }]. weight: how much one sitting counts toward "expected" and "filled". */
+ *  sessions: [name, { days | lastDay, weight }]. weight: how much one sitting counts toward "expected" and "filled".
+ *  The days below are the ones Campus Status watched in the old portal. The Developer can change any of them without a new
+ *  version: Settings key "Attendance Days", for example  {"muzakara":"Mon-Wed","risala|Weekly Risala":"Wed","ac":"Mon-Thu"}  (dayRule). */
 export const PD_TYPES = [
   { key: 'dars_schedule', label: 'Dars/Tilawat Schedule', duty: true, sessions: [['Zuhr', { days: MON_THU, weight: 1 }], ['Maghrib', { days: MON_THU, weight: 2 }]] },
   { key: 'dars_attendance', label: 'Dars/Tilawat Attendance', sessions: [['Zuhr', { days: MON_THU }], ['Maghrib', { days: MON_THU }]] },
-  { key: 'muzakara', label: 'Madani Muzakara', days: [1, 2, 3] },
+  { key: 'muzakara', label: 'Madani Muzakara', days: MON_THU },
   { key: 'ijtima', label: 'Weekly Ijtima', days: [5] },
-  { key: 'risala', label: 'Weekly Risala/Neik Amaal', sessions: [['Weekly Risala', { days: [3] }], ['Neik Amaal', { lastDay: true }]] },
+  { key: 'risala', label: 'Weekly Risala/Neik Amaal', sessions: [['Weekly Risala', { days: [4] }], ['Neik Amaal', { lastDay: true }]] },
   { key: 'qafila', label: 'Qafila/One Day in the Path', duty: true, lastDay: true }
 ];
 export const AC_TYPES = [{ key: '', label: 'Attendance', days: MON_THU }];
@@ -40,12 +42,27 @@ export const PROGS = {
 };
 const prog = (p) => PROGS[String(p || '')] || fail('That programme is not known.');
 const typeOf = (P, kind) => P.types.filter((t) => t.key === String(kind || ''))[0] || fail('That kind of attendance is not known.');
-/** Every sitting of a programme, flat: { kind, session, label, duty, rule } */
-export function slotsOf(P) {
-  const out = [];
+const DAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+/** 'Mon-Thu', 'Mon, Wed, Fri', 'Fri', 'LAST' -> { days: [...] } or { lastDay: true }; null when it cannot be read. */
+export function dayRule(text) {
+  const t = String(text || '').trim().toLowerCase(); if (!t) return null;
+  if (t === 'last') return { lastDay: true };
+  const days = [];
+  for (const part of t.split(',')) {
+    const m = /^([a-z]{3})[a-z]*(?:\s*-\s*([a-z]{3})[a-z]*)?$/.exec(part.trim()); if (!m) return null;
+    const a = DAY_NAMES.indexOf(m[1]), b = m[2] ? DAY_NAMES.indexOf(m[2]) : a; if (a < 0 || b < 0) return null;
+    for (let d = a; ; d = (d + 1) % 7) { if (days.indexOf(d) < 0) days.push(d); if (d === b) break; }
+  }
+  return { days: days.sort() };
+}
+function overrides(set) { try { const o = JSON.parse(String((set || {})['Attendance Days'] || '{}')); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+/** Every sitting of a programme, flat: { kind, session, label, duty, rule }. set: the settings, for the Developer's own days (see PD_TYPES). */
+export function slotsOf(P, set) {
+  const out = [], over = overrides(set), pick = (key, rule) => { const r = dayRule(over[key]); return r ? Object.assign({ weight: rule.weight }, r) : rule; };
   P.types.forEach((t) => {
-    if (t.sessions) t.sessions.forEach((s) => out.push({ kind: t.key, session: s[0], label: t.label + ', ' + s[0], type: t.label, duty: !!t.duty, rule: s[1] }));
-    else out.push({ kind: t.key, session: '', label: t.label, type: t.label, duty: !!t.duty, rule: t });
+    const k = t.key || P.off;
+    if (t.sessions) t.sessions.forEach((s) => out.push({ kind: t.key, session: s[0], label: t.label + ', ' + s[0], type: t.label, duty: !!t.duty, rule: pick(k + '|' + s[0], pick(k, s[1])) }));
+    else out.push({ kind: t.key, session: '', label: t.label, type: t.label, duty: !!t.duty, rule: pick(k, t) });
   });
   return out;
 }
@@ -99,7 +116,7 @@ async function prgDay(c, p, campus, dateKey) {
   campus = needCampus(r, campus);
   const here = await hereDay(c, campus), day = isDay(dateKey) ? String(dateKey) : here, line = offLine(await daysOff(c), day, campus, P.off);
   const got = {}; (await c.db.all('SELECT * FROM pg_days WHERE prog = ?1 AND campus = ?2 AND day = ?3', p, campus, day)).forEach((d) => { got[d.kind + '|' + d.session] = d; });
-  const slots = slotsOf(P).map((s) => {
+  const slots = slotsOf(P, c.set).map((s) => {
     const d = got[s.kind + '|' + s.session] || null, due = !line && dueOn(s, day);
     return { kind: s.kind, session: s.session, label: s.label, type: s.type, duty: s.duty, due: due, taken: logOut(d),
       state: d ? 'done' : !due ? 'off' : day < here ? 'missing' : day === here ? 'waiting' : 'later' };
@@ -109,8 +126,8 @@ async function prgDay(c, p, campus, dateKey) {
 async function sitting(c, p, campus, kind, session, day) {
   return c.db.one('SELECT * FROM pg_days WHERE prog = ?1 AND campus = ?2 AND kind = ?3 AND session = ?4 AND day = ?5', p, campus, kind, session, day);
 }
-function slotFor(P, kind, session) {
-  const t = typeOf(P, kind), s = slotsOf(P).filter((x) => x.kind === t.key && x.session === String(session || ''))[0];
+function slotFor(P, kind, session, set) {
+  const t = typeOf(P, kind), s = slotsOf(P, set).filter((x) => x.kind === t.key && x.session === String(session || ''))[0];
   if (!s) fail(t.sessions ? 'Choose which one: ' + t.sessions.map((x) => x[0]).join(' or ') + '.' : 'That kind of attendance has no parts.');
   return s;
 }
@@ -118,7 +135,7 @@ function slotFor(P, kind, session) {
 async function prgOpen(c, p, campus, kind, session, dateKey) {
   const P = prog(p), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('The attendance form is for staff.', 403);
   campus = needCampus(r, campus);
-  const slot = slotFor(P, kind, session), here = await hereDay(c, campus), day = isDay(dateKey) ? String(dateKey) : here;
+  const slot = slotFor(P, kind, session, c.set), here = await hereDay(c, campus), day = isDay(dateKey) ? String(dateKey) : here;
   const d = await sitting(c, p, campus, slot.kind, slot.session, day), got = {};
   if (d) (await c.db.all('SELECT student_id, status, note FROM pg_marks WHERE day_id = ?1', d.id)).forEach((x) => { got[x.student_id] = x; });
   const all = await campusStudents(c, campus, P.jamiaOnly), line = offLine(await daysOff(c), day, campus, P.off);
@@ -133,7 +150,7 @@ async function prgSave(c, p, campus, x) {
   const P = prog(p), r = await reach(c, P.tab, P.jamiaOnly), me = r.me; x = x || {};
   if (r.own) fail('The attendance form is for staff.', 403);
   campus = needCampus(r, campus);
-  const slot = slotFor(P, x.kind, x.session), here = await hereDay(c, campus), day = String(x.day || '');
+  const slot = slotFor(P, x.kind, x.session, c.set), here = await hereDay(c, campus), day = String(x.day || '');
   if (!isDay(day)) fail('Choose the day.');
   if (day > here) fail('That day has not come yet.');
   if (!Array.isArray(x.records) || !x.records.length) fail(slot.duty ? 'Choose who was on it, and give each a mark.' : 'No students were sent.');
@@ -194,7 +211,7 @@ async function prgMonth(c, p, campus, kind, ym) {
 /** What a month should hold and what it does: for each kind, sittings expected and taken; who was always there.
  *  Exported: Campus Status and the reports read the same figures. */
 export async function monthFigures(c, p, campus, month, upTo) {
-  const P = PROGS[p], hol = await daysOff(c), slots = slotsOf(P), days = monthDays(month).filter((d) => !upTo || d <= upTo);
+  const P = PROGS[p], hol = await daysOff(c), slots = slotsOf(P, c.set), days = monthDays(month).filter((d) => !upTo || d <= upTo);
   const taken = await c.db.all('SELECT id, kind, session, day, present, tardy, absent, excused, total FROM pg_days WHERE prog = ?1 AND campus = ?2 AND day >= ?3 AND day <= ?4', p, campus, month + '-01', month + '-31');
   const offDay = {}; monthDays(month).forEach((d) => { if (offLine(hol, d, campus, P.off)) offDay[d] = 1; });
   const got = {}; taken.forEach((d) => { got[d.kind + '|' + d.session + '|' + d.day] = d; });
@@ -237,7 +254,7 @@ async function prgSummary(c, p, campus, ym) {
 async function prgLog(c, p, campus) {
   const P = prog(p), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('That list is for staff.', 403);
   campus = needCampus(r, campus);
-  const label = {}; slotsOf(P).forEach((s) => { label[s.kind + '|' + s.session] = s.label; });
+  const label = {}; slotsOf(P, c.set).forEach((s) => { label[s.kind + '|' + s.session] = s.label; });
   return (await c.db.all(`SELECT x.at, d.day, d.kind, d.session, x.was, x.now, x.by_name, s.name FROM pg_changes x JOIN pg_days d ON d.id = x.day_id LEFT JOIN students s ON s.id = x.student_id
     WHERE d.prog = ?1 AND d.campus = ?2 ORDER BY x.id DESC LIMIT 150`, p, campus)).map((x) => ({ at: x.at, day: x.day, what: label[x.kind + '|' + x.session] || '', student: x.name || '', from: x.was, to: x.now, by: x.by_name }));
 }

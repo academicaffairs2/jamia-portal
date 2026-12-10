@@ -18,7 +18,7 @@ ok('the Developer gets every campus that has a roster', (await dev.call('prgHome
 ok('an unknown programme is refused', /not known/.test(await ph.why('prgHome', 'xx')));
 const today = h.today.Houston, wd = new Date(today + 'T12:00:00Z').getUTCDay();
 // a Monday on or before today, to stand on a day when everything Monday-to-Thursday is expected
-const mon = addD(today, -((wd + 6) % 7)), sun = addD(mon, -1), fri = addD(mon, -3), wed = addD(mon, -5);
+const mon = addD(today, -((wd + 6) % 7)), sun = addD(mon, -1), fri = addD(mon, -3), thu = addD(mon, -4);
 let f = await ph.call('prgOpen', 'ac', 'Houston', '', '', mon);
 ok('the form lists Jamia by year and then Hifz', f.students.map((s) => s.name + ':' + s.group).join('|') === 'Ali Khan:1st Grade|Bilal Ahmed:1st Grade|Umar Farooq:2nd Grade|Hafiz One:Hifz' && f.canEdit && f.due === true && f.taken === null, f.students);
 const id = {}; f.students.forEach((s) => { id[s.name] = s.id; });
@@ -57,7 +57,7 @@ d = await ph.call('prgDay', 'pd', 'Houston', mon);
 const st = (k, s) => d.slots.filter((x) => x.kind === k && x.session === (s || ''))[0];
 ok('a Monday expects the Dars sittings and the Muzakara, not the Ijtima', d.slots.length === 9 && st('dars_schedule', 'Zuhr').due && st('dars_attendance', 'Maghrib').due && st('muzakara').due && !st('ijtima').due && !st('risala', 'Weekly Risala').due, d.slots.map((x) => x.label + ':' + x.due));
 ok('a Friday expects the Ijtima alone', (await ph.call('prgDay', 'pd', 'Houston', fri)).slots.filter((x) => x.due).map((x) => x.kind).join() === 'ijtima');
-ok('a Wednesday expects the Weekly Risala too', (await ph.call('prgDay', 'pd', 'Houston', wed)).slots.filter((x) => x.due).map((x) => x.label).indexOf('Weekly Risala/Neik Amaal, Weekly Risala') > -1);
+ok('a Thursday expects the Weekly Risala too', (await ph.call('prgDay', 'pd', 'Houston', thu)).slots.filter((x) => x.due).map((x) => x.label).indexOf('Weekly Risala/Neik Amaal, Weekly Risala') > -1);
 f = await ph.call('prgOpen', 'pd', 'Houston', 'muzakara', '', mon);
 ok('the Personal Development roster is Jamia only', f.students.map((s) => s.name).join('|') === 'Ali Khan|Bilal Ahmed|Umar Farooq' && f.duty === false);
 ok('a kind with parts needs the part named', /Choose which one: Zuhr or Maghrib/.test(await ph.why('prgOpen', 'pd', 'Houston', 'dars_attendance', '', mon)));
@@ -83,6 +83,12 @@ d = await ph.call('prgDay', 'pd', 'Houston', mon);
 ok('a holiday expects nothing, and what was taken still shows', d.off.note === 'Eid' && st('muzakara').state === 'done' && st('dars_attendance', 'Maghrib').state === 'off');
 su = await ph.call('prgSummary', 'pd', 'Houston', mon.slice(0, 7));
 ok('and the day is left out of the figures', su.kinds.filter((x) => x.key === 'muzakara')[0].filled === 0 && su.perfect.length === 0 && su.daysOff >= 1);
+await dev.call('dbAddRow', 'settings', { key: 'Attendance Days', value: '{"muzakara":"Mon-Wed","risala|Weekly Risala":"Wed","ac":"Mon, Wed"}', updated_at: '2026-12-10T00:00:00Z' });
+await new Promise((r) => setTimeout(r, 50));
+const d2 = async (p, day) => (await ph.call('prgDay', p, 'Houston', day)).slots.filter((x) => x.due).map((x) => x.label);
+ok('the Developer can change which days a kind is expected on, in Settings', (await d2('pd', thu)).indexOf('Madani Muzakara') < 0 && (await d2('pd', thu)).indexOf('Weekly Risala/Neik Amaal, Weekly Risala') < 0 && (await d2('pd', addD(thu, -1))).indexOf('Weekly Risala/Neik Amaal, Weekly Risala') > -1 &&
+  (await d2('ac', addD(mon, -6))).length === 0 && (await d2('ac', addD(mon, -5))).length === 1, [await d2('pd', thu), await d2('ac', addD(mon, -6))]);
+await dev.call('dbDeleteRow', 'settings', (await dev.call('dbQuery', "SELECT rowid AS r FROM settings WHERE key = 'Attendance Days'")).rows[0].r);
 mine = await ali.call('prgMine', 'pd', mon.slice(0, 7));
 ok('a student sees his own Personal Development marks, kind by kind', mine.kinds.map((k) => k.key).join() === 'dars_attendance,muzakara' && mine.tally.Present === 2, mine.kinds);
 

@@ -16,6 +16,8 @@ import './mod/conduct.mjs';
 import './mod/evals.mjs';
 import './mod/planner.mjs';
 import './mod/announcements.mjs';
+import './mod/status.mjs';
+import './mod/action.mjs';
 
 export default {
   async fetch(req, env) {
