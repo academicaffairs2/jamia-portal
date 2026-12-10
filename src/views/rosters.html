@@ -1,0 +1,179 @@
+<!-- THE ROSTERS PAGE: every campus's students by programme and year. Edit one, add one, or add a whole batch. -->
+<style>
+  .rgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(430px,100%),1fr)); gap:1rem; align-items:start; }   /* min(): on a phone a card is as wide as the screen, never wider */
+  .rcard { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1.1rem 1.25rem; }
+  .rhead { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:.4rem; }
+  .rhead .cname { font-family:Newsreader,Georgia,serif; font-weight:700; font-size:1.3rem; }
+  .prog { margin-top:.9rem; }
+  .phead { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin-bottom:.3rem; }
+  .rt { width:100%; border-collapse:collapse; }
+  .rt td { padding:.38rem .5rem; border-top:1px solid var(--line); vertical-align:middle; }
+  .rt tr.gh td { border-top:0; padding-top:.8rem; font-size:.7rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--mute); }
+  .rt tr.off td.nm { color:var(--mute); text-decoration:line-through; }
+  .rt .act { width:3.2rem; } .rt .ed { width:4.5rem; text-align:right; } .rt .sid { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .rerr { color:var(--bad); font-size:.82rem; margin:.3rem 0; }
+  @media (max-width:560px) {
+    .rcard { padding:.95rem .9rem; }
+    .rt td { padding:.42rem .3rem; } .rt td.nm { overflow-wrap:anywhere; } .rt .ed { width:3.6rem; }
+    #rBar #rSearch { max-width:none !important; flex:1 1 100%; }
+  }
+</style>
+<div class="mb-3"><h2 class="mb-0" style="font-size:1.5rem" id="rH2">Student Rosters</h2>
+  <div class="small mute" id="rLead">Every change is saved at once and reaches the attendance forms, the gradebook and the student&#39;s account by itself. Use Edit to change a name or grade, or to turn a student off (this hides him from the attendance forms but keeps his history).</div></div>
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3" id="rBar">
+  <input id="rSearch" class="form-control form-control-sm" style="max-width:260px" placeholder="Search a student" oninput="drawRosters()">
+  <div class="form-check mb-0"><input type="checkbox" id="rInactive" class="form-check-input" onchange="drawRosters()"><label for="rInactive" class="form-check-label small">Show inactive</label></div>
+  <button class="btn btn-outline-dark btn-sm" onclick="loadRosters(true)">Refresh</button><span id="rUpd" class="small mute"></span><span id="rMsg" class="small text-danger"></span>
+</div>
+<div id="rBody" class="rgrid"><div class="skel"><i></i><i></i><i></i></div></div>
+
+<div class="modal fade" id="rModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="rTitle">Edit Student</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="mb-2"><label class="form-label small mb-0">Student name</label><input id="rName" class="form-control" onkeydown="if(event.key==='Enter')doRosterSave()"></div>
+    <div class="mb-2"><label class="form-label small mb-0">Grade</label><select id="rGrade" class="form-select"></select></div>
+    <div id="rActBox" class="form-check mb-2"><input type="checkbox" id="rActive" class="form-check-input"><label for="rActive" class="form-check-label">Active (shows on the attendance forms)</label></div>
+  </div>
+  <div class="modal-footer"><button class="btn btn-outline-dark" data-bs-dismiss="modal">Cancel</button><button id="rSave" class="btn btn-dark" onclick="doRosterSave()">Save</button></div>
+</div></div></div>
+
+<div class="modal fade" id="rbModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="rbTitle">Add A Batch</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="rbBody"></div>
+  <div class="modal-footer" id="rbFoot"></div>
+</div></div></div>
+
+<script>
+  let RD = null, RE = null, rosterModal;
+  function rosterChanged(msg, warn) {   // forms and sheet views that were already open must pick up the change
+    window.ROSTER_VER++; Object.keys(window.SV || {}).forEach(k => window.SV[k].invalidate && window.SV[k].invalidate()); toast(msg || 'Saved', !!warn);
+  }
+  function loadRosters(force, quiet) {
+    if (!rosterModal) rosterModal = new bootstrap.Modal($('rModal'));
+    if (RD && !quiet) drawRosters();
+    $('rMsg').textContent = '';
+    GS().withSuccessHandler(d => { RD = d; drawRosters(); $('rUpd').textContent = 'Updated ' + tm(new Date()); })
+      .withFailureHandler(e => { $('rMsg').textContent = e.message; }).getRosters(!!force);
+  }
+  function drawRosters() {
+    if (!RD) return;
+    const ed = RD.canEdit !== false, own = RD.ownOnly === true;
+    $('rLead').textContent = own ? 'Your entry on the campus roster.' : ed ? 'Every change is saved at once and reaches the attendance forms, the gradebook and the student\'s account by itself. Use Edit to change a name or grade, or to turn a student off (this hides him from the attendance forms but keeps his history).'
+      : 'Your role can look at the rosters but not change them.';
+    $('rH2').textContent = own ? 'My Roster Entry' : 'Student Rosters';
+    $('rBar').hidden = own;
+    if (own) { $('rBody').innerHTML = ownCard(); return; }
+    const q = $('rSearch').value.trim().toLowerCase(), showOff = $('rInactive').checked;
+    $('rBody').innerHTML = RD.campuses.map((c, ci) => {
+      const total = c.programs.reduce((n, p) => n + p.students.filter(s => s.active).length, 0);
+      return '<div class="rcard"><div class="rhead"><div class="cname">' + esc(c.campus) + '</div><span class="mute small">' + total + ' active</span></div>' + c.programs.map((p, pi) => progHtml(ci, pi, q, showOff)).join('') + '</div>';
+    }).join('') || '<p class="mute">There are no rosters for your campus yet. Ask your Principal. They will escalate it and get it taken care of.</p>';
+  }
+  function progHtml(ci, pi, q, showOff) {
+    const p = RD.campuses[ci].programs[pi], ed = RD.canEdit !== false, order = g => { const i = p.grades.indexOf(g); return i < 0 ? 99 : i; };
+    const list = p.students.map((s, i) => ({ s, i })).filter(x => (showOff || x.s.active) && (!q || x.s.name.toLowerCase().includes(q)))
+      .sort((a, b) => order(a.s.grade) - order(b.s.grade) || a.s.name.localeCompare(b.s.name));
+    let last = null, rows = '';
+    list.forEach(x => {
+      if (x.s.grade !== last) { last = x.s.grade; rows += '<tr class="gh"><td colspan="3">' + esc(last || 'No grade') + '</td></tr>'; }
+      rows += '<tr class="' + (x.s.active ? '' : 'off') + '"><td class="nm">' + esc(x.s.name) + '</td><td class="mute small sid">' + esc(x.s.id || '') + '</td>' +
+        '<td class="ed">' + (ed ? '<button class="btn btn-outline-dark btn-sm" onclick="rEdit(' + ci + ',' + pi + ',' + x.i + ')">Edit</button>' : '') + '</td></tr>';
+    });
+    const act = p.students.filter(s => s.active).length;
+    return '<div class="prog"><div class="phead"><b>' + esc(p.program) + ' roster</b><span class="mute small">' + act + ' active</span>' + 
+      (ed ? '<span class="ms-auto d-flex gap-1"><button class="btn btn-outline-dark btn-sm" onclick="rbOpen(' + ci + ',' + pi + ')"' + (p.error ? ' disabled' : '') + '>Add A Batch</button><button class="btn btn-dark btn-sm" onclick="rAdd(' + ci + ',' + pi + ')"' + (p.error ? ' disabled' : '') + '>Add Student</button></span>' : '') + '</div>' +
+      (p.error ? '<div class="rerr">' + esc(p.error) + '</div>' : '') +
+      '<table class="rt">' + (rows || '<tr><td class="mute small">' + (p.students.length ? 'No matches.' : 'No students yet.') + '</td></tr>') + '</table></div>';
+  }
+  /* A student sees one card: their own line, nothing else. */
+  function ownCard() {
+    let hit = null; RD.campuses.forEach(c => c.programs.forEach(p => p.students.forEach(s => { if (!hit) hit = { campus: c.campus, program: p.program, s: s }; })));
+    const me = window.ME || {};
+    if (!hit) return '<div class="stu-wrap"><div class="stu-empty">Your name (' + esc(me.name || 'no name on your account') + ') was not found on a roster. Ask your teacher or your Principal: they will escalate it and get your entry corrected.</div></div>';
+    const ini = String(hit.s.name).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('');
+    return '<div class="stu-wrap"><div class="stu-head"><div class="stu-avatar">' + esc(ini) + '</div><div><div class="stu-name">' + esc(hit.s.name) + '</div><div class="stu-sub">' + esc([hit.s.grade, hit.campus, hit.program + ' programme'].filter(Boolean).join(' · ')) + '</div></div></div>' +
+      '<div class="stu-card"><div class="stu-kv"><div><span>Campus</span><span>' + esc(hit.campus) + '</span></div><div><span>Programme</span><span>' + esc(hit.program) + '</span></div>' + (hit.s.id ? '<div><span>Student ID</span><span>' + esc(hit.s.id) + '</span></div>' : '') + '<div><span>Grade</span><span>' + esc(hit.s.grade || '-') + '</span></div>' +
+      '<div><span>Status</span><span>' + (hit.s.active ? '<span class="stu-pill Present">Active</span>' : '<span class="stu-pill Absent">Inactive</span>') + '</span></div></div>' +
+      '<div class="small mute mt-2">If your name or grade is wrong here, tell your teacher - the roster is corrected by the campus, and your account follows it.</div></div></div>';
+  }
+  function rGrades(p, cur) { const l = p.grades.slice(); if (cur && l.indexOf(cur) < 0) l.push(cur); $('rGrade').innerHTML = l.map(g => '<option' + (g === cur ? ' selected' : '') + '>' + esc(g) + '</option>').join(''); }
+  function rEdit(ci, pi, i) {
+    const c = RD.campuses[ci], p = c.programs[pi], s = p.students[i]; RE = { c: c.campus, p: p.program, s: s, add: false };
+    $('rTitle').textContent = 'Edit Student: ' + c.campus + ' ' + p.program; $('rName').value = s.name; rGrades(p, s.grade);
+    $('rActive').checked = s.active; $('rActBox').hidden = false; rosterModal.show();
+  }
+  function rAdd(ci, pi) {
+    const c = RD.campuses[ci], p = c.programs[pi]; RE = { c: c.campus, p: p.program, add: true };
+    $('rTitle').textContent = 'Add Student: ' + c.campus + ' ' + p.program; $('rName').value = '';
+    rGrades(p, /hifz/i.test(p.program) ? 'Hifz' : p.grades[0]); $('rActBox').hidden = true; rosterModal.show();
+  }
+  /* ---- a whole group at once (Roster.gs: addBatch). First a look that changes nothing, then the add. ---- */
+  let RB = null, rbModal;
+  function rbOpen(ci, pi) {
+    const c = RD.campuses[ci], p = c.programs[pi], y = /^jamia$/i.test(p.program) ? RD.year : null;
+    RB = { c: c.campus, p: p.program, grades: p.grades.slice(), year: y, plan: null };
+    if (!rbModal) rbModal = new bootstrap.Modal($('rbModal'));
+    $('rbTitle').textContent = 'Add A Batch: ' + c.campus + ' ' + p.program;
+    const g0 = /hifz/i.test(p.program) ? 'Hifz' : p.grades[0];
+    $('rbBody').innerHTML =
+      '<div class="small mute mb-2">For a new group of students, such as the next 1st Year. Each one goes on the roster, shows on the attendance forms and gets a portal account' + (/^jamia$/i.test(p.program) ? ' and a Student ID' : '') + '. One student is added with Add Student.</div>' +
+      '<div class="row g-2 mb-2"><div class="col-sm-5"><label class="form-label small mb-0" for="rbGrade">Grade</label><select id="rbGrade" class="form-select" onchange="rbDirty()">' + RB.grades.map(g => '<option' + (g === g0 ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></div></div>' +
+      (y && y.open ? '<div class="mb-2"><div class="form-label small mb-0">Academic year they start in</div>' +
+        '<div class="form-check"><input class="form-check-input" type="radio" name="rbStarts" id="rbNext" value="next" checked onchange="rbDirty()"><label class="form-check-label" for="rbNext"><b>' + esc(y.next) + '</b>, the new year. They stay in this year when ' + esc(y.name) + ' is closed.</label></div>' +
+        '<div class="form-check"><input class="form-check-input" type="radio" name="rbStarts" id="rbThis" value="this" onchange="rbDirty()"><label class="form-check-label" for="rbThis"><b>' + esc(y.name) + '</b>, the year now ending. They move up with everyone else at the close.</label></div></div>'
+        : y ? '<div class="small mute mb-2">These students join <b>' + esc(y.name) + '</b>, the year now running. The ' + esc(y.next) + ' batch can be added here from ' + esc(y.from) + '.</div>' : '') +
+      '<label class="form-label small mb-0" for="rbNames">Names, one on each line</label><textarea id="rbNames" class="form-control" rows="9" placeholder="Paste or type the names here" oninput="rbDirty()"></textarea>' +
+      '<div class="small mute mt-1" id="rbCount">No names yet.</div><div id="rbPlan" class="mt-2"></div><div id="rbErr" class="small text-danger mt-2"></div>';
+    rbFoot(); rbModal.show();
+  }
+  function rbQ(check) { const st = document.querySelector('input[name=rbStarts]:checked'); return { campus: RB.c, program: RB.p, grade: $('rbGrade').value, names: $('rbNames').value, starts: st ? st.value : '', check: check }; }
+  function rbFoot(busy) {
+    const n = RB.plan ? RB.plan.add.length : 0;
+    $('rbFoot').innerHTML = '<button class="btn btn-outline-dark" data-bs-dismiss="modal">Cancel</button>' +
+      (RB.plan && n ? '<button id="rbGo" class="btn btn-dark" onclick="rbAdd()"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Adding...' : 'Add ' + n + ' Student' + (n === 1 ? '' : 's')) + '</button>'
+        : '<button id="rbGo" class="btn btn-dark" onclick="rbCheck()"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Checking...' : 'Check Names') + '</button>');
+  }
+  function rbDirty() {                                                       // anything changed after a check: it is checked again before the add
+    RB.plan = null; $('rbPlan').innerHTML = ''; $('rbErr').textContent = '';
+    const n = $('rbNames').value.split('\n').filter(l => l.trim()).length; $('rbCount').textContent = n ? n + ' line' + (n === 1 ? '' : 's') : 'No names yet.';
+    rbFoot();
+  }
+  function rbSkips(list) { return list.length ? '<div class="small mt-1"><b>' + list.length + ' left out</b>' + list.map(x => '<div>' + esc(x.name) + ' <span class="mute">(' + esc(x.why) + ')</span></div>').join('') + '</div>' : ''; }
+  function rbCheck() {
+    if (!$('rbNames').value.trim()) { $('rbErr').textContent = 'Type or paste the names, one on each line.'; return; }
+    $('rbErr').textContent = ''; rbFoot(true);
+    GS().withSuccessHandler(r => {
+      RB.plan = r;
+      $('rbPlan').innerHTML = '<div class="p-2" style="border:1px solid var(--line);border-radius:8px"><div><b>' + r.add.length + ' will be added</b> to ' + esc(RB.c + ' ' + (r.grade || RB.p)) + (r.starts ? ', starting in ' + esc(r.starts) : '') + '.</div>' +
+        (r.add.length ? '<div class="small" style="max-height:160px;overflow:auto;column-width:14rem">' + r.add.map(x => '<div>' + esc(x) + '</div>').join('') + '</div>' : '') + rbSkips(r.skip) + '</div>';
+      rbFoot();
+    }).withFailureHandler(e => { RB.plan = null; rbFoot(); $('rbErr').textContent = e.message; }).addBatch(rbQ(true));
+  }
+  function rbAdd() {
+    rbFoot(true); $('rbErr').textContent = '';
+    GS().withSuccessHandler(r => {
+      const n = r.added.length;
+      $('rbBody').innerHTML = '<div><b>' + n + ' student' + (n === 1 ? '' : 's') + ' added</b> to ' + esc(r.campus + ' ' + (r.grade || r.program)) + (r.starts ? ', starting in ' + esc(r.starts) : '') + '.</div>' + rbSkips(r.skip) +
+        '<ul class="small mt-2 mb-0 ps-3">' +
+        (r.accounts === null ? '<li>' + esc(r.note || 'No student accounts are made for this roster.') + '</li>' : '<li>' + r.accounts + ' portal account' + (r.accounts === 1 ? '' : 's') + ' made. Their first passwords are given out in Roles &amp; Users.</li>') +
+        (r.ids ? '<li>Each has his Student ID already. It shows beside his name on the roster.</li>' : '') +
+        (r.next ? '<li>They are marked as new for ' + esc(r.starts) + ', so the close of the year leaves them in ' + esc(r.grade) + '.</li>' : '') + '</ul>';
+      $('rbFoot').innerHTML = '<button class="btn btn-dark" data-bs-dismiss="modal">Done</button>';
+      rosterChanged(n + ' student' + (n === 1 ? '' : 's') + ' added'); loadRosters(true);
+    }).withFailureHandler(e => { rbFoot(); $('rbErr').textContent = e.message; loadRosters(true, true); }).addBatch(rbQ(false));
+  }
+  function doRosterSave() {
+    const name = $('rName').value.trim(), grade = $('rGrade').value; if (!name) return toast('Enter a name.', true);
+    const busy = on => { $('rSave').disabled = on; $('rSave').textContent = on ? 'Saving...' : 'Save'; }, fail = e => { busy(false); toast(e.message, true); };
+    if (RE.add) { busy(true); return GS().withSuccessHandler(() => { busy(false); rosterModal.hide(); rosterChanged(); loadRosters(true); }).withFailureHandler(fail).addStudent({ campus: RE.c, program: RE.p, name, grade }); }
+    const s = RE.s;
+    const q = { campus: RE.c, program: RE.p, row: s.row, oldName: s.name, name, grade, active: $('rActive').checked };
+    busy(true);
+    GS().withSuccessHandler(r => {
+      busy(false); rosterModal.hide();
+      rosterChanged('Saved.');
+      loadRosters(true);
+    }).withFailureHandler(fail).saveStudent(q);
+  }
+  JTM.page(JTM.NUM['Rosters'], { open: function () { loadRosters(); }, warm: function () { loadRosters(false, true); } });
+</script>

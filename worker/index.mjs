@@ -4,6 +4,7 @@ import { json } from './core/util.mjs';
 import './mod/session.mjs';
 import './mod/dbadmin.mjs';
 import './mod/people.mjs';
+import './mod/students.mjs';
 
 export default {
   async fetch(req, env) {

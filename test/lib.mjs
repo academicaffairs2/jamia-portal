@@ -38,3 +38,26 @@ export function client(ip) {
 }
 /** A password ready for setUserPassword or setup: a fresh salt and its hash. */
 export function sealed(password) { const s = newSalt(); return { clientSalt: s, clientHash: pw(password, s) }; }
+
+/** A new site set up with its Developer signed in. -> the Developer's client */
+export async function setupSite() {
+  const dev = client();
+  for (let i = 0; i < 6; i++) { const st = await dev.open('state'); if (st.body.ok) break; await new Promise((r) => setTimeout(r, 300)); }
+  const r = await dev.open('setup', Object.assign({ code: SECRET, name: 'Dev One', username: 'dev', email: 'dev@example.test' }, sealed('Developer-Pass-1')));
+  if (!r.body.ok) throw new Error('setup failed: ' + JSON.stringify(r.body));
+  return dev;
+}
+/** A person made through Roles & Users' own calls is tested elsewhere; this one goes straight into the tables. */
+export async function person(dev, name, username, roleName, extra, password) {
+  const u = await dev.call('dbAddRow', 'users', Object.assign({ email: username + '@example.test', username: username, name: name, created_at: '2026-12-10T00:00:00Z' }, extra || {}));
+  for (const rn of [].concat(roleName)) {
+    const role = (await dev.call('dbQuery', "SELECT id FROM roles WHERE name = '" + rn.replace(/'/g, "''") + "'")).rows[0];
+    await dev.call('dbAddRow', 'user_roles', { user_id: u.row.id, role_id: role.id });
+  }
+  await dev.call('setUserPassword', username + '@example.test', sealed(password || 'Test-Pass-1'), '', false);
+  const cl = client(); const r = await cl.signIn(username, password || 'Test-Pass-1');
+  if (r.status !== 200) throw new Error('could not sign in as ' + username + ': ' + JSON.stringify(r.body));
+  return cl;
+}
+export const ROLE = { P: (c) => 'Principal (Jamia tul Madinah ' + c + ')', T: (c) => 'Teacher (Jamia tul Madinah ' + c + ')', S: (c) => 'Student (Jamia tul Madinah ' + c + ')', ST: (c) => 'Staff (Jamia tul Madinah ' + c + ')',
+  TU: (c) => 'Tutor (Jamia tul Madinah ' + c + ')', A: (c) => 'Alumni (Jamia tul Madinah ' + c + ')', SUP: 'Jamia tul Madinah USA Supervisor', REP: 'Taleemi Umoor Representative' };

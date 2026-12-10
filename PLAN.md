@@ -83,3 +83,14 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
 ## Log
 
 - 10 Dec 2026: project created; plan written; stage 1 started.
+
+- 10 Dec (later): Stage 1 is working end to end on the local copy. Server: 120 checks pass (test/api.mjs). Browser: 53 checks
+  pass (test/ui_stage1.py) on laptop and phone sizes: set-up, the frame and menu, the Database page (change a cell, undo,
+  add, remove, find, sort, narrow, copy out, lines in, SQL question and change, history), password change, sign-out, sign-in.
+  Page side: src/index.html, src/js/{theme,core,waves,login,shell}.js, src/css/{app,login,extra}.css, src/views/database.html,
+  src/_headers (nothing loads from other websites; eval is forbidden, so the browser tests ask from outside with wait()).
+  How pages work: each page is a file in src/views, registered in VIEW in shell.js by its number (the old pgN numbers are
+  kept; Admissions is 17, Database is 18) and calls JTM.page(n, { open, warm }). A page with no file shows Under Maintenance.
+  Server calls keep the old names and answer shapes wherever a page is carried over, so the old page scripts need few edits.
+  Still to wire as their stages arrive: peekWork (the Quick Look card), badge counters (session.mjs: badgeCounters).
+  Backup of the whole project: /mnt/user-data/outputs/jamia-portal-cloudflare.bundle (git bundle, refreshed at each milestone).

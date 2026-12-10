@@ -4,6 +4,8 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fail = e => window.toast((e && e.message) || String(e || 'Something went wrong'), true);
 window.JTM = window.JTM || {};
+/* Small helpers several pages use. Set on window, not declared, so a page that has its own copy of one does not clash. */
+window.tm = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 (function () {
   window.ROSTER_VER = 0;   // goes up whenever a roster changes, so open forms know to reload
@@ -242,6 +244,7 @@ window.JTM = window.JTM || {};
         if (ok) { try { ok(v); } catch (e) { console.error(e); window.toast('The page hit a problem showing that. Reload the page and try again.', true); } }
       }, function (e) {
         if (isRead && tries < 2 && e.code === 'network') { setTimeout(fire, 700); return; }   // one quiet retry for a read that hit a hiccup
+        if (e.code === 'wait' && tries < 8) { setTimeout(fire, 500); return; }                // a brand-new site is still making its tables: nothing was done, so ask again
         qDone(low); end();
         if (window.SIGNING_OUT || gen !== (window.JTM_GEN | 0)) return;
         if (!OPEN_CALLS[name] && (e.code === 'signin' || e.code === 'setup')) { if (window.authLost) window.authLost(e.why === 'idle' ? 'idle' : e.code === 'setup' ? 'setup' : ''); return; }

@@ -90,7 +90,7 @@ export async function bumpSettings(c) {
 
 function reply(c, body, status) { return json(body, status, c && c.setCookie ? { 'set-cookie': c.setCookie } : null); }
 function refuse(c, e) {
-  if (e instanceof UserError) return reply(c, { ok: false, error: e.message }, e.status || 400);
+  if (e instanceof UserError) return reply(c, e.code ? { ok: false, error: e.message, code: e.code } : { ok: false, error: e.message }, e.status || 400);
   const ref = Math.random().toString(36).slice(2, 8);
   console.error('portal error ' + ref, e && e.stack ? e.stack : e);
   return reply(c, { ok: false, error: 'Something went wrong on the server. Try again. If it keeps happening, tell the Developer and give this reference: ' + ref + '.' }, 500);

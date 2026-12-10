@@ -25,7 +25,7 @@
   const NUM = { 'Campus Status': 1, 'Planner': 2, 'Settings': 3, 'Rosters': 4, 'Academic Coursework': 5, 'Behavior & Conduct': 6, 'Personal Development': 7, 'Islamic Studies': 8,
     'Progress Reports': 9, 'Announcements': 10, 'Resource Center': 11, 'Action Center': 12, 'Roles & Users': 13, 'Gradebook': 14, 'Help Center': 15, 'Alumni': 16, 'Admissions': 17, 'Database': 18 };
   /* The file under /views that holds each page. A page with no file yet shows the Under Maintenance card. */
-  const VIEW = { 18: 'database' };
+  const VIEW = { 4: 'rosters', 18: 'database' };
   const NAME = {}; Object.keys(NUM).forEach(function (k) { NAME[NUM[k]] = k; });
   window.TABMAP = {}; Object.keys(NUM).forEach(function (k) { window.TABMAP[k.toLowerCase()] = 'b' + NUM[k]; });
   JTM.NUM = NUM; JTM.pages = {}; JTM.loaded = {};

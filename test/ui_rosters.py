@@ -1,0 +1,56 @@
+# The Rosters page in a real browser. Needs a clean local copy: sh test/serve.sh
+import asyncio, sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+from ui_lib import *
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(); pg = await new_page(b)
+        await fresh_site(pg)
+        await pg.click('#b4'); await pg.wait_for_selector('.rcard')
+        ok('the Rosters page shows a card for each campus', await pg.locator('.rcard').count() == 4 and 'Houston' in await pg.locator('.rcard').nth(0).inner_text())
+        ok('nothing on the page speaks of sheets', 'sheet' not in (await pg.inner_text('#pg4')).lower())
+        # add one
+        await pg.locator('.rcard').nth(0).locator('button:has-text("Add Student")').first.click(); await pg.wait_for_selector('#rModal.show')
+        await pg.fill('#rName', 'Ali Khan'); await pg.select_option('#rGrade', '1st Grade'); await pg.click('#rSave')
+        await wait(pg, "document.querySelectorAll('#rBody .rt td.nm').length === 1")
+        row = pg.locator('#rBody .rt tr:has(td.nm)').first
+        ok('a student is added and shows with his Student ID', 'Ali Khan' in await row.inner_text() and 'JTM-101-0001-' in await row.inner_text(), await row.inner_text())
+        # edit
+        await row.locator('button:has-text("Edit")').click(); await pg.wait_for_selector('#rModal.show')
+        await pg.fill('#rName', 'Ali Raza Khan'); await pg.select_option('#rGrade', '2nd Grade'); await pg.click('#rSave')
+        await wait(pg, "/Ali Raza Khan/.test(document.getElementById('rBody').textContent)")
+        ok('a name and year are changed', '2ND GRADE' in (await pg.locator('.rcard').nth(0).inner_text()).upper())
+        await pg.locator('#rBody .rt tr:has(td.nm)').first.locator('button:has-text("Edit")').click(); await pg.wait_for_selector('#rModal.show')
+        await pg.uncheck('#rActive'); await pg.click('#rSave')
+        await wait(pg, "document.querySelectorAll('#rBody .rt td.nm').length === 0")
+        ok('a student switched off leaves the list', True)
+        await pg.check('#rInactive'); await wait(pg, "document.querySelectorAll('#rBody .rt tr.off').length === 1"); ok('Show inactive brings him back, struck through', True)
+        # a batch
+        await pg.locator('.rcard').nth(0).locator('button:has-text("Add A Batch")').first.click(); await pg.wait_for_selector('#rbModal.show')
+        ok('the batch window says which year the students join', '2026-27' in await pg.inner_text('#rbBody'))
+        await pg.fill('#rbNames', '1. Yusuf Ali\n2. Umar Farooq\nYusuf Ali\nZaid Malik')
+        ok('the lines are counted as they are typed', '4 lines' in await pg.inner_text('#rbCount'))
+        await pg.click('#rbGo'); await wait(pg, "/will be added/.test(document.getElementById('rbPlan').textContent)")
+        ok('Check Names shows who goes in and who is left out', '3 will be added' in await pg.inner_text('#rbPlan') and 'Listed twice' in await pg.inner_text('#rbPlan'))
+        await shot(pg, '10-batch')
+        await pg.click('#rbGo'); await wait(pg, "/3 students added/.test(document.getElementById('rbBody').textContent)")
+        txt = await pg.inner_text('#rbBody')
+        ok('the batch is added, with accounts and IDs', '3 portal accounts made' in txt and 'Student ID already' in txt, txt)
+        await pg.click('#rbFoot button'); await wait(pg, "document.querySelectorAll('#rBody .rt td.nm').length === 4")
+        await pg.fill('#rSearch', 'umar'); await wait(pg, "document.querySelectorAll('#rBody .rt td.nm').length === 1"); ok('search narrows every roster', True)
+        await pg.fill('#rSearch', ''); await shot(pg, '11-rosters')
+        # the student's own view
+        await set_password(pg, 'yusuf.ali@houston.student', 'Student-Pass-1')
+        st = await new_page(b, 390, 800, is_mobile=True, has_touch=True)
+        await sign_in(st, 'yusuf.ali', 'Student-Pass-1'); await portal_open(st)
+        names = await st.evaluate("Array.from(document.querySelectorAll('.nav-list .navb')).filter(b=>!b.hidden).map(navName)")
+        ok('a student has no Database, Settings is his own, and Rosters is on his menu', 'Database' not in names and 'Roles & Users' not in names and 'Rosters' in names, names)
+        await st.click('#b4'); await st.wait_for_selector('.stu-wrap')
+        t = await st.inner_text('#pg4')
+        ok('a student sees only his own entry, with his Student ID', 'My Roster Entry' in t and 'Yusuf Ali' in t and 'JTM-101-' in t and 'Umar' not in t, t[:300])
+        await shot(st, '12-student-roster')
+        ok('nothing spills off the side of a phone', await st.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"))
+        ok('no errors in the browser', not pg.errs and not st.errs, (pg.errs + st.errs)[:6])
+        await b.close()
+    done('ui rosters')
+asyncio.run(main())

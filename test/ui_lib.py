@@ -37,3 +37,18 @@ async def portal_open(pg):
     await wait(pg, "!document.body.classList.contains('booting') && !!window.ME", 20000)
 async def toast_text(pg):
     return await pg.evaluate("(function(){var t=document.getElementById('toast');return t&&t.classList.contains('show')?t.firstChild.textContent:''})()")
+
+async def fresh_site(pg, password='Developer-Pass-1'):
+    """Sets a clean local copy up through the set-up card and waits for the portal."""
+    await pg.goto(BASE); await pg.wait_for_selector('#lg_wrap.on #lg_su:not([hidden])')
+    await pg.fill('#lg_su_code', SECRET); await pg.fill('#lg_su_name', 'Dev One'); await pg.fill('#lg_su_user', 'dev'); await pg.fill('#lg_su_mail', 'dev@example.test')
+    await pg.fill('#lg_su_new', password); await pg.fill('#lg_su_new2', password); await pg.click('#lg_sugo')
+    await portal_open(pg)
+async def call(pg, fn, *args):
+    """Asks the server as the signed-in person, from inside the page."""
+    return await pg.evaluate("([fn, args]) => api.apply(null, [fn].concat(args))", [fn, list(args)])
+async def set_password(pg, email, password):
+    """As the signed-in administrator: gives someone a password they need not change."""
+    return await pg.evaluate("([e, p]) => JTM.pw.seal(p).then(s => api('setUserPassword', e, s, '', false))", [email, password])
+async def shot(pg, name):
+    await pg.wait_for_timeout(350); await pg.screenshot(path='/tmp/shots/' + name + '.png')

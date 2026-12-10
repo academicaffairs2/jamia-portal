@@ -40,7 +40,10 @@ export const FEATURES = [
   { key: 'settings.holidays', tab: 'Settings', label: 'Holidays card: adds and removes holidays for every campus' }
 ];
 export const FEATURE_KEYS = FEATURES.map((f) => f.key);
-export const SEED_CAMPUSES = [['Houston', 'America/Chicago'], ['Baltimore', 'America/New_York'], ['Sacramento', 'America/Los_Angeles'], ['Chicago', 'America/Chicago']];
+/** [name, time zone, the campus number in a Student ID]. New USA campuses continue from 105; another country starts at 201. */
+export const SEED_CAMPUSES = [['Houston', 'America/Chicago', 101], ['Baltimore', 'America/New_York', 102], ['Sacramento', 'America/Los_Angeles', 103], ['Chicago', 'America/Chicago', 104]];
+/** The rosters a new site starts with: [campus, programme]. */
+export const SEED_ROSTERS = [['Houston', 'Jamia'], ['Houston', 'Hifz'], ['Baltimore', 'Jamia'], ['Baltimore', 'Hifz'], ['Sacramento', 'Jamia'], ['Sacramento', 'Hifz'], ['Chicago', 'Hifz']];
 const ROLE_CAMPUSES = ['Houston', 'Baltimore', 'Sacramento'];
 /** The starting hierarchy: [name, level, campus, scope, programs, readOnly]. Order here is the order in every role list. */
 export const ROLE_SEED = (() => {
@@ -309,7 +312,8 @@ export async function seedRoles(c) {
     list.push(c.db.st('INSERT INTO roles (name, level, campus, scope, programs, read_only, active, sort) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7)', [r[0], r[1], r[2], r[3], r[4], r[5] ? 1 : 0, (i + 1) * 10]));
   });
   const camps = await c.db.all('SELECT name FROM campuses'), cn = {}; camps.forEach((x) => { cn[x.name.toLowerCase()] = 1; });
-  SEED_CAMPUSES.forEach((x, i) => { if (!cn[x[0].toLowerCase()]) list.push(c.db.st('INSERT INTO campuses (name, tz, sort, active) VALUES (?1, ?2, ?3, 1)', [x[0], x[1], (i + 1) * 10])); });
+  SEED_CAMPUSES.forEach((x, i) => { if (!cn[x[0].toLowerCase()]) list.push(c.db.st('INSERT INTO campuses (name, tz, sort, active, number) VALUES (?1, ?2, ?3, 1, ?4)', [x[0], x[1], (i + 1) * 10, x[2]])); });
+  if (!camps.length) SEED_ROSTERS.forEach((x, i) => list.push(c.db.st('INSERT OR IGNORE INTO rosters (campus, program, sort) VALUES (?1, ?2, ?3)', [x[0], x[1], (i + 1) * 10])));
   await c.db.batch(list);
   if (list.length) await bumpRoles(c);
   return list.length;
