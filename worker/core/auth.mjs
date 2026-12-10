@@ -28,7 +28,8 @@ export function idleMinutes(set) { const n = Number(set['Idle Minutes'] || 60); 
 
 export function secretOf(env) {
   const s = String(env.PORTAL_SECRET || '').trim();                      // a space or line break pasted in with the phrase must not lock the owner out
-  if (s.length < 12) fail('The site is not finished being set up: the PORTAL_SECRET is missing in Cloudflare.', 503);
+  if (!s) fail('The site is not finished being set up: the PORTAL_SECRET is missing in Cloudflare.', 503);
+  if (s.length < 12) fail('The site is not finished being set up: the PORTAL_SECRET saved in Cloudflare is too short. It must be at least 12 characters.', 503);
   return s;
 }
 const seal = (env, salt, clientHash) => hmac(secretOf(env), salt + ':' + clientHash);

@@ -3,6 +3,8 @@
   // "name" must stay the same as the site's name in the Cloudflare dashboard.
   "name": "portal",
   "compatibility_date": "2026-11-01",
+  // Anything saved under Variables and Secrets in the Cloudflare dashboard is kept when a new version is published.
+  "keep_vars": true,
   // The server side: sign-in, roles and every page's data.
   "main": "worker/index.mjs",
   // The pages are plain HTML, CSS and JavaScript in ./src. Only addresses that start with /api/ reach the server code.
