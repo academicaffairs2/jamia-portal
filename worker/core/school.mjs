@@ -2,8 +2,8 @@
  * No page of its own. The students, the classes, the gradebook and the reports all read from here. */
 import { fail, clean, dayIn } from './util.mjs';
 
-/** The time zone the portal's own dates are in (the academic year, "today" on the planner). Settings: Time Zone. */
-export const portalTz = (c) => String((c.set || {})['Time Zone'] || 'America/Chicago');
+/** The time zone the portal's own dates are in (the academic year, "today" on the planner). Settings: Your Time Zone. */
+export const portalTz = (c) => String((c.set || {})['Your Time Zone'] || 'America/Chicago');
 export const today = (c) => dayIn(portalTz(c), c.now);
 
 /* ------------------------------------------------------------------ years of the programme */

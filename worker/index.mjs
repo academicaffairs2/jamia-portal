@@ -7,6 +7,7 @@ import './mod/people.mjs';
 import './mod/students.mjs';
 import './mod/classes.mjs';
 import './mod/rolesadmin.mjs';
+import './mod/settings.mjs';
 
 export default {
   async fetch(req, env) {

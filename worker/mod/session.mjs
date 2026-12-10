@@ -23,7 +23,7 @@ async function meOut(c) {
 async function boot(c) {
   const me = await meOut(c);
   const campuses = await c.db.all('SELECT name, tz FROM campuses WHERE active = 1 ORDER BY sort, id');
-  return { me: me, menu: MENU, tabs: TABS, campuses: campuses, site: { name: c.set['Site Name'] || 'Jamia tul Madinah Portal', idleMinutes: Number(c.set['Idle Minutes'] || 60) || 60 }, version: schemaVersion() };
+  return { me: me, menu: MENU, tabs: TABS, campuses: campuses, site: { name: c.set['Dashboard Title'] || 'Jamia tul Madinah Portal', idleMinutes: Number(c.set['Idle Minutes'] || 60) || 60 }, version: schemaVersion() };
 }
 async function setMine(c, cols) {
   const keys = Object.keys(cols);
