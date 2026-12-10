@@ -106,7 +106,7 @@
   function loadTables(then) {
     api('dbTables').then(function (d) {
       S.tables = d.tables || [];
-      if (!tOf(S.table)) S.table = (S.tables.filter(function (t) { return !t.guard; })[0] || S.tables[0] || {}).name || '';
+      if (!tOf(S.table)) S.table = (S.tables.filter(function (t) { return !t.guard && t.rows > 0; })[0] || S.tables.filter(function (t) { return !t.guard; })[0] || S.tables[0] || {}).name || '';   // the first ordinary table that holds something
       drawList(); if (then) then();
     }).catch(function (e) { body().innerHTML = '<div class="db-card"><div class="db-empty">' + esc(e.message) + '</div></div>'; });
   }

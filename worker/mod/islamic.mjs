@@ -51,7 +51,7 @@ function isMine(scope, campus, grade, subject, keys) {
   return scope.some((x) => x.campus === String(campus || '') && sameGrade(x.grade, grade) && (!subject || !x.subjects.length || x.subjects.indexOf(String(subject)) > -1));
 }
 /** The classes a person may post an assignment for. A class is one period of one year with the subject the Gradebook has for it; a period
- *  the Gradebook has no subject for yet is offered once, without a subject (it cannot be graded). */
+ *  the Gradebook has no subject for yet is offered once, without a subject (it cannot be graded), as long as the class is running. */
 async function classesFor(c, me, scope) {
   const mine = myCampuses(me), own = scope === null ? null : [].concat.apply([], scope.map((x) => x.keys || []));
   const gbc = (await gbClasses(c)).filter((x) => x.status === 'open'), out = [];
@@ -60,6 +60,7 @@ async function classesFor(c, me, scope) {
     const base = { key: r.key, campus: r.campus, grade: r.grade || r.year, year: r.year, period: r.period }, subs = {}, pname = String(r.name || '').trim();
     gbc.forEach((x) => { if (x.key === r.key) subs[x.subject] = 1; });
     const names = Object.keys(subs).filter(Boolean).sort();
+    if (!names.length && !r.active) return;                            // a class that is not running and has no subject is not offered
     if (!names.length) out.push(Object.assign({ id: r.key + '|', subject: '', book: '' }, base));
     names.forEach((n) => out.push(Object.assign({ id: r.key + '|' + n, subject: n, book: pname ? (names.length > 1 ? pname + ': ' + n : pname) : '' }, base)));
   });

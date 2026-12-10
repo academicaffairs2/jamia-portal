@@ -1,0 +1,921 @@
+<!-- THE GRADEBOOK: classes, the marks grid, marks to enter, a student's page, the campus overview and the set-up card.
+     It usually sits inside Islamic Studies (beside Assignments); on its own page only for someone without that page. -->
+<style>
+  /* GRADEBOOK. One tab, three faces: a student's own page, a teacher's classes (marks grid + class overview), and the
+     campus overview for a Principal and above. The set-up card is mounted on the Settings page and the subject lines on
+     the teaching grid (GBK.mountSetup / GBK.decorateGrid). Charts are drawn here as plain SVG: nothing extra to download. */
+  .gb-subs { display:flex; flex-wrap:wrap; gap:.4rem; margin-bottom:1rem; }
+  .gb-sub { border:1px solid var(--line); background:var(--card); color:var(--mute); font-weight:600; font-size:.85rem; padding:.42rem .9rem; border-radius:999px; cursor:pointer; }
+  .gb-sub.on { background:linear-gradient(135deg, var(--hc1), var(--hc2) 58%, var(--hc3)); color:#fdf8e8; border-color:transparent; box-shadow:inset 0 -2px 0 #e7c877; }
+  .gb-card { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1.05rem 1.2rem; }
+  .gb-card h5 { font-size:1rem; font-weight:700; margin:0 0 .15rem; }
+  .gb-grp { font-size:.72rem; letter-spacing:.1em; text-transform:uppercase; font-weight:700; color:var(--mute); margin:1.1rem 0 .5rem; }
+  .gb-classes { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(250px,100%),1fr)); gap:.8rem; }
+  .gb-cls { text-align:left; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:.9rem 1rem; cursor:pointer; box-shadow:var(--shadow); position:relative; overflow:hidden; color:var(--ink); }
+  .gb-cls::before { content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:linear-gradient(var(--hc2), #c9a24b); }
+  .gb-cls:hover { border-color:color-mix(in srgb, var(--accent) 55%, var(--line)); transform:translateY(-1px); }
+  .gb-cls b { display:block; font-size:1.02rem; } .gb-cls span { display:block; font-size:.8rem; color:var(--mute); } .gb-cls span.gb-pill { display:inline-block; }
+  .gb-pill { display:inline-block; font-size:.68rem; font-weight:700; padding:.1rem .5rem; border-radius:999px; background:var(--soft); color:var(--mute); margin-top:.35rem; }
+  .gb-pill.warn { background:color-mix(in srgb,#c9a24b 22%,transparent); color:color-mix(in srgb,#8a6a1c 80%,var(--ink)); }
+  .gb-pill.bad { background:var(--missbg); color:#b42318; } .gb-pill.ok { background:color-mix(in srgb,var(--accent) 16%,transparent); color:var(--accent); }
+  .gb-bar { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:.7rem; }
+  .gb-state { font-size:.8rem; color:var(--mute); margin-left:auto; display:flex; align-items:center; gap:.5rem; }
+  .gb-state .dot { width:.5rem; height:.5rem; border-radius:50%; background:var(--accent); display:inline-block; } .gb-state.busy .dot { background:#c9a24b; } .gb-state.bad .dot { background:#dc2626; }
+  .gb-cellbar { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; padding:.45rem .6rem; border:1px solid var(--line); border-radius:10px; background:var(--soft); margin-bottom:.6rem; font-size:.82rem; }
+  .gb-cellbar b { margin-right:.3rem; } .gb-cellbar .btn { padding:.18rem .55rem; font-size:.76rem; }
+  .gb-wrap { overflow:auto; max-height:calc(var(--fh) - 60px); border:1px solid var(--line); border-radius:12px; background:var(--card); }
+  .gb-grid { border-collapse:separate; border-spacing:0; font-size:.85rem; }
+  .gb-grid th, .gb-grid td { border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:0; background:var(--card); }
+  .gb-grid thead th { position:sticky; top:0; z-index:3; background:var(--soft); vertical-align:bottom; padding:.45rem .5rem; min-width:104px; max-width:150px; font-weight:600; }
+  .gb-grid thead tr.g1 th { height:36px; padding:.2rem .5rem; vertical-align:middle; max-width:none; white-space:nowrap; } .gb-grid thead tr.g2 th { top:36px; }
+  .gb-cat { text-align:left; border-left:2px solid color-mix(in srgb,#c9a24b 60%,var(--line)); } .gb-cat small { color:var(--mute); font-weight:600; margin-left:.25rem; }
+  .gb-plus { border:1px solid var(--line); background:var(--card); color:var(--accent); font-weight:800; border-radius:6px; width:1.5rem; height:1.5rem; line-height:1; margin-left:.4rem; cursor:pointer; } .gb-plus:hover { background:var(--accent); color:#fff; }
+  .gb-grid td.first, .gb-grid thead tr.g2 th.first { border-left:2px solid color-mix(in srgb,#c9a24b 60%,var(--line)); }
+  .gb-asg { font-size:.64rem; font-weight:700; color:var(--accent); display:block; }
+  .gb-grid .nm { position:sticky; left:0; z-index:2; min-width:170px; max-width:220px; padding:.4rem .6rem; text-align:left; font-weight:600; box-shadow:1px 0 0 var(--line); }
+  .gb-grid thead .nm { z-index:4; } .gb-grid .nm a { color:inherit; text-decoration:none; cursor:pointer; } .gb-grid .nm a:hover { text-decoration:underline; }
+  .gb-grid tr.left .nm { color:var(--mute); font-weight:500; font-style:italic; }
+  .gb-ih { cursor:pointer; display:block; } .gb-ih b { display:block; font-size:.82rem; line-height:1.2; overflow-wrap:anywhere; } .gb-ih small { color:var(--mute); font-size:.7rem; display:block; }
+  .gb-pub { border:0; background:none; font-size:.66rem; font-weight:700; padding:.1rem .4rem; border-radius:999px; margin-top:.25rem; cursor:pointer; background:var(--card); color:var(--mute); border:1px solid var(--line); }
+  .gb-pub.on { background:color-mix(in srgb,var(--accent) 16%,transparent); color:var(--accent); border-color:transparent; }
+  .gb-all { border:0; background:none; color:var(--accent); font-size:.68rem; font-weight:700; cursor:pointer; padding:0 .2rem; }
+  .gb-c { width:100%; min-width:70px; border:0; background:transparent; color:var(--ink); text-align:center; padding:.42rem .3rem; font:inherit; outline:0; }
+  .gb-c:focus { box-shadow:inset 0 0 0 2px var(--accent); background:color-mix(in srgb,var(--accent) 7%,transparent); }
+  .gb-c.bad { box-shadow:inset 0 0 0 2px #dc2626; background:var(--missbg); }
+  .gb-c.st-E { color:#2563eb; font-weight:700; } .gb-c.st-A { color:#b45309; font-weight:700; } .gb-c.st-M { color:#b42318; font-weight:700; background:var(--missbg); }
+  .gb-c.note { background-image:linear-gradient(225deg, #c9a24b 6px, transparent 6px); }
+  .gb-c[readonly] { cursor:default; }
+  .gb-res { text-align:center; font-weight:700; padding:.4rem .6rem !important; min-width:74px; position:sticky; right:0; z-index:2; box-shadow:-1px 0 0 var(--line); } .gb-res.low { color:#b42318; background:var(--missbg) !important; }
+  .gb-grid thead .gb-res { z-index:4; } .gb-grid tfoot td:last-child { position:sticky; right:0; z-index:3; box-shadow:-1px 0 0 var(--line); }
+  .gb-grid tfoot td { position:sticky; bottom:0; background:var(--soft); font-size:.76rem; color:var(--mute); text-align:center; padding:.35rem .3rem; font-weight:600; z-index:2; }
+  .gb-grid tfoot .nm { z-index:3; }
+  .gb-tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:.8rem; margin-bottom:1rem; }
+  .gb-tile { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:.85rem 1rem; box-shadow:var(--shadow); }
+  .gb-tile .l { font-size:.76rem; color:var(--mute); font-weight:600; } .gb-tile .n { font-size:1.6rem; font-weight:800; line-height:1.15; } .gb-tile .s { font-size:.72rem; color:var(--mute); }
+  .gb-tile .n.low { color:#b42318; }
+  .gb-two { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(320px,100%),1fr)); gap:1rem; align-items:start; }
+  .gb-sg { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:1rem; align-items:start; }
+  .gb-ov { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(280px,100%),1fr)); gap:1rem; align-items:start; } .gb-ov .wide { grid-column:1/-1; overflow:auto; }
+  .gb-who { flex:1; cursor:pointer; font-weight:600; color:var(--ink); text-decoration:none; } .gb-who:hover { text-decoration:underline; color:var(--ink); }
+  .gb-row { display:flex; align-items:center; gap:.6rem; padding:.42rem 0; border-top:1px solid var(--line); font-size:.88rem; } .gb-row:first-of-type { border-top:0; }
+  .gb-row .lab { flex:0 0 7.2rem; overflow-wrap:anywhere; } .gb-row .val { flex:0 0 3.2rem; text-align:right; font-weight:700; }
+  .gb-track { flex:1; height:.55rem; border-radius:999px; background:var(--soft); overflow:hidden; }
+  .gb-track i { display:block; height:100%; width:0; border-radius:999px; background:linear-gradient(90deg, var(--hc2), var(--accent2)); transition:width .7s cubic-bezier(.2,.8,.2,1); }
+  .gb-track i.low { background:linear-gradient(90deg,#b42318,#ef4444); }
+  .gb-ring circle.v { transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1); } .gb-donut circle { transition:stroke-dasharray .8s ease, opacity .15s; cursor:default; } .gb-donut circle:hover { opacity:.75; }
+  .gb-spark { display:block; width:100%; max-width:440px; height:auto; } .gb-spark .pt { cursor:default; } .gb-spark .pt:hover { r:6; }
+  .gb-legend { display:grid; gap:.25rem; font-size:.8rem; color:var(--mute); } .gb-legend b { display:inline-block; width:.65rem; height:.65rem; border-radius:3px; margin-right:.4rem; }
+  .gb-tip { position:fixed; z-index:3000; pointer-events:none; background:#0f1d2e; color:#fff; font-size:.75rem; padding:.3rem .55rem; border-radius:8px; white-space:nowrap; opacity:0; transition:opacity .12s; }
+  .gb-tip.on { opacity:1; }
+  .gb-subj { cursor:pointer; border-radius:8px; } .gb-subj:hover { background:var(--soft); } .gb-subj.on { background:color-mix(in srgb,var(--accent) 10%,transparent); }
+  .gb-items { width:100%; font-size:.84rem; } .gb-items td, .gb-items th { padding:.35rem .4rem; border-top:1px solid var(--line); text-align:left; vertical-align:top; } .gb-items th { color:var(--mute); font-weight:600; border-top:0; }
+  .gb-empty { text-align:center; color:var(--mute); padding:2rem 1rem; }
+  .gb-ph { display:grid; gap:.5rem; } .gb-ph .r { display:flex; align-items:center; gap:.5rem; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:.5rem .7rem; }
+  .gb-ph .r b { flex:1; font-size:.92rem; } .gb-ph .r b small { display:block; font-weight:600; font-size:.72rem; color:var(--mute); } .gb-ph .r b small.low { color:#b42318; } .gb-ph input { width:5rem; text-align:center; font-size:1.05rem; padding:.45rem .3rem; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); }
+  .gb-ph .sb { border:1px solid var(--line); background:var(--card); color:var(--mute); font-weight:700; border-radius:8px; width:2.1rem; height:2.1rem; }
+  .gb-ph .sb.on { background:var(--accent); color:#fff; border-color:transparent; }
+  .gb-set { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:1.3rem 1.8rem; align-items:start; } .gb-set .scroll { overflow-x:auto; } .gb-set .scroll table { min-width:540px; }
+  .gb-set table { width:100%; font-size:.85rem; } .gb-set td, .gb-set th { padding:.25rem .3rem; vertical-align:middle; } .gb-set th { color:var(--mute); font-weight:600; font-size:.76rem; text-align:left; }
+  .gb-set input[type=number] { width:5.2rem; } .gb-set input[data-f=tn] { min-width:8.2rem; } .gb-set input[type=date] { width:8.9rem; padding-left:.4rem; padding-right:.25rem; } .gb-set .tot { font-weight:800; } .gb-set .tot.bad { color:#b42318; }
+  .gb-lines { display:flex; flex-wrap:wrap; gap:.25rem; margin-top:.3rem; }
+  .gb-line { font-size:.68rem; font-weight:700; padding:.1rem .45rem; border-radius:6px; background:color-mix(in srgb,#c9a24b 24%,transparent); color:var(--ink); border:0; cursor:pointer; }
+  .gb-line.closed { opacity:.55; text-decoration:line-through; } .gb-line.add { background:none; border:1px dashed var(--line); color:var(--mute); }
+  .gb-pname { display:block; width:100%; text-align:left; font-size:.72rem; font-weight:800; line-height:1.2; padding:.1rem .15rem .2rem; margin-bottom:.15rem; background:none; border:0; border-bottom:1px solid var(--line); color:var(--ink); cursor:pointer; overflow-wrap:anywhere; } .gb-pname:disabled { cursor:default; }
+  .gb-tgbar { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:.2rem 0 .6rem; font-size:.84rem; }
+  .gb-codes { width:auto !important; margin-top:.15rem; } .gb-codes td:first-child { min-width:3.2rem; } .gb-codes select { min-width:8rem; } .gb-codes input[data-f=sn] { width:6rem; }
+  @media (max-width:1100px) { .gb-set { grid-template-columns:minmax(0,1fr); } }
+  @media (max-width:700px) {
+    .gb-sg { grid-template-columns:minmax(0,1fr); } .gb-set { grid-template-columns:minmax(0,1fr); } .gb-card { padding:.85rem .8rem; } .gb-tile .n { font-size:1.35rem; } .gb-state { margin-left:0; width:100%; }
+    .gb-grid .nm { min-width:108px; max-width:108px; font-size:.78rem; padding:.35rem .4rem; } .gb-grid thead th { min-width:84px; } .gb-row .lab { flex-basis:5.6rem; }
+  }
+  /* Marks to Enter: one row per column, with its class, its due date and how far the marking is */
+  .gb-w { display:grid; grid-template-columns:minmax(0,2.2fr) minmax(0,2fr) minmax(120px,1fr) auto; gap:.4rem 1rem; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:.7rem .95rem; margin-bottom:.5rem; box-shadow:var(--shadow); }
+  .gb-w b { font-size:.98rem; overflow-wrap:anywhere; } .gb-w .gb-pill { margin:.1rem .3rem .1rem 0; } .gb-w.done { box-shadow:none; background:color-mix(in srgb,var(--card) 70%,transparent); }
+  .gb-pill.asg { background:color-mix(in srgb,var(--accent) 16%,transparent); color:var(--accent); } .gb-pill.late { background:var(--missbg); color:#b42318; } .gb-pill.soon { background:color-mix(in srgb,#c9a24b 22%,transparent); color:color-mix(in srgb,#8a6a1c 80%,var(--ink)); }
+  .gb-prog { height:.5rem; border-radius:999px; background:var(--soft); overflow:hidden; } .gb-prog i { display:block; height:100%; background:var(--accent); border-radius:999px; } .gb-w small { color:var(--mute); font-size:.76rem; }
+  .gb-steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:.8rem; margin:.8rem 0; text-align:left; } .gb-steps div { border:1px solid var(--line); border-radius:12px; padding:.7rem .85rem; background:var(--soft); font-size:.86rem; } .gb-steps b { display:block; margin-bottom:.15rem; }
+  .gb-send { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; margin-top:.8rem; padding:.6rem .8rem; border:1px solid var(--line); border-radius:12px; background:var(--soft); font-size:.84rem; color:var(--mute); } .gb-send .btn { margin-left:auto; }
+  .gb-one { max-width:760px; } .gb-one + .gb-ph { max-width:760px; }
+  @media (max-width:800px) { .gb-w { grid-template-columns:1fr; } .gb-w .d .btn { width:100%; } .gb-send .btn { margin-left:0; width:100%; } }
+  /* inside Islamic Studies (next to Assignments) the page already has its heading */
+  .gb-in .gb-ttl { display:none; } .gb-in .gb-head { margin-bottom:.5rem !important; } .gb-in .gb-head:has(#gb_top:empty) { display:none !important; }
+</style>
+<div id="gb_root">
+  <div class="gb-head d-flex flex-wrap align-items-end gap-2 mb-3">
+    <div class="gb-ttl"><div class="eyebrow">Islamic Studies</div><h2 class="mb-0" style="font-size:1.5rem">Gradebook</h2></div>
+    <div class="ms-auto d-flex flex-wrap gap-2" id="gb_top"></div>
+  </div>
+  <div id="gb_subs" class="gb-subs"></div>
+  <div id="gb_body"><div class="skel"><i></i><i></i><i></i></div></div>
+</div>
+<div class="modal fade" id="gb_modal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="gb_mt"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="gb_mb"></div><div class="modal-footer" id="gb_mf"></div>
+</div></div></div>
+<div class="gb-tip" id="gb_tip"></div>
+<script>
+(function () {
+  var S = { W: null, wBusy: false, wAt: 0, wAfter: [], wCls: '', saving: 0, savedQ: [], D: null, sub: 'work', term: '', C: null, view: 'marks', queue: {}, undo: [], timer: 0, cur: null, phoneItem: '', stu: null, stuSub: '', camp: null, grid: null, gterm: '', setup: null, loaded: false, busy: false, after: [], at: 0, setupBusy: false, setupRaw: '' };
+  function el(id) { return document.getElementById('gb_' + id); }
+  ['modal', 'tip'].forEach(function (k) { var n = el(k); if (n && n.parentNode !== document.body) document.body.appendChild(n); });   // the dialog is also opened from the teaching grid and the Settings page, where the Gradebook page itself is hidden: it must not sit inside it
+  function h(s) { return String(s == null ? '' : s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;'); }
+  function say(t, bad) { if (window.toast) window.toast(t, !!bad); }
+  function call(name, args, ok, fail, quiet) {
+    var q = window.__QUIET; if (quiet) window.__QUIET = true;
+    try { var r = GS().withSuccessHandler(ok || function () {}).withFailureHandler(function (e) { if (fail) fail(e); else say((e && e.message) || 'That did not work.', true); }); r[name].apply(r, args || []); }
+    finally { window.__QUIET = q; }
+  }
+  function phone() { return window.innerWidth < 700; }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function nice(day) { var p = String(day || '').split('-'); return p.length === 3 ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] + ' ' + (+p[2]) : ''; }
+  /** '2026-11-14 09:30' -> 'today, 9:30 AM' or 'Nov 14, 9:30 AM' */
+  function when(st) { var m = /^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})/.exec(String(st || '')); if (!m) return String(st || ''); var hh = +m[2], t = ((hh + 11) % 12 + 1) + ':' + m[3] + (hh < 12 ? ' AM' : ' PM'); return (m[1] === today() ? 'today' : nice(m[1])) + ', ' + t; }
+  function pc(v) { return v === null || v === undefined ? '-' : (Math.round(v * 10) / 10) + '%'; }
+  function grade(v) { if (v === null || v === undefined || !S.D || !S.D.scale) return ''; for (var i = 0; i < S.D.scale.length; i++) if (v >= S.D.scale[i].min) return S.D.scale[i].name; return ''; }
+
+  /* THE RESULT - the same sums as calc in worker/mod/gradebook.mjs (test/calc.mjs holds the two to the same answers). */
+  function gbCalc(items, marks, w, missingZero, emptySpread) {
+    var by = {}, counted = 0, blank = 0, missing = 0, excused = 0;
+    items.forEach(function (it) {
+      var v = marks[it.id], max = Number(it.max) || 0;
+      if (v === undefined || v === null || v === '') { blank++; return; }
+      if (v === 'E' || v === 'A') { excused++; return; }
+      var got;
+      if (v === 'M') { missing++; if (!missingZero) return; got = 0; } else { got = Number(v); if (!isFinite(got)) { blank++; return; } }
+      if (max <= 0) return;
+      var b = by[it.type] || (by[it.type] = { got: 0, max: 0, n: 0, pct: 0 });
+      b.got += got; b.max += max; b.n++; counted++;
+    });
+    var num = 0, den = 0;
+    Object.keys(w).forEach(function (t) {
+      var wt = Number(w[t]) || 0, b = by[t]; if (wt <= 0) return;
+      if (b && b.max > 0) { b.pct = Math.round(b.got / b.max * 1000) / 10; num += wt * (b.got / b.max); den += wt; }
+      else if (!emptySpread) den += wt;
+    });
+    Object.keys(by).forEach(function (t) { var b = by[t]; if (b.max > 0) b.pct = Math.round(b.got / b.max * 1000) / 10; });
+    return { pct: den > 0 && counted > 0 ? Math.round(num / den * 1000) / 10 : null, byType: by, counted: counted, blank: blank, missing: missing, excused: excused };
+  }
+
+  /* ---------------------------------------------------------------- small charts (plain SVG, drawn in the browser) */
+  var COL = ['#0f766e', '#c9a24b', '#2563eb', '#7c3aed', '#0891b2', '#65a30d', '#b45309', '#db2777'];
+  function ring(pct, size, low) {
+    var r = 42, c = 2 * Math.PI * r, v = pct === null || pct === undefined ? 0 : Math.max(0, Math.min(100, pct));
+    return '<svg class="gb-ring" width="' + size + '" height="' + size + '" viewBox="0 0 104 104" role="img" aria-label="' + pc(pct) + '">' +
+      '<circle cx="52" cy="52" r="42" fill="none" stroke="var(--soft)" stroke-width="10"/>' +
+      '<circle class="v" cx="52" cy="52" r="42" fill="none" stroke="' + (low ? '#dc2626' : 'var(--accent)') + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + c.toFixed(1) + '" data-to="' + (c * (1 - v / 100)).toFixed(1) + '" transform="rotate(-90 52 52)"/>' +
+      '<text x="52" y="59" text-anchor="middle" style="font-size:21px;font-weight:800;fill:var(--ink)">' + (pct === null || pct === undefined ? '-' : Math.round(v) + '%') + '</text></svg>';
+  }
+  function donut(parts, size) {                                           // parts: [{label, value, color}]
+    var r = 40, c = 2 * Math.PI * r, tot = parts.reduce(function (s, p) { return s + p.value; }, 0) || 1, off = 0;
+    var seg = parts.map(function (p) { var len = c * p.value / tot, s = '<circle cx="52" cy="52" r="40" fill="none" stroke="' + p.color + '" stroke-width="15" stroke-dasharray="0 ' + c.toFixed(1) + '" data-to="' + len.toFixed(1) + ' ' + c.toFixed(1) + '" stroke-dashoffset="' + (-off).toFixed(1) + '" data-tip="' + h(p.label + ': ' + p.tip) + '"/>'; off += len; return s; }).join('');
+    return '<svg class="gb-donut" width="' + size + '" height="' + size + '" viewBox="0 0 104 104" role="img"><g transform="rotate(-90 52 52)">' + seg + '</g></svg>';
+  }
+  function legend(parts) { return '<div class="gb-legend">' + parts.map(function (p) { return '<span><b style="background:' + p.color + '"></b>' + h(p.label) + ' ' + h(p.tip) + '</span>'; }).join('') + '</div>'; }
+  function spark(pts) {                                                   // pts: [{w, pct}]
+    if (!pts || pts.length < 2) return '<div class="small mute">The trend line appears after two weekly results.</div>';
+    var W = 260, H = 70, lo = Math.min.apply(null, pts.map(function (p) { return p.pct; })), hi = Math.max.apply(null, pts.map(function (p) { return p.pct; }));
+    lo = Math.max(0, lo - 5); hi = Math.min(100, hi + 5); if (hi - lo < 10) { hi = Math.min(100, lo + 10); }
+    var xy = pts.map(function (p, i) { return [8 + i * (W - 16) / (pts.length - 1), H - 8 - (p.pct - lo) / (hi - lo) * (H - 16)]; });
+    return '<svg class="gb-spark" viewBox="0 0 ' + W + ' ' + H + '" role="img">' +
+      '<polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="' + xy.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '"/>' +
+      xy.map(function (p, i) { return '<circle class="pt" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="4" fill="var(--accent)" data-tip="' + h('Week of ' + nice(pts[i].w) + ': ' + pc(pts[i].pct)) + '"/>'; }).join('') + '</svg>';
+  }
+  function bar(label, pct, low, tip) { return '<div class="gb-row"><span class="lab">' + h(label) + '</span><div class="gb-track" data-tip="' + h(tip || (label + ': ' + pc(pct))) + '"><i' + (low ? ' class="low"' : '') + ' data-w="' + (pct === null || pct === undefined ? 0 : Math.max(0, Math.min(100, pct))) + '"></i></div><span class="val">' + pc(pct) + '</span></div>'; }
+  /* Stage three of the loading: once the numbers are on the page, the charts draw themselves in. */
+  function animate(root) {
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      (root || document).querySelectorAll('.gb-track i[data-w]').forEach(function (i) { i.style.width = i.dataset.w + '%'; });
+      (root || document).querySelectorAll('.gb-ring circle.v').forEach(function (c) { c.setAttribute('stroke-dashoffset', c.dataset.to); });
+      (root || document).querySelectorAll('.gb-donut circle[data-to]').forEach(function (c) { c.setAttribute('stroke-dasharray', c.dataset.to); });
+    }); });
+  }
+  document.addEventListener('mousemove', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('#gb_root [data-tip], #gb_modal [data-tip]') : null, tip = el('tip'); if (!tip) return;
+    if (!t) { tip.classList.remove('on'); return; }
+    tip.textContent = t.getAttribute('data-tip'); tip.style.left = Math.min(window.innerWidth - 180, e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; tip.classList.add('on');
+  });
+
+  /* ---------------------------------------------------------------- opening the tab */
+  /* What was loaded earlier is shown at once. The portal also loads this page quietly a few seconds after it opens (warm, called
+     from Index.html), so the first click usually finds it ready; a copy under 20 seconds old is not asked for again. */
+  function open() { if (S.loaded) draw(); if (S.loaded && S.sub === 'work' && Date.now() - S.wAt > 20000) loadWork(); if (S.loaded && Date.now() - S.at < 20000) return; load(); }
+  function warm() { if (!S.loaded && !S.busy) load(); }
+  function load(after) {
+    if (S.busy) { if (after) S.after.push(after); return; }                // already on its way (the background load): wait for that answer
+    S.busy = true;
+    call('getGradebook', [], function (d) {
+      S.busy = false; S.at = Date.now();
+      S.D = d; S.loaded = true; if (!S.term || !d.terms.some(function (t) { return t.name === S.term; })) S.term = d.term;
+      if (d.view === 'student') { S.sub = 'mine'; S.stu = d.page; }
+      else { if (S.sub === 'mine') S.sub = 'work'; if (!S.W) loadWork(); }
+      draw(); if (after) after();
+      var q = S.after; S.after = []; q.forEach(function (f) { try { f(); } catch (e) {} });
+    }, function (e) { S.busy = false; S.after = []; el('body').innerHTML = '<div class="gb-card text-danger">' + h(e.message) + '</div>'; }, S.loaded);
+  }
+  /* Where the Gradebook lives. Anyone who has Islamic Studies finds it there, next to Assignments, and has no separate menu entry.
+     Someone with the Gradebook but not Islamic Studies keeps it as a page of its own. */
+  function may(me, tab) { me = me || window.ME; return !me || !me.applyMenu || !me.tabs || !!(me.tabs[tab] && me.tabs[tab] !== 'none'); }
+  function allowed(me) { return may(me, 'Gradebook'); }
+  function inIslamic(me) { return !!(window.ISV && ISV.show && document.getElementById('is_gb') && may(me, 'Islamic Studies')); }
+  function mount(host) { var r = el('root'); if (r && host && r.parentNode !== host) { host.appendChild(r); r.classList.add('gb-in'); } open(); }
+  function setSub(s) { S.sub = s; if (s !== 'class') { flush(); S.C = null; } draw(); if (s === 'campus') loadCampus(); if (s === 'work' && Date.now() - S.wAt > 5000) whenSaved(loadWork); }
+  function draw() {
+    var d = S.D; if (!d) return;
+    var subs = d.view === 'student' ? [] : [['work', 'Marks to Enter'], ['classes', d.wide ? 'Classes' : 'My Classes']].concat(d.wide ? [['campus', 'Campus Overview']] : []);
+    if (S.sub === 'class' && S.C) subs.push(['class', (S.C.cls.name || S.C.cls.subject) + ', ' + S.C.cls.year]);
+    if (S.sub === 'student') subs.push(['student', (S.stu && S.stu.name) || 'Student']);
+    el('subs').innerHTML = subs.map(function (t) { return '<button class="gb-sub' + (S.sub === t[0] ? ' on' : '') + '" onclick="GBK.sub(\'' + t[0] + '\')">' + h(t[1]) + '</button>'; }).join('');
+    el('top').innerHTML = '';
+    if (S.sub === 'mine' || S.sub === 'student') drawStudent();
+    else if (S.sub === 'campus') drawCampus();
+    else if (S.sub === 'class' && S.C) drawClass();
+    else if (S.sub === 'classes') drawClasses();
+    else drawWork();
+  }
+
+  /* ---------------------------------------------------------------- staff: marks to enter */
+  /* The first thing a teacher sees: every assignment and every other column of their classes, with its due date and how many students
+     are marked. Any of them can be opened and marked, before or after its due date. gbWork (Gradebook.gs) supplies the rows. */
+  function loadWork(then) {
+    if (typeof then !== 'function') then = null;
+    if (S.wBusy) { if (then) S.wAfter.push(then); return; }
+    S.wBusy = true;
+    call('gbWork', [], function (w) {
+      S.wBusy = false; S.W = w; S.wAt = Date.now(); if (S.sub === 'work' && S.D) drawWork();
+      if (then) then(); var q = S.wAfter; S.wAfter = []; q.forEach(function (f) { try { f(); } catch (e) {} });
+      if (window.ISV && ISV.gbChanged) { try { ISV.gbChanged(); } catch (e) {} }
+    }, function (e) { S.wBusy = false; S.wAfter = []; if (S.sub === 'work' && !S.W && S.D) el('body').innerHTML = '<div class="gb-card text-danger">' + h(e.message) + '</div>'; }, true);
+  }
+  function needWork(then) { if (S.W) { if (then) then(); return; } if (S.D) loadWork(then); else load(function () { loadWork(then); }); }
+  function stale() { S.wAt = 0; if (S.D && S.D.view !== 'student') loadWork(); }
+  function classOf(id) { return ((S.D && S.D.classes) || []).filter(function (c) { return c.id === id; })[0] || { subject: '', year: '', period: '', campus: '', term: '' }; }
+  function clsLabel(c, campus) { return (c.name || c.subject) + ', ' + c.year + ', ' + c.period + (campus ? ', ' + c.campus : ''); }
+  function daysTo(date) { return Math.round((Date.parse(date + 'T12:00:00') - Date.parse(today() + 'T12:00:00')) / 864e5); }
+  function dueChip(date, done) {
+    if (!date) return '<span class="gb-pill">No due date</span>';
+    var d = daysTo(date), txt = d === 0 ? 'Due today' : d === 1 ? 'Due tomorrow' : d > 1 ? 'Due ' + nice(date) + ', in ' + d + ' days' : 'Was due ' + nice(date);
+    return '<span class="gb-pill' + (d < 0 && !done ? ' late' : d >= 0 && d <= 1 ? ' soon' : '') + '">' + txt + '</span>';
+  }
+  /* The rows of one assignment (it may sit in more than one class), for the Assignments page and for the confirm dialogs. null: not loaded yet. */
+  function asgRows(id) {
+    if (!S.W) return null;
+    return S.W.rows.filter(function (r) { return r.asg === id; }).map(function (r) { return { cls: r.cls, item: r.item, label: clsLabel(classOf(r.cls), S.D && S.D.wide), marked: Math.min(r.marked || 0, r.total), total: r.total, canEdit: r.canEdit }; });
+  }
+  function drawWork() {
+    var d = S.D, W = S.W, chips = d.terms.map(function (t) { return '<button class="gb-sub' + (t.name === S.term ? ' on' : '') + '" data-t="' + h(t.name) + '" onclick="GBK.term(this.dataset.t)">' + h(t.name) + (t.locked ? ' (locked)' : '') + '</button>'; }).join('');
+    var post = window.ISV && ISV.compose && inIslamic() ? '<button class="btn btn-dark btn-sm" onclick="ISV.compose()">+ New Assignment</button>' : '';
+    if (!W) { el('body').innerHTML = '<div class="gb-subs">' + chips + '</div><div class="skel"><i></i><i></i><i></i></div>'; if (!S.wBusy) loadWork(); return; }
+    var mine = {}; d.classes.forEach(function (c) { if (c.term === S.term) mine[c.id] = c; });
+    var all = W.rows.filter(function (r) { return mine[r.cls]; }), used = {}; all.forEach(function (r) { used[r.cls] = 1; });
+    if (S.wCls && !used[S.wCls]) S.wCls = '';
+    var rows = all.filter(function (r) { return !S.wCls || r.cls === S.wCls; });
+    var byDate = function (x, y) { return (x.date || '9999').localeCompare(y.date || '9999') || x.title.localeCompare(y.title); };
+    var isDone = function (r) { return r.total > 0 && r.marked >= r.total; }, todo = rows.filter(function (r) { return !isDone(r); }).sort(byDate), done = rows.filter(isDone).sort(function (x, y) { return byDate(y, x); });
+    var pick = Object.keys(used).length > 1 ? '<select class="form-select form-select-sm" style="width:auto;max-width:100%" onchange="GBK.workClass(this.value)"><option value="">All classes</option>' +
+      d.classes.filter(function (c) { return used[c.id]; }).map(function (c) { return '<option value="' + h(c.id) + '"' + (c.id === S.wCls ? ' selected' : '') + '>' + h(clsLabel(c, d.wide)) + '</option>'; }).join('') + '</select>' : '';
+    var term = d.terms.filter(function (t) { return t.name === S.term; })[0] || {};
+    var html = '<div class="gb-bar"><div class="gb-subs mb-0">' + chips + '</div><div class="ms-auto d-flex flex-wrap gap-2">' + pick + post + '</div></div>';
+    if (term.locked && all.length && !all.some(function (r) { return r.canEdit; })) html += '<div class="gb-send mt-0 mb-2">' + h(S.term) + ' is locked, so marks can be read but not changed. It is unlocked under Settings, Gradebook.</div>';
+    var row = function (r) {
+      var c = mine[r.cls], dn = isDone(r), pct = r.total ? Math.min(100, Math.round((r.marked || 0) / r.total * 100)) : 0;
+      return '<div class="gb-w' + (dn ? ' done' : '') + '"><div><b>' + h(r.title) + '</b><div class="small mute">' + h(clsLabel(c, d.wide)) + '</div></div>' +
+        '<div>' + (r.asg ? '<span class="gb-pill asg">Assignment</span>' : '') + '<span class="gb-pill">' + h(single(r.type)) + ', out of ' + r.max + '</span>' + dueChip(r.date, dn) + (r.published ? '' : '<span class="gb-pill">Hidden from students</span>') + '</div>' +
+        '<div><div class="gb-prog"><i style="width:' + pct + '%"></i></div><small>' + Math.min(r.marked || 0, r.total) + ' of ' + r.total + ' marked</small></div>' +
+        '<div class="d"><button class="btn btn-' + (dn || !r.canEdit ? 'outline-dark' : 'dark') + ' btn-sm" data-c="' + h(r.cls) + '" data-i="' + h(r.item) + '" onclick="GBK.grade(this.dataset.c, this.dataset.i)">' + (!r.canEdit ? 'View Marks' : dn ? 'Change Marks' : 'Enter Marks') + '</button></div></div>';
+    };
+    if (!rows.length) {
+      html += '<div class="gb-card gb-empty"><h5>Nothing to mark in ' + h(S.term) + ' yet</h5><div class="gb-steps"><div><b>1. Post an assignment</b>On the Assignments part, choose the class and what it counts as. It appears here by itself.</div>' +
+        '<div><b>2. Enter the marks</b>Open it from this list, before or after its due date, and type a mark for each student. Every mark saves by itself.</div>' +
+        '<div><b>3. Students see them</b>At once, for every column that is published.</div></div>' +
+        '<div class="d-flex flex-wrap gap-2 justify-content-center">' + post + '<button class="btn btn-outline-dark btn-sm" onclick="GBK.sub(\'classes\')">Open a Class</button></div>' +
+        '<div class="small mute mt-2">Marks that are not a posted assignment (participation, a quiz in class): open the class and click <b>+ Add Column</b>.</div></div>';
+    } else {
+      html += '<div class="gb-grp">To mark (' + todo.length + ')</div>' + (todo.map(row).join('') || '<div class="small mute mb-2">Everything here is marked.</div>') +
+        (done.length ? '<div class="gb-grp">Fully marked (' + done.length + ')</div>' + done.map(row).join('') : '') +
+        '<div class="small mute mt-2">An assignment posted on the Assignments part appears here by itself. Other marks (participation, a quiz in class): open the class under ' + (d.wide ? 'Classes' : 'My Classes') + ' and click <b>+ Add Column</b>.</div>';
+    }
+    el('body').innerHTML = html;
+  }
+  function workClass(v) { S.wCls = v; drawWork(); }
+  /* Opens one column of one class for marking: a list of the students with a box each. */
+  function gradeCol(cls, item) { openClass(cls, null, 'one', item); }
+  /* "Enter Marks" on an assignment: straight to it, or a choice of class when it sits in more than one. */
+  function gradeAsg(id) {
+    needWork(function () {
+      var L = asgRows(id) || [];
+      if (!L.length) { say('This assignment is not in the gradebook: no class teaches its subject for that campus and year this semester. Ask your Principal to escalate it so the subject is added to the class, then edit the assignment and post it again.', true); return; }
+      if (L.length === 1) return gradeCol(L[0].cls, L[0].item);
+      modal('Choose the Class', L.map(function (x) { return '<button class="btn btn-outline-dark w-100 text-start mb-2" data-c="' + h(x.cls) + '" data-i="' + h(x.item) + '" onclick="GBK.closeModal(); GBK.grade(this.dataset.c, this.dataset.i)">' + h(x.label) + '<span class="float-end small mute">' + x.marked + ' of ' + x.total + ' marked</span></button>'; }).join('') +
+        '<div class="small mute">This assignment has a column in each of these classes. Each is marked separately.</div>', '');
+    });
+  }
+
+  /* ---------------------------------------------------------------- staff: the list of classes */
+  function drawClasses() {
+    var d = S.D, list = d.classes.filter(function (c) { return c.term === S.term; });
+    var chips = d.terms.map(function (t) { return '<button class="gb-sub' + (t.name === S.term ? ' on' : '') + '" data-t="' + h(t.name) + '" onclick="GBK.term(this.dataset.t)">' + h(t.name) + (t.locked ? ' (locked)' : '') + '</button>'; }).join('');
+    var html = '<div class="gb-subs">' + chips + '</div>';
+    if (!list.length) {
+      html += '<div class="gb-card gb-empty"><h5>No classes in ' + h(S.term) + ' yet</h5><div>' + (d.wide ? 'A class appears here once a subject is placed on a period of the teaching grid. If one is missing, escalate it through Help Center, Report a Problem.' : 'Your classes appear here once you are placed on your periods and each has a subject. If yours are missing, ask your Principal: they will escalate it and get it taken care of.') + '</div></div>';
+    } else {
+      var camp = '';
+      list.forEach(function (c, i) {
+        if (c.campus !== camp) { if (camp) html += '</div>'; camp = c.campus; html += '<div class="gb-grp">' + h(camp) + '</div><div class="gb-classes">'; }
+        html += '<button class="gb-cls" data-id="' + h(c.id) + '" onclick="GBK.openClass(this.dataset.id)"><b>' + h(c.name || c.subject) + '</b><span>' + h(c.year + ', ' + c.period) + '</span><span>' + h(c.teachers.join(', ') || 'No teacher on this square yet') + '</span>' +
+          (c.status === 'closed' ? '<span class="gb-pill">Closed</span>' : c.canEdit ? '<span class="gb-pill ok">Enter marks</span>' : '<span class="gb-pill">View only</span>') + '</button>';
+      });
+      html += '</div>';
+    }
+    el('body').innerHTML = html;
+  }
+  function openClass(id, then, view, item) {
+    el('body').innerHTML = '<div class="skel"><i></i><i></i><i></i></div>';
+    call('gbOpenClass', [id], function (c) { S.C = c; S.sub = 'class'; S.view = view || (S.view === 'over' ? 'over' : 'marks'); S.queue = {}; S.undo = []; S.cur = null; S.phoneItem = item || ''; draw(); if (then) then(); }, function (e) { say(e.message, true); S.sub = S.W ? 'work' : 'classes'; draw(); });
+  }
+  function one() { return phone() || S.view === 'one'; }                  // one column at a time: always on a phone, and on a wide screen when a column was opened from the list
+
+  /* ---------------------------------------------------------------- staff: one class */
+  /* The columns of the grid, grouped by grade type in the order of the set-up. Only real columns: an assignment, or one the teacher
+     added with Add Column. Nothing is put there in advance, so an empty type is simply not shown. */
+  function cols() {
+    var C = S.C, out = [], used = [];
+    S.D.types.forEach(function (t) {
+      var mine = C.items.filter(function (i) { return i.type === t.name; });
+      mine.forEach(function (i) { out.push(i); used.push(i); });
+    });
+    C.items.forEach(function (i) { if (used.indexOf(i) < 0) out.push(i); });      // a column whose type was switched off still shows, at the end
+    return out;
+  }
+  function results() {                                                    // {email: calc}
+    var C = S.C, out = {}, L = S.cols || C.items;
+    C.students.forEach(function (s) { var m = {}; L.forEach(function (it) { var v = (C.marks[it.id] || {})[s.email]; if (v !== undefined) m[it.id] = v; }); out[s.email] = gbCalc(L, m, C.weights, S.D.missingZero, S.D.emptySpread); });
+    return out;
+  }
+  function single(name) { return String(name).replace(/zzes$/, 'z').replace(/s$/, ''); }
+  function addCol(type) {
+    var t = S.D.types.filter(function (x) { return x.name === type; })[0]; if (!t || !S.C || !S.C.canEdit) return;
+    flush(); var n = S.C.items.filter(function (i) { return i.type === type; }).length;
+    call('gbSaveItem', [S.C.cls.id, { title: single(type) + ' ' + (n + 1), type: type, max: t.points || 10, date: today(), published: true }], function () { say('Column added. Click its name to rename it or change the points.'); openClass(S.C.cls.id); });
+  }
+  function todoCount() { var C = S.C, t = today(), n = 0; C.students.forEach(function (s) { if (s.left || s.active === false) return; C.items.forEach(function (it) { if ((C.marks[it.id] || {})[s.email] === undefined && (!it.date || it.date <= t)) n++; }); }); return n; }
+  function drawClass() {
+    var C = S.C, c = C.cls;
+    var head = '<div class="gb-bar"><div><h5 class="mb-0" style="font-size:1.15rem;font-weight:800">' + h(c.name || c.subject) + '</h5><div class="small mute">' + h(c.campus + ', ' + c.year + ', ' + c.period + ', ' + c.term) +
+      (C.closed ? ' - closed' : C.locked ? ' - semester locked' : '') + '</div></div>' +
+      '<div class="ms-auto d-flex flex-wrap gap-2">' + (phone() ? '<button class="gb-sub' + (S.view !== 'over' ? ' on' : '') + '" onclick="GBK.view(\'marks\')">Marks</button>'
+        : '<button class="gb-sub' + (S.view === 'one' ? ' on' : '') + '" onclick="GBK.view(\'one\')">One at a Time</button><button class="gb-sub' + (S.view === 'marks' ? ' on' : '') + '" onclick="GBK.view(\'marks\')">All Columns</button>') +
+      '<button class="gb-sub' + (S.view === 'over' ? ' on' : '') + '" onclick="GBK.view(\'over\')">Class Overview</button></div></div>';
+    el('body').innerHTML = head + '<div id="gb_cv"></div>'; S.cols = cols();
+    if (S.view === 'over') drawOverview(); else if (one()) drawPhone(); else drawGrid();
+  }
+  function tools() {
+    var C = S.C, n = todoCount();
+    return '<div class="gb-bar">' +
+      (C.canEdit ? '<button class="btn btn-dark btn-sm" onclick="GBK.item()" title="For marks that are not a posted assignment: participation, a quiz in class">+ Add Column</button>' : '') +
+      (C.canEdit && C.items.length === 0 ? '<button class="btn btn-outline-dark btn-sm" onclick="GBK.copyFrom()">Copy Items From Another Class</button>' : '') +
+      '<button class="btn btn-outline-dark btn-sm" onclick="GBK.history()">Change History</button>' +
+      (n && C.canEdit ? '<button class="btn btn-outline-dark btn-sm" onclick="GBK.nextBlank()">' + n + ' still to mark</button>' : '') +
+      (C.canEdit ? '' : '<span class="gb-pill">View only</span>') +
+      '<span class="gb-state" id="gb_state"><span class="dot"></span><span id="gb_st">' + (C.canEdit ? 'Every mark saves by itself' : 'As of ' + h(when(C.at))) + '</span>' +
+      (C.canEdit ? '<button class="btn btn-outline-dark btn-sm" id="gb_undo" onclick="GBK.undo()" disabled>Undo</button>' : '') + '</span></div>';
+  }
+  function emptyCls() { var C = S.C; return (C.canEdit ? '<div class="gb-card gb-empty"><h5>No columns yet</h5><div class="mute">A column appears here when an assignment is posted for this class, or when you add one for marks given in class (participation, a quiz in class).</div><div class="d-flex flex-wrap gap-2 justify-content-center mt-2">' + (window.ISV && ISV.compose && inIslamic() ? '<button class="btn btn-dark btn-sm" onclick="ISV.compose()">+ New Assignment</button>' : '') + '<button class="btn btn-outline-dark btn-sm" onclick="GBK.item()">+ Add Column</button></div></div>' : '<div class="gb-card gb-empty"><h5>No marks yet</h5><div>Nothing has been entered for this class yet.</div></div>'); }
+  function cellClass(v, note) { return 'gb-c' + (typeof v === 'string' && v ? ' st-' + v : '') + (note ? ' note' : ''); }
+  function drawGrid() {
+    var C = S.C, L = S.cols = cols(), R = results(), ro = C.canEdit ? '' : ' readonly';
+    if (!L.length) { el('cv').innerHTML = tools() + emptyCls(); return; }
+    var groups = [], first = {}; L.forEach(function (it, k) { var g = groups[groups.length - 1]; if (!g || g.type !== it.type) { groups.push({ type: it.type, n: 1 }); first[k] = 1; } else g.n++; });
+    var t = '<div class="gb-cellbar" id="gb_cb"><b id="gb_cbn">Type a mark in any box. Click a mark for Excused, Absent, Missing or a comment.</b></div><div class="gb-wrap"><table class="gb-grid"><thead><tr class="g1"><th class="nm" rowspan="2">Student</th>';
+    groups.forEach(function (g) {
+      var on = S.D.types.some(function (x) { return x.name === g.type; });
+      t += '<th class="gb-cat" colspan="' + g.n + '">' + h(g.type) + '<small>' + (C.weights[g.type] !== undefined ? C.weights[g.type] + '%' : 'not counted') + '</small>' +
+        (C.canEdit && on ? '<button class="gb-plus" data-t="' + h(g.type) + '" onclick="GBK.addCol(this.dataset.t)" title="Add another ' + h(single(g.type)) + ' column" aria-label="Add another ' + h(single(g.type)) + ' column">+</button>' : '') + '</th>';
+    });
+    t += '<th class="gb-res" rowspan="2">Result</th></tr><tr class="g2">';
+    L.forEach(function (it, k) {
+      t += '<th' + (first[k] ? ' class="first"' : '') + '>' + ('<span class="gb-ih" data-i="' + h(it.id) + '"' + (C.canEdit ? ' onclick="GBK.item(this.dataset.i)" title="Rename, change the points or the date"' : '') + '>' + (it.assignment ? '<span class="gb-asg">Assignment</span>' : '') + '<b>' + h(it.title) + '</b><small>out of ' + it.max + (it.date ? ', ' + nice(it.date) : '') + '</small></span>' +
+          '<button class="gb-pub' + (it.published ? ' on' : '') + '" data-i="' + h(it.id) + '"' + (C.canEdit ? ' onclick="GBK.publish(this.dataset.i)"' : ' disabled') + ' title="Students only see published columns">' + (it.published ? 'Published' : 'Hidden') + '</button>') +
+        (C.canEdit ? ' <button class="gb-all" data-i="' + h(it.id) + '" onclick="GBK.setAll(this.dataset.i)">Set All</button>' : '') + '</th>';
+    });
+    t += '</tr></thead><tbody>';
+    C.students.forEach(function (s, r) {
+      var res = R[s.email];
+      t += '<tr class="' + (s.left || s.active === false ? 'left' : '') + '"><td class="nm"><a data-e="' + h(s.email) + '" onclick="GBK.student(this.dataset.e)" title="Open this student\'s page">' + h(s.name) + '</a></td>';
+      L.forEach(function (it, k) {
+        var v = (C.marks[it.id] || {})[s.email], note = (C.notes[it.id] || {})[s.email];
+        t += '<td' + (first[k] ? ' class="first"' : '') + '><input class="' + cellClass(v, note) + '" data-i="' + h(it.id) + '" data-e="' + h(s.email) + '" data-r="' + r + '" data-k="' + k + '" value="' + h(v === undefined ? '' : v) + '" inputmode="decimal" autocomplete="off"' + ro + (note ? ' title="' + h(note) + '"' : '') + '></td>';
+      });
+      t += '<td class="gb-res' + (res.pct !== null && res.pct < S.D.pass ? ' low' : '') + '" data-res="' + h(s.email) + '">' + pc(res.pct) + '</td></tr>';
+    });
+    t += '</tbody><tfoot><tr><td class="nm">Class average</td>' + L.map(function (it) { return '<td data-avg="' + h(it.id) + '">' + itemAvg(it) + '</td>'; }).join('') + '<td data-avg="all">' + classAvg(R) + '</td></tr></tfoot></table></div>' + (window.FH ? FH.bar(60) : '') +
+      '<div class="small mute mt-2">Type a mark and press Enter to move down. E = excused, A = absent, M = missing. The + on a grade type adds another column. A graded assignment posted on the Assignments part appears here by itself. Click a column\'s name to change or remove it.</div>' + sendBar();
+    el('cv').innerHTML = tools() + t;
+  }
+  function itemAvg(it) { var m = S.C.marks[it.id] || {}, s = 0, n = 0; Object.keys(m).forEach(function (e) { if (typeof m[e] === 'number') { s += m[e]; n++; } }); return n ? Math.round(s / n / it.max * 100) + '%' : '-'; }
+  function classAvg(R) { var s = 0, n = 0; Object.keys(R).forEach(function (e) { if (R[e].pct !== null) { s += R[e].pct; n++; } }); return n ? pc(s / n) : '-'; }
+  function refreshResults() {
+    var R = results(), root = el('cv'); if (!root) return;
+    S.C.students.forEach(function (s) { var td = root.querySelector('[data-res="' + CSS.escape(s.email) + '"]'); if (td) { td.textContent = pc(R[s.email].pct); td.classList.toggle('low', R[s.email].pct !== null && R[s.email].pct < S.D.pass); } });
+    (S.cols || S.C.items).forEach(function (it) { var td = root.querySelector('[data-avg="' + CSS.escape(it.id) + '"]'); if (td) td.textContent = itemAvg(it); });
+    var all = root.querySelector('[data-avg="all"]'); if (all) all.textContent = classAvg(R);
+  }
+  function itemOf(id) { return (S.cols || S.C.items).filter(function (i) { return i.id === id; })[0] || S.C.items.filter(function (i) { return i.id === id; })[0]; }
+  /** '' | number | 'E' | 'A' | 'M', or null when it is not a mark for this item. */
+  function parse(raw, it) {
+    var s = String(raw == null ? '' : raw).trim(); if (!s) return '';
+    var u = s.toUpperCase(); if (u === 'E' || u === 'A' || u === 'M') return u;
+    var n = Number(s.replace(',', '.')); if (!isFinite(n) || n < 0 || n > it.max) return null;
+    return Math.round(n * 100) / 100;
+  }
+  /* A change goes into the local copy at once, the results update, and it is sent a moment later with whatever else was typed. */
+  function commit(itemId, email, v, note, noUndo) {
+    var C = S.C, m = C.marks[itemId] || (C.marks[itemId] = {}), old = m[email], nm = C.notes[itemId] || (C.notes[itemId] = {}), oldNote = nm[email] || '';
+    var sameV = (old === undefined ? '' : old) === v, sameN = note === undefined || note === oldNote; if (sameV && sameN) return false;
+    if (v === '') delete m[email]; else m[email] = v;
+    if (note !== undefined) { if (note) nm[email] = note; else delete nm[email]; }
+    var k = itemId + '|' + email, q = S.queue[k] || (S.queue[k] = { item: itemId, email: email, was: old, wasNote: oldNote });
+    q.v = v; if (note !== undefined) q.note = note;
+    if (!noUndo) { S.undo.push({ item: itemId, email: email, v: old === undefined ? '' : old, note: note === undefined ? undefined : oldNote }); if (S.undo.length > 50) S.undo.shift(); }
+    var ub = el('undo'); if (ub) ub.disabled = !S.undo.length;
+    state('busy', 'Saving'); clearTimeout(S.timer); S.timer = setTimeout(flush, Object.keys(S.queue).length >= 25 ? 50 : 900);
+    refreshResults(); var cn = el('cnt'), ci = cn && S.phoneItem ? itemOf(S.phoneItem) : null; if (ci) cn.textContent = countText(ci);
+    return true;
+  }
+  function state(cls, text) { var b = el('state'), t = el('st'); if (b) b.className = 'gb-state ' + (cls || ''); if (t) t.textContent = text; }
+  function flush() {
+    clearTimeout(S.timer); var keys = Object.keys(S.queue); if (!keys.length || !S.C) return;
+    var batch = keys.map(function (k) { return S.queue[k]; }), id = S.C.cls.id; S.queue = {}; S.saving++;
+    call('gbSaveMarks', [id, batch.map(function (b) { return { item: b.item, email: b.email, v: b.v, note: b.note }; })], function (r) {
+      if (S.C && S.C.cls.id === id && S.W) { var seen = {}; S.W.rows.forEach(function (w) { if (w.cls === id) { seen[w.item] = 1; w.marked = Object.keys(S.C.marks[w.item] || {}).length; } }); if (S.C.items.some(function (i) { return !seen[i.id]; })) S.wAt = 0; }   // the list of marks to enter keeps up
+      saved();
+      if (!Object.keys(S.queue).length) state('', 'Saved ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+    }, function (e) {                                                      // refused: the cells go back to what was saved
+      if (S.C && S.C.cls.id === id) { batch.forEach(function (b) { var m = S.C.marks[b.item] || (S.C.marks[b.item] = {}); if (b.was === undefined) delete m[b.email]; else m[b.email] = b.was; var n = S.C.notes[b.item] || (S.C.notes[b.item] = {}); if (b.wasNote) n[b.email] = b.wasNote; else delete n[b.email]; }); S.undo = []; redrawMarks(); }
+      state('bad', 'Not saved'); say((e && e.message) || 'Those marks were not saved.', true); saved();
+    }, true);
+  }
+  function saved() { S.saving = Math.max(0, S.saving - 1); if (S.saving) return; var q = S.savedQ; S.savedQ = []; q.forEach(function (f) { try { f(); } catch (e) {} }); }
+  /* Runs f once every mark typed so far has been saved: removing a column must not overtake a save. */
+  function whenSaved(f) { flush(); if (S.saving) S.savedQ.push(f); else f(); }
+  function redrawMarks() { if (S.sub !== 'class' || !S.C || S.view === 'over') return; if (one()) drawPhone(); else drawGrid(); }
+  function sendBar() { return ''; }                                       // students see a published column at once: there is nothing to send
+  function sendNow(btn) {
+    var id = S.C.cls.id; btn.disabled = true; btn.textContent = 'Sending';
+    whenSaved(function () { call('gbSendNow', [id], function (r) { btn.disabled = false; btn.textContent = 'Send to Students Now'; say('Sent. ' + r.students + ' student' + (r.students === 1 ? ' sees' : 's see') + ' their published marks now.'); },
+      function (e) { btn.disabled = false; btn.textContent = 'Send to Students Now'; say(e.message, true); }, true); });
+  }
+  function undo() {
+    var u = S.undo.pop(); if (!u || !S.C) return;
+    commit(u.item, u.email, u.v, u.note, true);
+    var inp = el('cv').querySelector('.gb-c[data-i="' + CSS.escape(u.item) + '"][data-e="' + CSS.escape(u.email) + '"], .gb-ph input[data-e="' + CSS.escape(u.email) + '"]');
+    if (inp) { paint(inp); inp.focus(); } var ub = el('undo'); if (ub) ub.disabled = !S.undo.length;
+  }
+  function paint(inp) {
+    var v = (S.C.marks[inp.dataset.i] || {})[inp.dataset.e], note = (S.C.notes[inp.dataset.i] || {})[inp.dataset.e];
+    inp.value = v === undefined ? '' : v; if (inp.classList.contains('gb-c')) { inp.className = cellClass(v, note); inp.title = note || ''; }
+    var row = inp.closest('.r'); if (row) row.querySelectorAll('.sb').forEach(function (b) { b.classList.toggle('on', b.dataset.s === v); });
+  }
+  function take(inp) {                                                    // the box was left: is it a mark?
+    var it = itemOf(inp.dataset.i); if (!it || inp.readOnly) return;
+    var v = parse(inp.value, it);
+    if (v === null) { inp.classList.add('bad'); say('A mark for ' + it.title + ' is 0 to ' + it.max + ', or E, A, M.', true); return; }
+    inp.classList.remove('bad'); commit(it.id, inp.dataset.e, v); paint(inp);
+  }
+  function cellAt(r, k) { return el('cv').querySelector('.gb-c[data-r="' + r + '"][data-k="' + k + '"]'); }
+  function select(inp) {
+    S.cur = inp; var C = S.C, it = itemOf(inp.dataset.i), s = C.students.filter(function (x) { return x.email === inp.dataset.e; })[0], cb = el('cb'); if (!cb || !it || !s) return;
+    var note = (C.notes[it.id] || {})[s.email] || '';
+    cb.innerHTML = '<b>' + h(s.name) + '</b><span class="mute">' + h(it.title) + ' (out of ' + it.max + ')</span>' +
+      (C.canEdit ? '<span class="ms-auto d-flex flex-wrap gap-1"><button class="btn btn-outline-dark" onmousedown="event.preventDefault()" onclick="GBK.mark(\'E\')">Excused</button><button class="btn btn-outline-dark" onmousedown="event.preventDefault()" onclick="GBK.mark(\'A\')">Absent</button><button class="btn btn-outline-dark" onmousedown="event.preventDefault()" onclick="GBK.mark(\'M\')">Missing</button><button class="btn btn-outline-dark" onmousedown="event.preventDefault()" onclick="GBK.mark(\'\')">Clear</button><button class="btn btn-outline-dark" onmousedown="event.preventDefault()" onclick="GBK.comment()">' + (note ? 'Edit Comment' : 'Comment') + '</button></span>' : '') +
+      (note ? '<div class="w-100 small mute">Comment: ' + h(note) + '</div>' : '');
+  }
+  function mark(v) { var inp = S.cur; if (!inp || !S.C.canEdit) return; inp.value = v; take(inp); select(inp); inp.focus(); }
+  function comment(item, email) {
+    var inp = S.cur; if (!item && !inp) return; var it = itemOf(item || inp.dataset.i), e = email || inp.dataset.e, cur = (S.C.notes[it.id] || {})[e] || '';
+    modal('Comment', '<textarea id="gb_note" class="form-control" rows="3" maxlength="500" placeholder="What the student should know about this mark">' + h(cur) + '</textarea><div class="small mute mt-1">The student sees it beside the mark once the item is published.</div>',
+      '<button class="btn btn-dark btn-sm" onclick="GBK.saveComment()">Save Comment</button>');
+    S.noteFor = { item: it.id, email: e };
+  }
+  function saveComment() {
+    var n = S.noteFor, v = (S.C.marks[n.item] || {})[n.email]; commit(n.item, n.email, v === undefined ? '' : v, (el('note').value || '').trim());
+    closeModal(); if (one()) { drawPhone(); return; } var inp = el('cv').querySelector('.gb-c[data-i="' + CSS.escape(n.item) + '"][data-e="' + CSS.escape(n.email) + '"]'); if (inp) { paint(inp); select(inp); }
+  }
+  function nextBlank() {
+    var t = today(), C = S.C, L = S.cols || C.items;
+    for (var k = 0; k < L.length; k++) for (var r = 0; r < C.students.length; r++) {
+      var s = C.students[r], it = L[k]; if (s.left || s.active === false) continue;
+      if ((C.marks[it.id] || {})[s.email] === undefined && (!it.date || it.date <= t)) { if (one()) { S.phoneItem = it.id; drawPhone(); } else { var c = cellAt(r, k); if (c) { c.focus(); c.scrollIntoView({ block: 'center', inline: 'center' }); } } return; }
+    }
+  }
+  var root = document.getElementById('gb_root');
+  root.addEventListener('focusin', function (e) { var t = e.target; if (t.classList && t.classList.contains('gb-c')) { select(t); t.select(); } });
+  root.addEventListener('focusout', function (e) { var t = e.target; if (t.classList && (t.classList.contains('gb-c') || t.matches('.gb-ph input'))) take(t); });
+  root.addEventListener('keydown', function (e) {
+    var t = e.target; if (!t.classList) return;
+    if (t.matches('.gb-ph input') && e.key === 'Enter') { e.preventDefault(); var all = [].slice.call(el('cv').querySelectorAll('.gb-ph input')), i = all.indexOf(t); if (all[i + 1]) all[i + 1].focus(); else t.blur(); return; }
+    if (!t.classList.contains('gb-c')) return;
+    var r = +t.dataset.r, k = +t.dataset.k, go = null;
+    if (e.key === 'Enter' || e.key === 'ArrowDown') go = cellAt(r + 1, k); else if (e.key === 'ArrowUp') go = cellAt(r - 1, k);
+    else if (e.key === 'ArrowRight' && t.selectionStart === t.value.length) go = cellAt(r, k + 1);
+    else if (e.key === 'ArrowLeft' && t.selectionEnd === 0) go = cellAt(r, k - 1);
+    else if (e.key === 'Escape') { paint(t); t.classList.remove('bad'); return; }
+    else return;
+    e.preventDefault();
+    var it = itemOf(t.dataset.i); if (it && !t.readOnly && parse(t.value, it) === null) { take(t); t.select(); return; }   // not a mark: stay in the box until it is fixed
+    if (go) go.focus(); else if (e.key === 'Enter') t.blur();
+  });
+  root.addEventListener('paste', function (e) {                           // a column copied from a spreadsheet fills down from the box it is pasted into
+    var t = e.target; if (!t.classList || !t.classList.contains('gb-c') || t.readOnly) return;
+    var txt = (e.clipboardData || window.clipboardData).getData('text') || '', lines = txt.replace(/\r/g, '').split('\n'); if (lines.length && lines[lines.length - 1] === '') lines.pop();
+    if (lines.length < 2) return;
+    e.preventDefault(); var r = +t.dataset.r, k = +t.dataset.k, it = itemOf(t.dataset.i), bad = 0, done = 0;
+    lines.forEach(function (ln, i) { var c = cellAt(r + i, k); if (!c) return; var v = parse(ln.split('\t')[0], it); if (v === null) { bad++; return; } commit(it.id, c.dataset.e, v); paint(c); done++; });
+    say(done + ' marks pasted' + (bad ? ', ' + bad + ' skipped (not a mark for this item)' : ''), !!bad);
+  });
+
+  /* ---------------------------------------------------------------- one column at a time (a phone always; a wide screen when opened from the list) */
+  /* Which column opens when none was asked for: the one whose due date is nearest to today, coming or past. */
+  function nearest(L) {
+    var dated = L.filter(function (i) { return i.date; });
+    if (!dated.length) return L[L.length - 1];
+    return dated.slice().sort(function (x, y) { var a = daysTo(x.date), b = daysTo(y.date); return Math.abs(a) - Math.abs(b) || b - a; })[0];
+  }
+  function countText(it) { var C = S.C, act = C.students.filter(function (s) { return !s.left && s.active !== false; }), m = C.marks[it.id] || {}; return act.filter(function (s) { return m[s.email] !== undefined; }).length + ' of ' + act.length + ' marked'; }
+  function hasAsg(id) { return !!id && ((S.C && S.C.assignments) || []).some(function (a) { return a.id === id; }); }
+  function drawPhone() {
+    var C = S.C, L = S.cols = cols(); if (!L.length) { el('cv').innerHTML = tools() + emptyCls(); return; }
+    if (!S.phoneItem || !itemOf(S.phoneItem)) S.phoneItem = nearest(L).id;
+    var it = itemOf(S.phoneItem), ro = C.canEdit ? '' : ' readonly', R = results(), linked = hasAsg(it.assignment);
+    var t = tools() + '<div class="gb-card gb-one mb-2"><label class="small mute" for="gb_pick">Assignment or column</label><select id="gb_pick" class="form-select" onchange="GBK.phoneItem(this.value)">' +
+      L.map(function (i) { return '<option value="' + h(i.id) + '"' + (i.id === it.id ? ' selected' : '') + '>' + h((i.title === i.type ? i.title : i.title + ' (' + single(i.type) + ')') + ', out of ' + i.max + (i.date ? ', due ' + nice(i.date) : '')) + '</option>'; }).join('') + '</select>' +
+      '<div class="d-flex flex-wrap align-items-center gap-2 mt-2">' + (linked ? '<span class="gb-pill asg mt-0">Assignment</span>' : '') + (dueChip(it.date).replace('gb-pill', 'gb-pill mt-0')) + '<span class="gb-pill mt-0" id="gb_cnt">' + countText(it) + '</span></div>' +
+      '<div class="d-flex flex-wrap gap-2 mt-2">' + '<button class="gb-pub' + (it.published ? ' on' : '') + '" data-i="' + h(it.id) + '"' + (C.canEdit ? ' onclick="GBK.publish(this.dataset.i)"' : ' disabled') + ' title="Students only see published columns">' + (it.published ? 'Published' : 'Hidden from students') + '</button>' +
+      (C.canEdit ? '<button class="btn btn-outline-dark btn-sm" data-i="' + h(it.id) + '" onclick="GBK.setAll(this.dataset.i)">Set All</button>' +
+        '<button class="btn btn-outline-dark btn-sm" data-i="' + h(it.id) + '" onclick="GBK.item(this.dataset.i)">' + (linked ? 'Assignment Details' : 'Change Column') + '</button><button class="btn btn-outline-danger btn-sm" data-i="' + h(it.id) + '" onclick="GBK.delItem(this.dataset.i)">Remove</button>' +
+        '<button class="btn btn-outline-dark btn-sm" data-t="' + h(it.type) + '" onclick="GBK.addCol(this.dataset.t)">+ ' + h(single(it.type)) + ' Column</button>' : '') + '</div></div><div class="gb-ph">';
+    C.students.forEach(function (s) {
+      var v = (C.marks[it.id] || {})[s.email], note = (C.notes[it.id] || {})[s.email] || '';
+      var rp = R[s.email].pct;
+      t += '<div class="r"><b>' + h(s.name) + (s.left ? ' <span class="gb-pill">left</span>' : '') + '<small data-res="' + h(s.email) + '"' + (rp !== null && rp < S.D.pass ? ' class="low"' : '') + '>' + pc(rp) + '</small>' + (note ? '<small>Comment: ' + h(note) + '</small>' : '') + '</b><input data-i="' + h(it.id) + '" data-e="' + h(s.email) + '" inputmode="decimal" value="' + h(v === undefined ? '' : v) + '" placeholder="/' + it.max + '" aria-label="Mark for ' + h(s.name) + '"' + ro + '>' +
+        (C.canEdit ? ['E', 'A', 'M'].map(function (x) { return '<button class="sb' + (v === x ? ' on' : '') + '" data-s="' + x + '" data-e="' + h(s.email) + '" onclick="GBK.phoneState(this)" title="' + (x === 'E' ? 'Excused' : x === 'A' ? 'Absent' : 'Missing') + '">' + x + '</button>'; }).join('') +
+          '<button class="sb' + (note ? ' on' : '') + '" data-e="' + h(s.email) + '" onclick="GBK.note(this.dataset.e)" title="Comment for the student" aria-label="Comment for ' + h(s.name) + '">&#9998;</button>' : '') + '</div>';
+    });
+    el('cv').innerHTML = t + '</div><div class="small mute mt-2">Type a mark and press Enter for the next student. E = excused, A = absent, M = missing. Every mark saves by itself, before or after the due date.</div>' + sendBar();
+  }
+  function phoneState(b) { var inp = b.parentNode.querySelector('input'), v = b.classList.contains('on') ? '' : b.dataset.s; commit(S.phoneItem, b.dataset.e, v); paint(inp); }
+
+  /* ---------------------------------------------------------------- items */
+  function modal(title, body, foot) { el('mt').textContent = title; el('mb').innerHTML = body; el('mf').innerHTML = foot || ''; bootstrap.Modal.getOrCreateInstance(el('modal')).show(); }
+  function closeModal() { var m = bootstrap.Modal.getInstance(el('modal')); if (m) m.hide(); }
+  /* "Are you sure": every removal goes through this. */
+  function ask(title, body, yes, run) {
+    S.askRun = run;
+    modal(title, body, '<button class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Keep It</button><button class="btn btn-danger btn-sm" onclick="GBK.yes(this)">' + h(yes) + '</button>');
+  }
+  function yes(btn) { var f = S.askRun; S.askRun = null; if (btn) btn.disabled = true; if (f) f(); }
+  function itemDialog(id) {
+    var C = S.C, it = id ? itemOf(id) : null, types = S.D.types.map(function (t) { return t.name; });
+    if (it && hasAsg(it.assignment)) {                                   // an assignment's column follows the assignment: it is changed there
+      modal('Assignment Details', '<p class="mb-2"><b>' + h(it.title) + '</b><br><span class="small mute">' + h(single(it.type)) + ', out of ' + it.max + (it.date ? ', due ' + nice(it.date) : '') + '</span></p>' +
+        '<p class="small mb-0">This column is an assignment. Its title, points, type and due date are changed on the assignment itself, and the column follows. Removing the assignment removes this column.</p>',
+        '<button class="btn btn-outline-danger btn-sm me-auto" data-i="' + h(it.id) + '" onclick="GBK.delItem(this.dataset.i)">Remove Assignment</button>' +
+        (window.ISV && ISV.editFrom && inIslamic() ? '<button class="btn btn-dark btn-sm" data-a="' + h(it.assignment) + '" onclick="GBK.closeModal(); ISV.editFrom(this.dataset.a)">Edit Assignment</button>' : ''));
+      return;
+    }
+    modal(it ? 'Change Column' : 'Add Column', '<input type="hidden" id="gb_ia" value="' + h(it ? it.assignment : '') + '">' +
+      '<div class="mb-2"><label class="small">Title</label><input id="gb_it" class="form-control form-control-sm" maxlength="120" value="' + h(it ? it.title : '') + '" placeholder="Quiz on chapter 3"></div>' +
+      '<div class="row g-2 mb-2"><div class="col-6"><label class="small">Type</label><select id="gb_iy" class="form-select form-select-sm">' + types.map(function (t) { return '<option' + (it && it.type === t ? ' selected' : '') + '>' + h(t) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="col-3"><label class="small">Out of</label><input id="gb_im" type="number" min="1" step="any" class="form-control form-control-sm" value="' + (it ? it.max : 10) + '"></div>' +
+      '<div class="col-3"><label class="small">Date</label><input id="gb_id" type="date" class="form-control form-control-sm" value="' + h(it ? it.date : today()) + '"></div></div>' +
+      (it ? '' : '<div class="mb-2"><label class="small">Repeat every week</label><select id="gb_ir" class="form-select form-select-sm"><option value="0">No, just this one</option>' + [1, 2, 3, 4, 5, 7, 9, 11, 15, 19].map(function (n) { return '<option value="' + n + '">' + (n + 1) + ' weeks in a row</option>'; }).join('') + '</select><div class="small mute mt-1">Makes one item per week, numbered, so the weekly quiz is ready all semester.</div></div>') +
+      '<div class="form-check"><input class="form-check-input" type="checkbox" id="gb_ip"' + (!it || it.published ? ' checked' : '') + '><label class="form-check-label small" for="gb_ip">Published: students see this column and their mark</label></div>',
+      (it ? '<button class="btn btn-outline-danger btn-sm me-auto" data-i="' + h(it.id) + '" onclick="GBK.delItem(this.dataset.i)">Remove Column</button>' : '') + '<button class="btn btn-dark btn-sm" data-i="' + h(it ? it.id : '') + '" onclick="GBK.saveItem(this)">' + (it ? 'Save Changes' : 'Add Column') + '</button>');
+  }
+  function saveItem(btn) {
+    var it = { id: btn.dataset.i || '', title: el('it').value, type: el('iy').value, max: el('im').value, date: el('id').value, assignment: el('ia').value, published: el('ip').checked, repeat: el('ir') ? el('ir').value : 0 };
+    flush(); btn.disabled = true;
+    call('gbSaveItem', [S.C.cls.id, it], function () { closeModal(); say(it.id ? 'Item changed' : 'Item added'); openClass(S.C.cls.id); }, function (e) { btn.disabled = false; say(e.message, true); });
+  }
+  /* Removing a column. One that is an assignment goes together with its assignment; any other goes on its own. Both ask first. */
+  function delItem(id) {
+    var it = itemOf(id); if (!it) return;
+    if (hasAsg(it.assignment)) return removeAsg(it.assignment, it.title);
+    var n = Object.keys(S.C.marks[id] || {}).length, cid = S.C.cls.id;
+    ask('Remove This Column?', '<p><b>' + h(it.title) + '</b> will be removed from ' + h(clsLabel(S.C.cls)) + '.</p><p class="mb-0">' + (n ? '<b>' + n + ' mark' + (n === 1 ? '' : 's') + '</b> already entered in it will be deleted too.' : 'No marks have been entered in it.') + ' This cannot be undone.</p>', 'Remove Column',
+      function () { whenSaved(function () { call('gbDeleteItem', [cid, id], function () { closeModal(); say('Column removed'); S.wAt = 0; if (S.phoneItem === id) S.phoneItem = ''; openClass(cid, null, S.view); }, function (e) { closeModal(); say(e.message, true); }); }); });
+  }
+  /* Removing an assignment: from the gradebook or from the Assignments part, it is the same question and the same result. Its post is
+     deleted, and so is its column in every class it is in, with the marks. then: called after it is gone. */
+  function removeAsg(asgId, title, then) {
+    needWork(function () {
+      var L = asgRows(asgId) || [], marks = 0; L.forEach(function (x) { marks += x.marked; });
+      ask('Remove This Assignment?', '<p><b>' + h(title) + '</b> will be deleted from the Assignments part and from the gradebook.</p>' +
+        (L.length ? '<p>Its column is in ' + (L.length === 1 ? h(L[0].label) : L.length + ' classes: ' + L.map(function (x) { return h(x.label); }).join('; ')) + '.</p>' : '<p>It has no gradebook column.</p>') +
+        '<p class="mb-0">' + (marks ? '<b>' + marks + ' mark' + (marks === 1 ? '' : 's') + '</b> already entered will be deleted with it.' : L.length ? 'No marks have been entered for it yet.' : '') + ' This cannot be undone.</p>', 'Remove Assignment',
+        function () { whenSaved(function () { call('deleteAssignment', [asgId], function (r) {
+          closeModal(); say('Assignment removed' + (r && r.columns ? ', with its column in ' + r.columns + (r.columns === 1 ? ' class' : ' classes') : '') + '.');
+          S.W = null; S.wAt = 0; if (S.sub === 'class' && S.C) { var cid = S.C.cls.id, v = S.view; S.phoneItem = ''; loadWork(); openClass(cid, null, v); } else if (S.D && S.D.view !== 'student') loadWork();
+          if (then) then(); else if (window.ISV && ISV.changed) ISV.changed();
+        }, function (e) { closeModal(); say(e.message, true); }); }); });
+    });
+  }
+  function publish(id) {
+    var it = itemOf(id); if (!it) return; flush(); it.published = !it.published;
+    call('gbSaveItem', [S.C.cls.id, { id: it.id, title: it.title, type: it.type, max: it.max, date: it.date, assignment: it.assignment, published: it.published }], function () { say(it.published ? 'Published: students see it now' : 'Hidden from students'); S.wAt = 0; }, function (e) { it.published = !it.published; redrawMarks(); say(e.message, true); }, true);
+    redrawMarks();
+  }
+  function setAll(id) {
+    var it = itemOf(id);
+    modal('Set All: ' + it.title, '<div class="mb-2"><label class="small">Mark for everyone (out of ' + it.max + ')</label><input id="gb_sa" class="form-control" inputmode="decimal" value="' + it.max + '"></div>' +
+      '<div class="form-check"><input class="form-check-input" type="checkbox" id="gb_so"><label class="form-check-label small" for="gb_so">Also replace marks that are already entered</label></div><div class="small mute mt-2">Then change the few that differ. E, A or M can be set for everyone too.</div>',
+      '<button class="btn btn-dark btn-sm" data-i="' + h(id) + '" onclick="GBK.doSetAll(this.dataset.i)">Set All</button>');
+  }
+  function doSetAll(id) {
+    var it = itemOf(id), v = parse(el('sa').value, it), over = el('so').checked, n = 0; if (v === null || v === '') { say('Enter a mark from 0 to ' + it.max + ', or E, A, M.', true); return; }
+    S.C.students.forEach(function (s) { if (s.left || s.active === false) return; var cur = (S.C.marks[it.id] || {})[s.email]; if (cur !== undefined && !over) return; if (commit(it.id, s.email, v, undefined, true)) n++; });
+    S.undo = []; closeModal(); redrawMarks(); say(n + ' marks set');
+  }
+  function copyFrom() {
+    var others = S.D.classes.filter(function (c) { return c.id !== S.C.cls.id; });
+    modal('Copy Items From Another Class', '<select id="gb_cf" class="form-select">' + others.map(function (c) { return '<option value="' + h(c.id) + '">' + h((c.name || c.subject) + ' - ' + c.campus + ', ' + c.year + ', ' + c.term) + '</option>'; }).join('') + '</select><div class="small mute mt-2">Copies the items (titles, types, maximums), not the marks. They arrive hidden and without dates.</div>',
+      '<button class="btn btn-dark btn-sm" onclick="GBK.doCopy()">Copy Items</button>');
+  }
+  function doCopy() { var from = el('cf').value; if (!from) return; call('gbCopyItems', [from, S.C.cls.id], function (r) { closeModal(); say(r.made + ' items copied'); openClass(S.C.cls.id); }); }
+  function history() {
+    modal('Change History', '<div class="skel"><i></i><i></i></div>', '');
+    call('gbLog', [S.C.cls.id], function (rows) {
+      var why = '<div class="small mute mb-2">Marks that were changed or cleared, comments that were changed, and columns that were removed. A first mark typed into an empty box is not a change, so it is not listed.</div>';
+      el('mb').innerHTML = rows.length ? why + '<div style="max-height:55vh;overflow:auto"><table class="gb-items"><tr><th>When</th><th>Who</th><th>What</th></tr>' + rows.map(function (r) {
+        return '<tr><td class="text-nowrap">' + h(r.at) + '</td><td>' + h(r.by) + '</td><td>' + (r.note ? h(r.item + (r.student ? ', ' + r.student : '') + ': ' + r.note) : h(r.student + ', ' + r.item + ': ') + '<b>' + h(r.old === '' ? 'blank' : r.old) + '</b> to <b>' + h(r.now === '' ? 'blank' : r.now) + '</b>') + '</td></tr>'; }).join('') + '</table></div>' : why + '<div class="gb-empty">No changes yet.</div>';
+    });
+  }
+
+  /* ---------------------------------------------------------------- staff: class overview (worked out here from the marks already loaded) */
+  function drawOverview() {
+    var C = S.C, R = results(), live = C.students.filter(function (s) { return !s.left && s.active !== false; }), pass = S.D.pass, t = today();
+    var withRes = live.filter(function (s) { return R[s.email].pct !== null; }), avg = withRes.length ? withRes.reduce(function (a, s) { return a + R[s.email].pct; }, 0) / withRes.length : null;
+    var marked = C.items.filter(function (it) { return Object.keys(C.marks[it.id] || {}).length; }).length, below = withRes.filter(function (s) { return R[s.email].pct < pass; });
+    /* NEEDS ATTENTION. A student is listed for one of three reasons, and one low mark on its own is never one of them:
+         below pass   their result (every mark, weighted by type) is under the pass mark;
+         falling      their last three marks, in date order, average 15 points or more under their earlier marks (five marks at least);
+         missing      two or more pieces of work marked M.
+       A student below pass whose last three marks are 15 points or more above their earlier ones is shown as recovering, and
+       listed after the others: the result is still low, but the work is going the right way. Most serious first. */
+    var need = [], order = C.items.map(function (it, i) { return { it: it, i: i }; }).sort(function (a, b) { return String(a.it.date || '').localeCompare(String(b.it.date || '')) || a.i - b.i; }).map(function (x) { return x.it; });
+    var avgOf = function (list, e) { return list.length ? list.reduce(function (a, it) { return a + C.marks[it.id][e] / (it.max || 1) * 100; }, 0) / list.length : null; };
+    live.forEach(function (s) {
+      var e = s.email, r = R[e], tags = [], rank = 0, miss = C.items.filter(function (it) { return (C.marks[it.id] || {})[e] === 'M'; }).length;
+      var nums = order.filter(function (it) { return typeof (C.marks[it.id] || {})[e] === 'number'; }), trend = null;
+      if (nums.length >= 5) { var recent = avgOf(nums.slice(-3), e), before = avgOf(nums.slice(0, -3), e); trend = Math.round(recent - before); }
+      var low = r.pct !== null && r.pct < pass, recovering = low && trend !== null && trend >= 15, falling = trend !== null && trend <= -15;
+      if (recovering) tags.push(['ok', pc(r.pct) + ', recovering', 'Below the pass mark overall, but the last three marks are ' + trend + ' points above the earlier ones.']);
+      else if (low) tags.push(['bad', pc(r.pct) + ', below pass', 'The result from every mark so far, weighted by type, is under the pass mark of ' + pass + '%.']);
+      if (falling) tags.push(['warn', 'falling ' + (-trend) + ' points', 'The last three marks average ' + (-trend) + ' points under the earlier ones.']);
+      if (miss >= 2) tags.push(['warn', miss + ' missing', miss + ' pieces of work are marked M.']);
+      rank = low && !recovering ? (falling ? 0 : 1) : falling ? 2 : miss >= 2 ? 3 : 4;
+      if (tags.length) need.push({ s: s, tags: tags, pct: r.pct, rank: rank });
+    });
+    need.sort(function (a, b) { return (a.rank - b.rank) || ((a.pct === null ? 101 : a.pct) - (b.pct === null ? 101 : b.pct)); });
+    var types = Object.keys(C.weights).filter(function (k) { return C.weights[k] > 0; }), byType = types.map(function (ty) { var g = 0, m = 0; live.forEach(function (s) { var b = R[s.email].byType[ty]; if (b) { g += b.got; m += b.max; } }); return { t: ty, pct: m ? Math.round(g / m * 1000) / 10 : null }; });
+    var bands = [['Below pass', 0, pass, '#dc2626'], [pass + ' to 69', pass, 70, '#c9a24b'], ['70 to 84', 70, 85, '#0891b2'], ['85 and above', 85, 101, '#0f766e']].filter(function (b) { return b[1] < b[2]; })
+      .map(function (b) { var n = withRes.filter(function (s) { var p = R[s.email].pct; return p >= b[1] && p < b[2]; }).length; return { label: b[0], value: n, color: b[3], tip: n + (n === 1 ? ' student' : ' students') }; });
+    var html = '<div class="gb-tiles">' +
+      '<div class="gb-tile"><div class="l">Class average</div><div class="n' + (avg !== null && avg < pass ? ' low' : '') + '">' + pc(avg) + '</div><div class="s">based on ' + marked + ' of ' + C.items.length + ' items' + (grade(avg) ? ', ' + h(grade(avg)) : '') + '</div></div>' +
+      '<div class="gb-tile"><div class="l">Below pass mark (' + pass + '%)</div><div class="n' + (below.length ? ' low' : '') + '">' + below.length + '</div><div class="s">of ' + withRes.length + ' with a result</div></div>' +
+      '<div class="gb-tile"><div class="l">Marks still to enter</div><div class="n">' + todoCount() + '</div><div class="s">items dated today or earlier</div></div>' +
+      '<div class="gb-tile"><div class="l">Period attendance</div><div class="n">' + (C.attendance ? C.attendance.pct + '%' : '-') + '</div><div class="s">' + (C.attendance ? 'over ' + C.attendance.days + ' submitted days' : 'nothing submitted this semester') + '</div></div></div>' +
+      '<div class="gb-ov"><div class="gb-card"><h5>Needs Attention</h5><div class="small mute mb-1">Below the pass mark, falling over the last three marks, or two or more missing. One low mark on its own does not put a student here.</div>' + (need.length ? need.map(function (n) { return '<div class="gb-row"><a class="gb-who" data-e="' + h(n.s.email) + '" onclick="GBK.student(this.dataset.e)">' + h(n.s.name) + '</a>' + n.tags.map(function (g) { return '<span title="' + h(g[2] || '') + '" class="gb-pill ' + g[0] + '" style="margin:0">' + h(g[1]) + '</span>'; }).join(' ') + '</div>'; }).join('') : '<div class="small mute">Nobody is below the pass mark, missing two items, or dropping sharply.</div>') + '</div>' +
+      '<div class="gb-card"><h5>Class Average by Type</h5><div class="small mute mb-1">Where the class is strong and where it is weak.</div>' + byType.map(function (b) { return bar(b.t, b.pct, b.pct !== null && b.pct < pass, b.t + ' counts ' + C.weights[b.t] + '% of the result'); }).join('') + '</div>' +
+      '<div class="gb-card"><h5>Spread of Results</h5><div class="d-flex align-items-center gap-3 flex-wrap">' + (withRes.length ? donut(bands, 120) + legend(bands) : '<div class="small mute">No results yet.</div>') + '</div></div>' +
+      '<div class="gb-card wide"><h5>Items</h5><table class="gb-items"><tr><th>Item</th><th>Average</th><th>Not marked</th><th></th></tr>' + C.items.map(function (it) { var m = C.marks[it.id] || {}, blank = live.filter(function (s) { return m[s.email] === undefined; }).length; return '<tr><td>' + h(it.title) + '<div class="small mute">' + h(it.type) + (it.date ? ', ' + nice(it.date) : '') + '</div></td><td>' + itemAvg(it) + '</td><td>' + (blank || '-') + '</td><td><span class="gb-pill ' + (it.published ? 'ok' : '') + '" style="margin:0">' + (it.published ? 'Published' : 'Hidden') + '</span></td></tr>'; }).join('') + '</table></div></div>';
+    el('cv').innerHTML = html; animate(el('cv'));
+  }
+
+  /* ---------------------------------------------------------------- a student's page (the student's own, or one opened by staff) */
+  function openStudent(email) {
+    flush(); S.back = S.sub === 'class' && S.C ? S.C.cls.id : ''; S.sub = 'student'; S.stu = null; S.stuMail = email; S.stuSub = ''; draw();
+    call('gbStudentPage', [email, false], function (p) { S.stu = p; draw(); }, function (e) { say(e.message, true); S.sub = S.back ? 'class' : 'classes'; draw(); });
+  }
+  function freshStudent() { el('body').style.opacity = '.5'; call('gbStudentPage', [S.stuMail, true], function (p) { el('body').style.opacity = ''; S.stu = p; draw(); say('Worked out from the marks as they stand now'); }, function (e) { el('body').style.opacity = ''; say(e.message, true); }); }
+  function drawStudent() {
+    var p = S.stu, own = S.D.view === 'student', pass = (p && p.pass) || S.D.pass;
+    if (!p) { el('body').innerHTML = '<div class="skel"><i></i><i></i><i></i></div>'; return; }
+    if (!own) el('top').innerHTML = (S.back ? '<button class="btn btn-outline-dark btn-sm" onclick="GBK.openClass(\'' + h(S.back) + '\')">Back to the Class</button>' : '') + '';
+    if (p.none || !p.subjects.length) { el('body').innerHTML = '<div class="gb-card gb-empty"><h5>' + (own ? 'Nothing to show yet' : h((p.name || 'This student') + ': nothing to show yet')) + '</h5><div>' + (own ? 'Your marks appear here as soon as your teachers publish them.' : 'Marks appear here once a column is published.') + '</div></div>'; return; }
+    var subs = p.subjects, cur = subs.filter(function (s) { return s.id === S.stuSub; })[0] || subs[0]; S.stuSub = cur.id;
+    var missing = [], due = [];
+    subs.forEach(function (s) { (s.missing || []).forEach(function (m) { missing.push({ t: m.title, d: m.date, s: s.name || s.subject }); }); (s.due || []).forEach(function (m) { due.push({ t: m.title, d: m.date, s: s.name || s.subject }); }); });
+    (p.upcoming || []).forEach(function (a) { due.push({ t: a.title, d: a.deadline, s: a.subject || 'Assignment' }); });
+    due.sort(function (a, b) { return String(a.d).localeCompare(String(b.d)); });
+    var tr = p.trend || [], delta = tr.length >= 2 ? Math.round((tr[tr.length - 1].pct - tr[Math.max(0, tr.length - 5)].pct) * 10) / 10 : null;
+    var parts = Object.keys(cur.weights).filter(function (k) { return cur.weights[k] > 0; }).map(function (k, i) { return { label: k, value: cur.weights[k], color: COL[i % COL.length], tip: cur.weights[k] + '%' }; });
+    var html = '<div class="gb-card mb-3"><div class="d-flex flex-wrap justify-content-between align-items-baseline mb-2"><h5>' + (own ? 'My Islamic Studies' : h(p.name || '')) + '<span class="small mute fw-normal"> ' + h(p.term || '') + (p.partial ? ' - your subjects only' : '') + '</span></h5>' +
+      '<span class="small mute">As it stands now</span></div>' +
+      '<div class="gb-two" style="align-items:center"><div class="d-flex align-items-center gap-3">' + ring(p.overall, 108, p.overall !== null && p.overall < pass) + '<div><div style="font-weight:700">Overall so far</div><div class="small mute">Pass mark ' + pass + '%' + (grade(p.overall) ? '<br>' + h(grade(p.overall)) : '') + '</div></div></div>' +
+      '<div><div class="small mute mb-1">' + (own ? 'My' : 'Their') + ' last weeks</div>' + spark(tr) + (delta !== null ? '<div class="small mute">' + (delta >= 0 ? 'Up ' : 'Down ') + Math.abs(delta) + ' points over the last ' + Math.min(tr.length, 5) + ' weeks</div>' : '') + '</div></div></div>' +
+      '<div class="gb-sg"><div class="gb-card"><h5>Subjects</h5><div class="small mute mb-1">Choose a subject to see how its grade is built.</div>' + subs.map(function (s) {
+        return '<div class="gb-subj' + (s.id === cur.id ? ' on' : '') + '" data-id="' + h(s.id) + '" onclick="GBK.stuSub(this.dataset.id)">' + bar(s.name || s.subject, s.pct, s.pct !== null && s.pct < pass, (s.name || s.subject) + ': ' + pc(s.pct) + ', based on ' + s.counted + ' of ' + s.total + ' items') + '</div>'; }).join('') + '</div>' +
+      '<div class="gb-card"><h5>To Do Next</h5>' + (missing.length || due.length ? missing.map(function (m) { return '<div class="gb-row"><span style="flex:1">' + h(m.t) + '<div class="small mute">' + h(m.s) + '</div></span><span class="gb-pill bad" style="margin:0">Missing</span></div>'; }).join('') +
+        due.slice(0, 8).map(function (m) { return '<div class="gb-row"><span style="flex:1">' + h(m.t) + '<div class="small mute">' + h(m.s) + '</div></span><span class="gb-pill" style="margin:0">' + h(nice(m.d) || 'Soon') + '</span></div>'; }).join('') : '<div class="small mute">Nothing is missing and nothing is due.</div>') + '</div>' +
+      '<div class="gb-card"><h5>How the ' + h(cur.name || cur.subject) + ' Grade Is Built</h5><div class="d-flex align-items-center gap-3 flex-wrap mb-2">' + donut(parts, 116) + legend(parts) + '</div>' +
+        Object.keys(cur.weights).filter(function (k) { return cur.weights[k] > 0; }).map(function (k) { var b = cur.byType[k]; return bar(k, b ? b.pct : null, b && b.pct < pass, b ? k + ': ' + b.got + ' of ' + b.max + ' points over ' + b.n + ' items' : k + ': nothing marked yet'); }).join('') +
+        '<div class="small mute mt-2">' + h(cur.name || cur.subject) + ' so far: <b>' + pc(cur.pct) + '</b>, from ' + cur.counted + ' of ' + cur.total + ' items.' + (cur.teachers && cur.teachers.length ? ' Teacher: ' + h(cur.teachers.join(', ')) + '.' : '') + '</div></div>' +
+      '<div class="gb-card"><h5>' + h(cur.name || cur.subject) + ': Marks</h5>' + (cur.items.length ? '<table class="gb-items"><tr><th>Item</th><th>Mark</th></tr>' + cur.items.map(function (i) {
+        var mk = i.mark === '' ? '<span class="mute">not marked yet</span>' : i.mark === 'E' ? 'Excused' : i.mark === 'A' ? 'Absent' : i.mark === 'M' ? '<span class="text-danger">Missing</span>' : '<b>' + h(i.mark) + '</b> / ' + i.max;
+        return '<tr><td>' + h(i.title) + '<div class="small mute">' + h(i.type) + (i.date ? ', ' + nice(i.date) : '') + '</div>' + (i.note ? '<div class="small" style="color:var(--accent)">' + h(i.note) + '</div>' : '') + '</td><td class="text-nowrap">' + mk + '</td></tr>'; }).join('') + '</table>' : '<div class="small mute">Nothing published yet.</div>') + '</div></div>';
+    el('body').innerHTML = html; animate(el('body'));
+  }
+
+  /* ---------------------------------------------------------------- campus overview */
+  function loadCampus() { call('gbCampus', [], function (d) { S.camp = d; if (S.sub === 'campus') drawCampus(); }, null, !!S.camp); }
+  function drawCampus() {
+    var d = S.camp; if (!d) { el('body').innerHTML = '<div class="skel"><i></i><i></i><i></i></div>'; return; }
+    if (!d.rows.length) { el('body').innerHTML = '<div class="gb-card gb-empty"><h5>No classes in ' + h(d.term) + ' yet</h5></div>'; return; }
+    var camp = '', html = '<div class="small mute mb-2">' + h(d.term) + '. Figures as they stand now.</div>';
+    d.rows.forEach(function (r) {
+      if (r.campus !== camp) { if (camp) html += '</table></div>'; camp = r.campus; html += '<div class="gb-grp">' + h(camp) + '</div><div class="gb-card" style="overflow:auto"><table class="gb-items"><tr><th>Class</th><th>Teacher</th><th>Average</th><th>Below pass</th><th>Still to mark</th><th>Items</th></tr>'; }
+      var s = r.stat;
+      html += '<tr style="cursor:pointer" data-id="' + h(r.id) + '" onclick="GBK.openClass(this.dataset.id)"><td><b>' + h(r.name || r.subject) + '</b><div class="small mute">' + h(r.year + ', ' + r.period) + '</div></td><td>' + h(r.teachers.join(', ') || '-') + '</td>' +
+        (s ? '<td' + (s.avg !== null && s.avg < d.pass ? ' class="text-danger fw-bold"' : '') + '>' + pc(s.avg) + '<div class="small mute">' + s.withResult + ' of ' + s.students + ' students</div></td><td>' + (s.below ? '<span class="gb-pill bad" style="margin:0">' + s.below + '</span>' : '-') + '</td><td>' + (s.todo ? '<span class="gb-pill warn" style="margin:0">' + s.todo + '</span>' : '-') + '</td><td>' + s.items + '<div class="small mute">' + s.published + ' published</div></td>' : '<td colspan="4" class="mute">No figures yet</td>') + '</tr>';
+    });
+    el('body').innerHTML = html + '</table></div>';
+  }
+  function rebuild(btn) { if (btn) btn.disabled = true; call('gbRebuild', [], function (r) { if (btn) btn.disabled = false; say('Student pages and overview updated'); S.camp = null; if (S.sub === 'campus') loadCampus(); if (S.setup) { S.setup.last = r.at; } }, function (e) { if (btn) btn.disabled = false; say(e.message, true); }); }
+
+  /* ---------------------------------------------------------------- set-up card (mounted on the Settings page) */
+  /* The card used to wait for the rest of the Settings page and only then ask for its own data. Now it is asked for at the same
+     time (warmSetup, called by loadSettings), and what was loaded before is shown at once and only redrawn when the server's copy changed. */
+  function fetchSetup() {
+    if (S.setupBusy) return; S.setupBusy = true;
+    call('gbGetSetup', [], function (d) {
+      S.setupBusy = false; var raw = JSON.stringify(d), host = document.getElementById('gb_setup');
+      if (S.setup && raw === S.setupRaw) return;                              // nothing changed: whatever is being typed in the card stays
+      S.setup = d; S.setupRaw = raw; S.setSub = ''; if (host) drawSetup(host);
+    }, function (e) { S.setupBusy = false; var host = document.getElementById('gb_setup'); if (host && !S.setup) host.innerHTML = '<div class="small text-danger">' + h(e.message) + '</div>'; }, true);
+  }
+  function warmSetup() { if (!S.setup) fetchSetup(); }
+  function mountSetup(host) {
+    if (S.setup) drawSetup(host); else host.innerHTML = '<div class="skel"><i></i><i></i></div>';
+    fetchSetup();
+  }
+  function wOf(sub) { var d = S.setup, o = sub && d.over[sub]; return d.types.map(function (t) { return o && o[t.name] !== undefined ? o[t.name] : t.weight; }); }
+  function drawSetup(host) {
+    host = host || document.getElementById('gb_setup'); if (!host) return; var d = S.setup, sub = S.setSub || '', w = wOf(sub), own = !!(sub && d.over[sub]);
+    var act = d.types.map(function (t, i) { return t.active ? w[i] : 0; }), tot = Math.round(act.reduce(function (a, b) { return a + (Number(b) || 0); }, 0) * 100) / 100;
+    var sample = [92, 78, 70, 85, 64, 88, 75, 81], num = 0, den = 0; d.types.forEach(function (t, i) { if (t.active && w[i] > 0) { num += w[i] * sample[i % sample.length]; den += w[i]; } });
+    host.innerHTML = '<div class="gb-set">' +
+      '<div><div class="fw-bold mb-1">Semesters</div><div class="scroll"><table><tr><th>Name</th><th>Starts</th><th>Ends</th><th>Current</th><th>Locked</th><th></th></tr>' + d.terms.map(function (t, i) {
+        return '<tr><td><input class="form-control form-control-sm" data-f="tn" data-i="' + i + '" value="' + h(t.name) + '"></td><td><input type="date" class="form-control form-control-sm" data-f="ts" data-i="' + i + '" value="' + h(t.start) + '"></td><td><input type="date" class="form-control form-control-sm" data-f="te" data-i="' + i + '" value="' + h(t.end) + '"></td>' +
+          '<td class="text-center"><input type="radio" name="gb_cur" data-f="tc" data-i="' + i + '"' + (t.current ? ' checked' : '') + '></td><td class="text-center"><input type="checkbox" data-f="tl" data-i="' + i + '"' + (t.locked ? ' checked' : '') + '></td><td><button class="btn btn-sm btn-outline-dark" data-i="' + i + '" onclick="GBK.setDrop(\'terms\',this.dataset.i)" title="Remove">&times;</button></td></tr>'; }).join('') +
+        '</table></div><button class="btn btn-sm btn-outline-dark mt-1" onclick="GBK.setAdd(\'terms\')">Add a Semester</button><div class="small mute mt-1">With dates filled in, the current semester follows the calendar. Tick Locked only when a semester\'s marks are final: teachers can then no longer enter or change marks in it, only a Supervisor can.</div></div>' +
+      '<div><div class="fw-bold mb-1">Grade Types and Percentages</div><select class="form-select form-select-sm mb-1" onchange="GBK.setSubject(this.value)"><option value="">Standard (every subject)</option>' + d.subjects.map(function (s) { return '<option' + (s === sub ? ' selected' : '') + ' value="' + h(s) + '">' + h(s) + (d.over[s] ? ' (its own)' : '') + '</option>'; }).join('') + '</select>' +
+        '<table><tr><th>Type</th><th>Percent</th><th>' + (sub ? '' : 'Points') + '</th><th>' + (sub ? '' : 'On') + '</th><th></th></tr>' + d.types.map(function (t, i) {
+          return '<tr><td>' + (sub ? h(t.name) : '<input class="form-control form-control-sm" data-f="yn" data-i="' + i + '" value="' + h(t.name) + '">') + '</td><td><input type="number" min="0" max="100" step="any" class="form-control form-control-sm" data-f="yw" data-i="' + i + '" value="' + w[i] + '"' + (t.active ? '' : ' disabled') + '></td>' +
+            '<td>' + (sub ? '' : '<input type="number" min="1" max="10000" step="any" class="form-control form-control-sm" data-f="yp" data-i="' + i + '" value="' + (t.points || 10) + '" title="What a new column of this type is out of">') + '</td>' +
+            '<td class="text-center">' + (sub ? '' : '<input type="checkbox" data-f="ya" data-i="' + i + '"' + (t.active ? ' checked' : '') + '>') + '</td><td>' + (sub ? '' : '<button class="btn btn-sm btn-outline-dark" data-i="' + i + '" onclick="GBK.setDrop(\'types\',this.dataset.i)" title="Remove">&times;</button>') + '</td></tr>'; }).join('') +
+        '<tr><td class="tot' + (tot === 100 ? '' : ' bad') + '">Total</td><td class="tot' + (tot === 100 ? '' : ' bad') + '" id="gb_tot">' + tot + '%</td><td colspan="3" class="small ' + (tot === 100 ? 'mute' : 'text-danger') + '">' + (tot === 100 ? '' : 'must be 100') + '</td></tr></table>' + (sub ? '' : '<div class="small mute">Points: what a new column of that type is out of. A teacher can change it on any column.</div>') +
+        (sub ? (own ? '<button class="btn btn-sm btn-outline-dark mt-1" onclick="GBK.setStandard()">Use the standard for ' + h(sub) + '</button>' : '<div class="small mute mt-1">' + h(sub) + ' uses the standard. Change a number to give it its own.</div>') : '<button class="btn btn-sm btn-outline-dark mt-1" onclick="GBK.setAdd(\'types\')">Add a Type</button>') +
+        '<div class="small mute mt-2">Preview: a student scoring ' + d.types.map(function (t, i) { return t.active && w[i] > 0 ? sample[i % sample.length] + '% in ' + h(t.name) : ''; }).filter(Boolean).join(', ') + ' gets <b id="gb_pv">' + (den ? Math.round(num / den * 10) / 10 : '-') + '%</b>.</div></div>' +
+      '<div><div class="fw-bold mb-1">Rules</div>' +
+        '<div class="frow"><label>Pass mark (%)</label><input type="number" min="0" max="100" class="form-control form-control-sm" data-f="pass" value="' + d.pass + '"></div>' +
+        '<div class="frow"><label>Mark codes</label><table class="gb-codes"><tr><th>Code</th><th>Means</th><th>In the result</th></tr>' +
+          '<tr><td><b>M</b></td><td>Missing</td><td><select class="form-select form-select-sm" data-f="mz"><option value="1"' + (d.missingZero ? ' selected' : '') + '>0 points</option><option value="0"' + (d.missingZero ? '' : ' selected') + '>Not counted</option></select></td></tr>' +
+          '<tr><td><b>E</b></td><td>Excused</td><td class="mute">Not counted</td></tr><tr><td><b>A</b></td><td>Absent</td><td class="mute">Not counted</td></tr>' +
+          '<tr><td class="mute">blank</td><td>Not marked yet</td><td class="mute">Not counted</td></tr></table></div>' +
+        '<div class="frow"><label>Grade type with no marks yet</label><select class="form-select form-select-sm" data-f="es"><option value="1"' + (d.emptySpread ? ' selected' : '') + '>Not counted</option><option value="0"' + (d.emptySpread ? '' : ' selected') + '>0%</option></select>' +
+          '<div class="help">Not counted: until something of that type is marked, the other types share its percentage.</div></div>' +
+        '<div class="frow"><label>Academic year</label><div class="form-control form-control-sm" style="background:var(--soft)">' + h(d.year) + '</div><div class="help">The year changes only when the academic year is closed (Roles &amp; Users, Close The Academic Year). Each year starts with empty columns; last year\'s marks are kept.</div></div>' +
+        '<div class="frow"><label>Letter grades (optional)</label>' + (scaleRows(d.scale).length ? '<table class="gb-codes"><tr><th>Grade</th><th>From %</th><th></th></tr>' : '') + scaleRows(d.scale).map(function (x, i) {
+          return '<tr><td><input class="form-control form-control-sm" data-f="sn" data-i="' + i + '" value="' + h(x.name) + '" maxlength="40" placeholder="A"></td><td><input type="number" min="0" max="100" step="any" class="form-control form-control-sm" data-f="sm" data-i="' + i + '" value="' + h(x.min) + '" placeholder="90"></td>' +
+            '<td><button class="btn btn-sm btn-outline-dark" data-i="' + i + '" onclick="GBK.scaleDrop(this.dataset.i)" title="Remove">&times;</button></td></tr>'; }).join('') +
+          (scaleRows(d.scale).length ? '</table>' : '') + '<div><button class="btn btn-sm btn-outline-dark mt-1" onclick="GBK.scaleAdd()">Add a Grade</button></div><div class="help">Each grade starts at its percentage, for example A from 90. With none, results show as percentages only.</div></div></div>' +
+      '<div><div class="fw-bold mb-1">Saving</div><div class="small mute">Marks are kept in the portal\'s own database. Students see a column the moment it is published, and every change to a mark is kept in the class\'s history.</div>' +
+        '<div class="d-flex flex-wrap gap-2 mt-2"><button class="btn btn-dark btn-sm" onclick="GBK.setSave(this)">Save Gradebook Set-up</button></div>' +
+        '<div class="small mute mt-2">Subjects are placed on the teaching grid: Roles &amp; Users, Teaching Grid. Without access to it, escalate it through Help Center, Report a Problem.</div></div></div>';
+    host.oninput = host.onchange = function (e) { setRead(e.target); };
+  }
+  function setRead(t) {
+    var d = S.setup, f = t.dataset && t.dataset.f, i = +t.dataset.i; if (!f) return;
+    if (f === 'tn') d.terms[i].name = t.value; else if (f === 'ts') d.terms[i].start = t.value; else if (f === 'te') d.terms[i].end = t.value;
+    else if (f === 'tc') d.terms.forEach(function (x, k) { x.current = k === i; }); else if (f === 'tl') d.terms[i].locked = t.checked;
+    else if (f === 'yn') { var was = d.types[i].name; d.types[i].name = t.value; Object.keys(d.over).forEach(function (sub) { var o = d.over[sub]; if (o[was] !== undefined) { o[t.value] = o[was]; delete o[was]; } }); }   // a renamed type keeps each subject's own percentage
+    else if (f === 'ya') { d.types[i].active = t.checked; drawSetup(); return; }
+    else if (f === 'yp') d.types[i].points = Number(t.value) || 10;
+    else if (f === 'yw') {
+      var v = Number(t.value) || 0;
+      if (S.setSub) { var o = d.over[S.setSub] || (d.over[S.setSub] = {}); d.types.forEach(function (x, k) { if (o[x.name] === undefined) o[x.name] = x.weight; }); o[d.types[i].name] = v; }
+      else d.types[i].weight = v;
+      var w = wOf(S.setSub), tot = Math.round(d.types.reduce(function (a, x, k) { return a + (x.active ? Number(w[k]) || 0 : 0); }, 0) * 100) / 100, te = document.getElementById('gb_tot');
+      if (te) { te.textContent = tot + '%'; te.classList.toggle('bad', tot !== 100); }
+      var sample = [92, 78, 70, 85, 64, 88, 75, 81], num = 0, den = 0; d.types.forEach(function (x, k) { if (x.active && w[k] > 0) { num += w[k] * sample[k % sample.length]; den += w[k]; } });
+      var pv = document.getElementById('gb_pv'); if (pv) pv.textContent = (den ? Math.round(num / den * 10) / 10 : '-') + '%';
+    }
+    else if (f === 'pass') d.pass = t.value; else if (f === 'mz') d.missingZero = t.value === '1'; else if (f === 'es') d.emptySpread = t.value === '1';
+    else if (f === 'hour') d.hour = t.value; else if (f === 'year') d.yearSet = t.value;
+    else if (f === 'sn' || f === 'sm') { var rows = scaleRows(d.scale); if (rows[i]) { if (f === 'sn') rows[i].name = t.value.replace(/[=;]/g, ''); else rows[i].min = t.value; d.scale = scaleText(rows); } }
+    else if (f === 'folder') d.folderSet = t.value; else if (f === 'bk') d.backup = t.value === '1';
+  }
+  function setAdd(k) { if (k === 'terms') S.setup.terms.push({ name: 'Semester ' + (S.setup.terms.length + 1), start: '', end: '', current: false, locked: false }); else S.setup.types.push({ name: 'New type', weight: 0, active: true, points: 10 }); drawSetup(); }
+  function setDrop(k, i) { S.setup[k].splice(+i, 1); drawSetup(); }
+  /* Letter grades are kept as "A=90; B=80" in the Settings tab; here they are rows. A row being typed may be half empty. */
+  function scaleRows(t) { return String(t || '').split(/[;\n]+/).filter(function (p) { return p.trim() !== ''; }).map(function (p) { var m = p.split('='); return { name: String(m[0] || '').trim(), min: m.length > 1 ? String(m[1]).trim() : '' }; }); }
+  function scaleText(rows) { return rows.map(function (x) { return String(x.name || '').trim() + '=' + String(x.min === undefined ? '' : x.min).trim(); }).join('; '); }
+  function scaleAdd() { var r = scaleRows(S.setup.scale); r.push({ name: '', min: '' }); S.setup.scale = scaleText(r); drawSetup(); }
+  function scaleDrop(i) { var r = scaleRows(S.setup.scale); r.splice(+i, 1); S.setup.scale = scaleText(r); drawSetup(); }
+  function setSubject(s) { S.setSub = s; drawSetup(); }
+  function setStandard() { delete S.setup.over[S.setSub]; drawSetup(); }
+  function setSave(btn) {
+    var d = S.setup, over = {}; btn.disabled = true;
+    Object.keys(d.over).forEach(function (sub) { var o = d.over[sub], m = {}; d.types.forEach(function (t) { if (t.active) m[t.name] = o[t.name] !== undefined ? o[t.name] : t.weight; }); over[sub] = m; });   // every type that is on, and none that was removed
+    call('gbSaveSetup', [{ terms: d.terms, types: d.types, over: over, pass: d.pass, missingZero: d.missingZero, emptySpread: d.emptySpread, hour: d.hour, year: d.yearSet, scale: d.scale, folder: d.folderSet || '', backup: d.backup !== false }], function (r) { S.setup = r; S.setupRaw = JSON.stringify(r); drawSetup(); say('Gradebook set-up saved'); S.loaded = false; S.grid = null; }, function (e) { btn.disabled = false; say(e.message, true); });
+  }
+
+  /* ---------------------------------------------------------------- subjects on the teaching grid */
+  function decorateGrid(board) {
+    if (!board) return; S.board = board;
+    if (!S.grid) { call('gbGrid', [S.gterm || ''], function (g) { S.grid = g; S.gterm = g.term; paintGrid(); }, function () {}, true); return; }
+    paintGrid();
+  }
+  function paintGrid() {
+    var g = S.grid, board = S.board; if (!g || !board || !board.isConnected) return;
+    var old = board.parentNode.querySelector('.gb-tgbar'); if (old) old.remove();
+    var others = g.terms.filter(function (t) { return t !== g.term; }), first = board.querySelector('.tg-cell[data-k]'), here = first ? (g.where || {})[first.dataset.k] || '' : '';
+    S.gcampus = here;
+    board.insertAdjacentHTML('beforebegin', '<div class="gb-tgbar"><b>Subjects for</b><select class="form-select form-select-sm" style="width:auto" onchange="GBK.gridTerm(this.value)">' + g.terms.map(function (t) { return '<option' + (t === g.term ? ' selected' : '') + '>' + h(t) + '</option>'; }).join('') + '</select>' +
+      (g.canSetup && others.length ? '<button class="btn btn-outline-dark btn-sm" onclick="GBK.gridCopy()">Copy These Subjects to ' + h(others[0]) + '</button>' : '') +
+      (g.canSetup && here && (g.campuses || []).length > 1 ? '<button class="btn btn-outline-dark btn-sm" onclick="GBK.gridCampus()">Copy Subjects From Another Campus</button>' : '') +
+      '<span class="small mute">Each subject in a square is a class in the Gradebook. A period can be given one name of its own.</span></div>');
+    board.querySelectorAll('.tg-cell[data-k]').forEach(function (cell) {
+      var k = cell.dataset.k, was = cell.querySelector('.gb-lines'), wasN = cell.querySelector('.gb-pname'); if (was) was.remove(); if (wasN) wasN.remove();
+      var lines = g.lines[k] || [], nm = (g.names || {})[k] || '', can = g.canSetup && !cell.classList.contains('off');
+      if (nm) cell.insertAdjacentHTML('afterbegin', '<button class="gb-pname" data-k="' + h(k) + '"' + (g.canSetup ? ' onclick="GBK.gridName(this.dataset.k)" title="Period name. Press to change it"' : ' disabled title="Period name"') + '>' + h(nm) + '</button>');
+      cell.insertAdjacentHTML('beforeend', '<div class="gb-lines">' + lines.map(function (l) { return '<button class="gb-line' + (l.status === 'closed' ? ' closed' : '') + '" data-id="' + h(l.id) + '" data-k="' + h(k) + '"' + (g.canSetup ? ' onclick="GBK.gridLine(this)"' : ' disabled') + ' title="' + (l.status === 'closed' ? 'Closed: marks kept' : 'Subject taught in this period') + '">' + h(l.subject) + '</button>'; }).join('') +
+        (can ? '<button class="gb-line add" data-k="' + h(k) + '" onclick="GBK.gridAdd(this.dataset.k)">+ subject</button>' : '') +
+        (can && !nm ? '<button class="gb-line add" data-k="' + h(k) + '" onclick="GBK.gridName(this.dataset.k)" title="One name for this period, whatever subjects are in it">+ name</button>' : '') + '</div>');
+    });
+  }
+  function gridTerm(t) { S.gterm = t; S.grid = null; decorateGrid(S.board); }
+  function listed(k) { return (S.grid.choices[k] || []).length > 0; }
+  function subjSelect(k, cur) { var taken = (S.grid.lines[k] || []).filter(function (l) { return l.status === 'open' && l.subject !== cur; }).map(function (l) { return l.subject; }), list = (listed(k) ? S.grid.choices[k] : (S.grid.all || [])).filter(function (x) { return taken.indexOf(x) < 0; }); if (cur && list.indexOf(cur) < 0) list = [cur].concat(list); return list.length ? '<select id="gb_gs" class="form-select">' + list.map(function (s) { return '<option' + (s === cur ? ' selected' : '') + '>' + h(s) + '</option>'; }).join('') + '</select>' : ''; }
+  function gridAdd(k) {
+    var sel = subjSelect(k, '');
+    modal('Add a Subject', sel ? sel + '<div class="small mute mt-2">For ' + h(S.grid.term) + '. ' + (listed(k) ? 'The list is what this year studies under Islamic Studies, Subjects &amp; Books.' : 'Nothing is listed for this year under Islamic Studies, Subjects &amp; Books yet, so every subject is offered.') + '</div>' : '<div class="small">Every subject is already in this square, or the subject list is empty. Subjects are added under Islamic Studies, Subjects &amp; Books.</div>',
+      sel ? '<button class="btn btn-dark btn-sm" data-k="' + h(k) + '" onclick="GBK.gridDoAdd(this.dataset.k)">Add Subject</button>' : '');
+  }
+  function gridDoAdd(k) { call('gbAddLine', [k, S.grid.term, el('gs').value], function (l) { (S.grid.lines[k] = S.grid.lines[k] || []).push(l); closeModal(); paintGrid(); S.loaded = false; say(l.subject + ' added'); }); }
+  /* The period name: one for the square, whatever subjects are in it. */
+  function gridName(k) {
+    var nm = (S.grid.names || {})[k] || '', subs = (S.grid.lines[k] || []).filter(function (l) { return l.status === 'open'; }).map(function (l) { return l.subject; });
+    modal('Period Name', '<div class="small mute mb-2">One name for this period, whatever subjects are in it, in both semesters. It is shown in place of the subject in attendance, lists, reports, exam scores and the gradebook.' + (subs.length > 1 ? ' This period has ' + subs.length + ' subjects, so each class shows as the name followed by its subject.' : '') + ' Leave it empty to show the subject.</div>' +
+      '<input id="gb_gname" class="form-control" maxlength="60" placeholder="Type a name for this period" value="' + h(nm) + '" onkeydown="if(event.key===\'Enter\')GBK.gridSaveName(\'' + h(k) + '\')">',
+      '<button class="btn btn-dark btn-sm" data-k="' + h(k) + '" onclick="GBK.gridSaveName(this.dataset.k)">Save Name</button>');
+    setTimeout(function () { var i = el('gname'); if (i) i.focus(); }, 60);
+  }
+  function gridSaveName(k) {
+    var v = (el('gname') || {}).value || '';
+    call('gbNamePeriod', [k, v], function (r) { S.grid.names = S.grid.names || {}; if (r.name) S.grid.names[k] = r.name; else delete S.grid.names[k]; closeModal(); paintGrid(); S.loaded = false; say(r.name ? 'Period name saved' : 'Period name removed'); });
+  }
+  function gridLine(btn) {
+    var id = btn.dataset.id, k = btn.dataset.k, l = (S.grid.lines[k] || []).filter(function (x) { return x.id === id; })[0]; if (!l) return;
+    var sel = subjSelect(k, l.subject), only = sel.split('<option').length < 3;
+    modal(l.subject, '<div class="mb-3"><div class="fw-bold small">The wrong subject was chosen</div><div class="small mute mb-1">' + (only ? 'No other subject is listed for this year. Add it under Islamic Studies, Subjects &amp; Books, then choose it here.' : 'Choose the right one from the list. The class keeps its marks.') + '</div>' + (only ? '' : '<div class="d-flex gap-2">' + sel + '<button class="btn btn-outline-dark btn-sm text-nowrap" data-id="' + h(id) + '" data-k="' + h(k) + '" onclick="GBK.gridChange(this,\'rename\')">Change Subject</button></div>') + '</div>' +
+      '<div class="mb-3"><div class="fw-bold small">' + (l.status === 'closed' ? 'Closed' : 'This subject is finished') + '</div><div class="small mute mb-1">' + (l.status === 'closed' ? 'Marks are kept; nothing more can be entered.' : 'Close it: its marks are kept as they are. Then add the new subject to the square.') + '</div><button class="btn btn-outline-dark btn-sm" data-id="' + h(id) + '" data-k="' + h(k) + '" onclick="GBK.gridChange(this,\'' + (l.status === 'closed' ? 'reopen' : 'close') + '\')">' + (l.status === 'closed' ? 'Open It Again' : 'Close This Class') + '</button></div>' +
+      '<div><div class="fw-bold small">Added by mistake</div><div class="small mute mb-1">Only possible while no graded item has been added.</div><button class="btn btn-outline-danger btn-sm" data-id="' + h(id) + '" data-k="' + h(k) + '" onclick="GBK.gridChange(this,\'remove\')">Remove From the Square</button></div>', '');
+  }
+  function gridChange(btn, how) {
+    var id = btn.dataset.id, k = btn.dataset.k, l0 = (S.grid.lines[k] || []).filter(function (x) { return x.id === id; })[0] || {};
+    var pick = how === 'rename' ? (el('gs') || {}).value : '';
+    if (how === 'rename' && (!pick || pick === l0.subject)) { say('Choose a different subject from the list.', true); return; }
+    call('gbChangeLine', [id, how, pick], function (r) {
+      var arr = S.grid.lines[k] || [], i = arr.findIndex(function (x) { return x.id === id; });
+      if (r.removed) arr.splice(i, 1); else if (i > -1) arr[i] = r;
+      closeModal(); paintGrid(); S.loaded = false; say(how === 'rename' ? 'Subject changed' : how === 'close' ? 'Closed: marks kept' : how === 'reopen' ? 'Open again' : 'Removed');
+    });
+  }
+  function gridCopy() { var g = S.grid, to = g.terms.filter(function (t) { return t !== g.term; })[0]; if (!to || !confirm('Copy the subjects of ' + g.term + ' into ' + to + ', for every square that has none there yet?')) return; call('gbCopyTerm', [g.term, to, ''], function (r) { say(r.copied + ' subjects copied to ' + to); S.loaded = false; }); }
+  /* The subjects of another campus's squares, into the same year and period of this one. */
+  function gridCampus() {
+    var g = S.grid, here = S.gcampus, from = (g.campuses || []).filter(function (c) { return c !== here; }); if (!here || !from.length) return;
+    modal('Copy Subjects From Another Campus', '<div class="small fw-bold mb-1">Copy from</div><select id="gb_gfrom" class="form-select">' + from.map(function (c) { return '<option>' + h(c) + '</option>'; }).join('') + '</select>' +
+      '<div class="small mute mt-2">The subjects of ' + h(g.term) + ' go into the same year and period at ' + h(here) + '. A subject already in a square is left as it is, and nothing is removed. A period name comes along where the period at ' + h(here) + ' has none.</div>',
+      '<button class="btn btn-dark btn-sm" onclick="GBK.gridDoCampus()">Copy Subjects</button>');
+  }
+  function gridDoCampus() {
+    var g = S.grid, here = S.gcampus, from = (el('gfrom') || {}).value; if (!from) return;
+    call('gbCopyCampus', [from, here, g.term], function (r) {
+      closeModal(); S.grid = null; S.loaded = false; decorateGrid(S.board);
+      say(r.copied ? r.copied + (r.copied === 1 ? ' subject' : ' subjects') + ' copied into ' + r.squares + (r.squares === 1 ? ' square' : ' squares') + (r.names ? ', with ' + r.names + (r.names === 1 ? ' period name' : ' period names') : '') + (r.missing ? '. ' + r.missing + (r.missing === 1 ? ' period of ' : ' periods of ') + from + ' have no matching period here.' : '') : (r.names ? r.names + ' period names copied. The subjects were already there.' : 'Nothing to copy: every subject of ' + from + ' is already here.'));
+    });
+  }
+
+  window.addEventListener('beforeunload', flush);
+  window.GBK = { open: open, warm: warm, mount: mount, inIslamic: inIslamic, allowed: allowed, warmSetup: warmSetup, sub: setSub, term: function (t) { S.term = t; draw(); }, openClass: openClass, view: function (v) { flush(); S.view = v; drawClass(); },
+    item: itemDialog, addCol: addCol, grade: gradeCol, gradeAsg: gradeAsg, workClass: workClass, asgRows: asgRows, needWork: needWork, stale: stale, removeAsg: removeAsg, yes: yes, closeModal: closeModal, sendNow: sendNow, note: function (e) { comment(S.phoneItem, e); }, saveItem: saveItem, delItem: delItem, publish: publish, setAll: setAll, doSetAll: doSetAll, copyFrom: copyFrom, doCopy: doCopy, history: history,
+    mark: mark, comment: comment, saveComment: saveComment, undo: undo, nextBlank: nextBlank, phoneItem: function (id) { S.phoneItem = id; drawPhone(); }, phoneState: phoneState,
+    student: openStudent, fresh: freshStudent, stuSub: function (id) { S.stuSub = id; drawStudent(); }, rebuild: rebuild,
+    mountSetup: mountSetup, setAdd: setAdd, setDrop: setDrop, scaleAdd: scaleAdd, scaleDrop: scaleDrop, setSubject: setSubject, setStandard: setStandard, setSave: setSave,
+    decorateGrid: decorateGrid, gridTerm: gridTerm, gridAdd: gridAdd, gridDoAdd: gridDoAdd, gridLine: gridLine, gridChange: gridChange, gridCopy: gridCopy, gridName: gridName, gridSaveName: gridSaveName, gridCampus: gridCampus, gridDoCampus: gridDoCampus,
+    _state: S };
+})();
+</script>
+<script>JTM.page(JTM.NUM['Gradebook'], { open: function () { GBK.open(); }, warm: function () { GBK.warm(); } });</script>

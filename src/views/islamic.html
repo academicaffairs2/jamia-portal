@@ -1,0 +1,382 @@
+<!-- ISLAMIC STUDIES: subjects and books, class attendance, assignments, and the Gradebook beside them. -->
+<style>
+  .is-chips { display:flex; flex-wrap:wrap; gap:.4rem; margin-bottom:.6rem; align-items:center; }
+  .is-chip { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; padding:.35rem .85rem; font-weight:600; font-size:.85rem; cursor:pointer; }
+  .is-chip.on { background:var(--accent); border-color:var(--accent); color:#fff; } [data-bs-theme=dark] .is-chip.on { color:#06201d; }
+  .is-sub { border:0; background:none; padding:.55rem 1rem; font-weight:600; color:var(--mute); border-bottom:3px solid transparent; cursor:pointer; }
+  .is-sub.on { color:var(--ink); border-color:var(--accent); }
+  .is-subs { display:flex; gap:.25rem; border-bottom:1px solid var(--line); margin-bottom:.9rem; overflow-x:auto; scrollbar-width:none; } .is-subs::-webkit-scrollbar { display:none; }
+  .is-sub { white-space:nowrap; flex:0 0 auto; }
+  /* the assignment form says where a graded assignment will be marked, before it is posted */
+  .is-tg { margin-top:.6rem; padding:.6rem .8rem; border:1px solid var(--line); border-radius:12px; background:var(--soft); font-size:.88rem; } .is-tg.warn { border-color:#c9a24b; background:color-mix(in srgb,#c9a24b 12%,transparent); }
+  .is-tg b { display:block; margin-bottom:.2rem; }
+  /* one card per posted assignment, so several in a row stay apart */
+  .is-post { background:var(--card); border:1px solid var(--line); border-left:5px solid var(--accent); border-radius:14px; box-shadow:var(--shadow); padding:.95rem 1.1rem; margin-bottom:.8rem; }
+  .is-post.past { border-left-color:color-mix(in srgb,var(--bad, #b42318) 70%,transparent); }
+  .is-post h5 { font-family:Newsreader,Georgia,serif; font-weight:700; font-size:1.12rem; margin:0; overflow-wrap:anywhere; }
+  .is-post .btn { white-space:nowrap; }
+  .is-badge { display:inline-block; font-size:.72rem; font-weight:700; padding:.14rem .55rem; border-radius:99px; background:var(--soft); color:var(--ink); margin:0 .3rem .25rem 0; }
+  .is-badge.bad { background:color-mix(in srgb,#dc2626 16%,transparent); color:#b42318; } [data-bs-theme=dark] .is-badge.bad { color:#fca5a5; }
+  .is-badge.soon { background:color-mix(in srgb,#c9a24b 24%,transparent); color:color-mix(in srgb,#8a6a1c 85%,var(--ink)); }
+  .is-post .is-foot { border-top:1px solid var(--line); margin-top:.6rem; padding-top:.45rem; }
+  .is-gbl { margin-top:.5rem; padding:.45rem .7rem; border-radius:10px; background:var(--soft); font-size:.84rem; display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .8rem; } .is-gbl.warn { background:color-mix(in srgb,#c9a24b 14%,transparent); }
+  .is-subs.more { -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent); }   /* a phone: more parts to the right */
+  @media (max-width:700px) { .is-sub { padding:.5rem .6rem; font-size:.9rem; } }
+  .ovt { border-collapse:separate; border-spacing:8px; width:100%; min-width:760px; }
+  .ovt th { padding:.5rem .7rem; font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); text-align:left; }
+  .ovt th.gh { width:1%; vertical-align:top; color:var(--ink); font-size:1rem; font-family:Newsreader,Georgia,serif; font-weight:700; text-transform:none; letter-spacing:0; padding:.8rem .5rem 0 .1rem; }   /* width:1% = only as wide as its label, so the campuses start right beside it */
+  .ovt th.gh span { display:block; width:5rem; line-height:1.2; }   /* a long name ("Dora Tul Hadith") wraps instead of pushing every campus to the right */
+  .ovt thead th:first-child { width:1%; padding:0; }
+  .ovt td.ov { padding:.75rem .8rem; vertical-align:top; cursor:pointer; min-width:210px; border-radius:14px; background:var(--card);
+               border:1px solid var(--line); box-shadow:var(--shadow); transition:transform .14s, box-shadow .14s, border-color .14s; }
+  .ovt td.ov:hover { transform:translateY(-2px); box-shadow:0 14px 30px -14px rgba(15,29,46,.4); border-color:var(--accent); }
+  .ovt td.ov.empty { background:transparent; border-style:dashed; box-shadow:none; }
+  .ovt .cnt { font-weight:800; font-size:.76rem; letter-spacing:.05em; text-transform:uppercase; color:var(--mute); margin-bottom:.5rem; }
+  .ovt td.ov.empty .cnt { color:var(--mute); }
+  .is-tag { display:inline-flex; align-items:center; gap:.2rem; font-size:.84rem; font-weight:600; color:#fff;
+            border:0; border-radius:10px; padding:.3rem .25rem .3rem .6rem; margin:0 .35rem .35rem 0; cursor:default; }
+  .is-tag .x { border:0; background:rgba(255,255,255,.22); color:#fff; font-size:.78rem; line-height:1; width:18px; height:18px; border-radius:99px; cursor:pointer; padding:0; }
+  .is-tag .x:hover { background:rgba(0,0,0,.32); }
+  /* one small card per subject, its books listed inside it */
+  .is-sj { position:relative; border-radius:10px; padding:.45rem .6rem .45rem .75rem; margin:0 0 .4rem; background:var(--soft); border-left:4px solid var(--accent); }
+  .is-sj .nm { font-weight:700; font-size:.88rem; line-height:1.25; padding-right:1.4rem; }
+  .is-sj .x { position:absolute; top:.35rem; right:.4rem; border:0; background:transparent; color:var(--mute); font-size:1rem; line-height:1; width:20px; height:20px; border-radius:99px; cursor:pointer; padding:0; }
+  .is-sj .x:hover { background:var(--card); color:var(--bad); }
+  .is-sj ul { margin:.25rem 0 0; padding-left:1rem; font-size:.8rem; line-height:1.45; color:var(--ink); }
+  .is-sj li { margin:0; }
+  .is-sj .nb { font-size:.74rem; color:var(--mute); margin-top:.15rem; }
+  .ovt td.ov.ro { cursor:default; }
+  .ovt td.ov.ro:hover { transform:none; border-color:var(--line); box-shadow:var(--shadow); }
+  .is-pop { position:absolute; z-index:30; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); padding:.6rem .8rem; min-width:230px; max-height:320px; overflow:auto; }
+  .is-pop label { display:flex; align-items:center; gap:.5rem; padding:.2rem 0; font-weight:600; font-size:.86rem; cursor:pointer; }
+  .is-maint { text-align:center; padding:3.5rem 1rem; background:var(--card); border:1px dashed var(--line); border-radius:14px; }
+</style>
+<div class="mb-3"><div class="eyebrow">ISLAMIC STUDIES</div><h2 class="mb-0" style="font-size:1.5rem">Curriculum, Assignments &amp; Gradebook</h2>
+  <div class="small mute" id="is_lead">Every campus and year in one place.</div></div>
+<div id="is_subs" class="is-subs"></div>
+<div id="is_body"><div class="skel"><i></i><i></i><i></i></div></div>
+<div id="is_gb" hidden></div>
+<div class="modal fade" id="is_am" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="is_a_head">New Assignment</h5><button class="btn-close" onclick="ISV.cancelCard()" aria-label="Close"></button></div>
+  <div class="modal-body">
+    <div id="is_a_err" class="alert alert-danger py-2 small" hidden></div>
+    <div><label class="small">Title</label><input id="is_a_title" class="form-control" maxlength="200" autocomplete="off"></div>
+    <div class="mt-2"><label class="small">Description</label><textarea id="is_a_desc" class="form-control" rows="5"></textarea></div>
+    <div class="row g-2 mt-1"><div class="col-md-6"><label class="small" for="is_a_cls">Class</label><select id="is_a_cls" class="form-select" onchange="ISV.clsPick()"></select></div>
+      <div class="col-md-6"><label class="small" for="is_a_dl">Deadline</label><input id="is_a_dl" type="datetime-local" class="form-control" onchange="ISV.tgDraw()"></div>
+      <div class="col-md-6" id="is_a_cw" hidden><label class="small" for="is_a_c">Campus</label><select id="is_a_c" class="form-select"></select></div>
+      <div class="col-md-6" id="is_a_gw" hidden><label class="small" for="is_a_g">Year</label><select id="is_a_g" class="form-select"></select></div>
+      <div class="col-md-12" id="is_a_sw" hidden><label class="small" for="is_a_s">Subject</label><select id="is_a_s" class="form-select"></select></div>
+      <div class="col-md-6" id="is_a_gbw"><label class="small" for="is_a_cat">Counts in the Gradebook as</label><select id="is_a_cat" class="form-select" onchange="ISV.catPick(true)"></select></div>
+      <div class="col-md-6" id="is_a_ptw"><label class="small" for="is_a_pts">Points (out of)</label><input id="is_a_pts" type="number" min="1" step="any" class="form-control"></div></div>
+    <div id="is_a_tg" class="is-tg" hidden></div>
+    <div id="is_a_sc" class="small mute mt-1" hidden>The list shows the classes you teach. A class missing? Ask your Principal: they will escalate it and get you added.</div>
+    <div id="is_a_note" class="small mute mt-2"></div>
+  </div>
+  <div class="modal-footer"><button class="btn btn-outline-dark" onclick="ISV.cancelCard()">Cancel</button><button id="is_a_go" class="btn btn-dark" onclick="ISV.post()">Post assignment</button></div>
+</div></div></div>
+
+<script>
+(function () {
+  const S = { D: null, sub: 'subjects', view: 'overview', campus: '', grade: '', M: [], A: null, editId: '', timer: null, sortable: null, fc: '', fg: '' };
+  const q = s => String(s).replace(/'/g, "\\'"), $i = id => document.getElementById('is_' + id), W = "ISV";
+  const fmt = (s, withTime) => { s = String(s || ''); if (!s) return ''; const d = new Date(s.length === 10 ? s + 'T00:00' : s.replace(' ', 'T')); return isNaN(d) ? s : d.toLocaleString(undefined, withTime === false ? { month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  const load = cb => GS().withSuccessHandler(d => { d.hidden = d.hidden || []; S.D = d; S.dAt = Date.now(); if (cb) cb(); }).withFailureHandler(e => { $i('body').innerHTML = '<div class="text-danger">' + esc(e.message) + '</div>'; }).getIslamic();
+  const loadA = cb => GS().withSuccessHandler(a => { S.A = a; if (cb) cb(); }).withFailureHandler(e => toast(e.message, true)).getAssignments();
+
+  function open() { if (S.sub === 'gradebook' && gbHere()) { draw(); if (!S.D) load(() => { if (noClass()) draw(); }); return; }   // the Gradebook has its own data: it does not wait for this page's
+    if (S.D && Date.now() - (S.dAt || 0) > 60000 && !mOpen()) load();        // the class list the assignment form shows follows the teaching grid
+    const go = () => { if (!S.D) return load(go); if (S.sub === 'assign' && !S.A) return loadA(draw); draw(); }; go(); if (S.sub === 'assign') loadA(() => { if (!document.activeElement || !$i('body').contains(document.activeElement)) draw(); }); }
+  function warm() { load(); loadA(); }
+  function setSub(s) { flush(); S.sub = s; if (s === 'gradebook') { draw(); if (!S.D) load(() => { if (noClass()) draw(); }); return; } if (!S.D) return load(draw); if (s === 'assign' && !S.A) return loadA(draw); draw(); }
+  /* The Gradebook sits here, next to Assignments, for everyone who may open both pages (GradebookView.html decides). It is drawn in
+     its own box (is_gb), so nothing this page writes into is_body can ever wipe a grid that is being filled in. */
+  function gbHere() { return !!(window.GBK && GBK.mount && GBK.inIslamic && GBK.inIslamic() && GBK.allowed()); }
+  function show(s) { S.sub = s; }                                        // which part opens next time the page is shown (PlannerView.html: go)
+  /* A teacher who is on no period of the teaching grid has no class: Assignments and the Gradebook are not shown to them. */
+  function noClass() { return !!(S.D && S.D.teacher && !(S.D.classes || []).length); }
+  /* On a phone the four parts do not fit: the strip slides, the open part is brought into view, and a fade shows there is more. */
+  function subFit() {
+    const b = $i('subs'), on = b.querySelector('.on'); if (!b.clientWidth) return;
+    if (on && (on.offsetLeft < b.scrollLeft || on.offsetLeft + on.offsetWidth > b.scrollLeft + b.clientWidth)) b.scrollLeft = Math.max(0, on.offsetLeft + on.offsetWidth - b.clientWidth + 12);
+    b.classList.toggle('more', b.scrollWidth - b.clientWidth - b.scrollLeft > 4);
+    if (!b._fit) { b._fit = 1; b.addEventListener('scroll', () => b.classList.toggle('more', b.scrollWidth - b.clientWidth - b.scrollLeft > 4), { passive: true }); }
+  }
+
+  function draw() {
+    const none = noClass(), gb = gbHere() && !none; if ((S.sub === 'gradebook' && !gb) || (S.sub === 'assign' && none)) S.sub = 'subjects';
+    const onGb = S.sub === 'gradebook'; $i('gb').hidden = !onGb; $i('body').hidden = onGb;
+    $i('subs').innerHTML = [['subjects', 'Subjects &amp; Books'], ['attendance', 'Attendance']].concat(none ? [] : [['assign', 'Assignments']], gb ? [['gradebook', 'Gradebook']] : []).map(t => `<button class="is-sub ${S.sub === t[0] ? 'on' : ''}" onclick="${W}.setSub('${t[0]}')">${t[1]}</button>`).join('');
+    subFit();
+    if (onGb) { GBK.mount($i('gb')); return; }
+    if (!S.D) return;
+    if (S.sub === 'attendance') {
+      if (!window.PER) $i('body').innerHTML = '<div class="is-maint"><h4 class="serif">Attendance could not load</h4><div class="mute">Reload the page. If it keeps happening, ask your Principal. They will escalate it and get it taken care of.</div></div>';
+      else { if (!document.getElementById('per_root')) $i('body').innerHTML = '<div id="per_root"></div>'; PER.mount(document.getElementById('per_root')); }
+    }
+    else if (S.sub === 'assign') drawAssign();
+    else if (S.view === 'overview') $i('body').innerHTML = overview(); else drawEditor();
+  }
+
+  /* a stable colour per subject name, so the same subject looks the same in every cell */
+  const SUBHUES = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#dc2626', '#0891b2', '#db2777', '#65a30d', '#4f46e5', '#ea580c', '#0d9488', '#7c3aed'];
+  function subColor(name) { let n = 0; const t = String(name || ''); for (let i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 9973; return SUBHUES[n % SUBHUES.length]; }
+  /* ---- subjects and books ---- */
+  /* The rosters and the Curriculum tab call a class "1st Grade"; in Islamic Studies it is the 1st Year. Only what is shown changes - what is saved stays as it is. */
+  const yr = g => String(g == null ? '' : g).replace(/^(\d+(?:st|nd|rd|th))\s+Grade$/i, '$1 Year');
+  const bucket = (c, g) => { const m = {}, out = []; S.D.curriculum.forEach(r => { if (r.campus === c && r.grade === g) { let s = m[r.subject]; if (!s) { s = m[r.subject] = { name: r.subject, books: [] }; out.push(s); } if (r.book || r.link) s.books.push({ name: r.book, link: r.link }); } }); return out; };
+  const vis = () => S.D.campuses.filter(c => S.D.hidden.indexOf(c) < 0);
+  const mayEdit = () => !!(S.D && S.D.canEdit);
+  const mayPost = () => mayEdit() && S.D.canPost !== false;                 // a teacher who is on no period has no class to post for
+  const mineA = a => mayEdit() && a.mine !== false;                         // a teacher changes the assignments of the classes they teach
+  /* one subject with its books, as shown in the overview */
+  function subjectCard(s, editable) {
+    const bk = s.books.filter(b => b.name || b.link);
+    return `<div class="is-sj" data-s="${esc(s.name)}" style="border-left-color:${subColor(s.name)}"><div class="nm">${esc(s.name)}</div>` +
+      (bk.length ? '<ul>' + bk.map(b => `<li>${esc(b.name || 'Untitled book')}</li>`).join('') + '</ul>' : '<div class="nb">No books listed</div>') +
+      (editable ? `<button class="x" title="Remove ${esc(s.name)}" onclick="${W}.quickDel(this,event)">&times;</button>` : '') + '</div>';
+  }
+  function overview() {
+    const D = S.D, cs = vis(), ed = mayEdit(), many = D.campuses.length > 1;
+    const lead = document.getElementById('is_lead'); if (lead) lead.textContent = ed ? 'Every campus and year in one place. Changes save by themselves.' : (S.D && S.D.grade ? 'The subjects and books of your year, ' + yr(S.D.grade) + '.' : 'Every year in one place.');
+    const bar = `<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><div class="small mute me-auto">${ed ? 'Click a cell to edit that campus and year. Click the &times; on a subject to remove it.' : ''}</div>` +
+      (many ? `<div style="position:relative"><button class="btn btn-outline-dark btn-sm" onclick="${W}.togglePop()">Campuses shown: ${cs.length} of ${D.campuses.length}</button>
+      <div id="is_pop" class="is-pop" hidden><div class="small mute mb-1">Tick the campuses you want to see.</div>${D.campuses.map((c, k) => `<label><input type="checkbox" ${D.hidden.indexOf(c) < 0 ? 'checked' : ''} onchange="${W}.showCampus(${k},this.checked)"> ${esc(c)}</label>`).join('')}
+      <div class="d-flex gap-2 mt-2"><button class="btn btn-link btn-sm p-0" onclick="${W}.showAll()">Show all</button></div></div></div>` : '') +
+      (many && ed ? `<div style="position:relative"><button class="btn btn-outline-dark btn-sm" onclick="${W}.toggleCopy()">Copy From Another Campus</button>
+      <div id="is_cpop" class="is-pop" hidden style="min-width:260px;right:0"><div class="small fw-bold mb-1">Copy subjects and books</div>
+      <label class="small mute d-block">From</label><select id="is_cfrom" class="form-select form-select-sm mb-2">${D.campuses.map(c => `<option>${esc(c)}</option>`).join('')}</select>
+      <label class="small mute d-block">To</label><select id="is_cto" class="form-select form-select-sm mb-2">${D.campuses.map((c, k) => `<option${k === 1 ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      <div class="small mute mb-2">Every year is copied. A subject the other campus already has is left as it is; only what is missing is added.</div>
+      <button class="btn btn-dark btn-sm" onclick="${W}.copyCampus(this)">Copy Subjects and Books</button></div></div>` : '') + '</div>';
+    if (!cs.length) return bar + '<div class="is-maint"><h5 class="serif">All campuses are hidden</h5><div class="mute">Use the Campuses button above to show one.</div></div>';
+    return bar + '<div style="overflow:auto"><table class="ovt"><thead><tr><th></th>' + cs.map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>' +
+      D.grades.map(g => `<tr><th class="gh"><span>${esc(yr(g))}</span></th>` + cs.map(c => { const b = bucket(c, g);
+        return `<td class="ov${b.length ? '' : ' empty'}${ed ? '' : ' ro'}" data-c="${esc(c)}" data-g="${esc(g)}" ${ed ? `onclick="${W}.cell(this)"` : ''}>${b.length ? `<div class="cnt">${b.length} subject${b.length > 1 ? 's' : ''}</div>` + b.map(s => subjectCard(s, ed)).join('') : '<div class="cnt">Empty</div>' + (ed ? '<div class="mute small">Click to add subjects</div>' : '<div class="mute small">No subjects yet</div>')}</td>`; }).join('') + '</tr>').join('') + '</tbody></table></div>';
+  }
+  function cell(td) { if (mayEdit()) edit(td.dataset.c, td.dataset.g); }
+  function togglePop() { const p = $i('pop'); if (p) p.hidden = !p.hidden; }
+  function toggleCopy() { const p = $i('cpop'), o = $i('pop'); if (o) o.hidden = true; if (p) p.hidden = !p.hidden; }
+  function copyCampus(btn) {
+    const from = $i('cfrom').value, to = $i('cto').value; if (!mayEdit()) return;
+    if (from === to) { toast('Choose two different campuses.', true); return; }
+    btn.disabled = true; btn.textContent = 'Copying';
+    GS().withSuccessHandler(r => { toast(r.subjects ? r.subjects + (r.subjects === 1 ? ' subject' : ' subjects') + ' copied to ' + to + ', in ' + r.years + (r.years === 1 ? ' year' : ' years') : to + ' already has every subject of ' + from); load(draw); })
+      .withFailureHandler(e => { btn.disabled = false; btn.textContent = 'Copy Subjects and Books'; toast(e.message, true); }).copyCurriculum(from, to);
+  }
+  function saveHidden() { GS().withFailureHandler(e => toast(e.message, true)).saveHiddenCampuses(S.D.hidden); }
+  function showCampus(k, on) { const c = S.D.campuses[k], h = S.D.hidden.filter(x => x !== c); if (!on) h.push(c); S.D.hidden = h; saveHidden(); const open = !$i('pop').hidden; $i('body').innerHTML = overview(); if (open) $i('pop').hidden = false; }
+  function showAll() { S.D.hidden = []; saveHidden(); $i('body').innerHTML = overview(); $i('pop').hidden = false; }
+  function quickDel(btn, ev) {   // remove one subject straight from the overview
+    ev.stopPropagation(); if (!mayEdit()) return;
+    const td = btn.closest('td'), c = td.dataset.c, g = td.dataset.g, name = btn.closest('.is-sj').dataset.s;
+    if (!confirm('Remove ' + name + ' (and its books) from ' + c + ', ' + g + '?')) return;
+    const left = bucket(c, g).filter(s => s.name !== name);
+    S.D.curriculum = S.D.curriculum.filter(r => !(r.campus === c && r.grade === g && r.subject === name)); $i('body').innerHTML = overview();
+    GS().withSuccessHandler(() => toast(name + ' removed')).withFailureHandler(e => { toast(e.message, true); load(draw); }).saveCurriculum(c, g, left);
+  }
+  function edit(c, g) { if (!mayEdit()) return; flush(); S.view = 'edit'; S.campus = c; S.grade = g; S.M = JSON.parse(JSON.stringify(bucket(c, g))); draw(); }
+  function toOverview() { flush(); S.view = 'overview'; draw(); }
+  function drawEditor() {
+    const D = S.D;
+    $i('body').innerHTML = `<div class="is-chips"><button class="btn btn-outline-dark btn-sm" onclick="${W}.toOverview()">&larr; All Campuses &amp; Years</button><span class="mx-1 mute">Campus</span>${vis().map(c => `<button class="is-chip ${c === S.campus ? 'on' : ''}" onclick="${W}.edit('${q(c)}','${q(S.grade)}')">${esc(c)}</button>`).join('')}</div>
+      <div class="is-chips"><span class="me-1 mute">Year</span>${D.grades.map(g => `<button class="is-chip ${g === S.grade ? 'on' : ''}" onclick="${W}.edit('${q(S.campus)}','${q(g)}')">${esc(yr(g))}</button>`).join('')}</div>
+      <div class="d-flex flex-wrap gap-2 align-items-center my-3"><select id="is_pick" class="form-select form-select-sm" style="width:auto;min-width:220px"></select><button class="btn btn-dark btn-sm" onclick="${W}.addPicked()">Add subject</button>
+        <span class="mx-1 mute">or</span><input id="is_new" class="form-control form-control-sm" style="width:210px" placeholder="A new subject name" onkeydown="if(event.key==='Enter')${W}.addNew()"><button class="btn btn-outline-dark btn-sm" onclick="${W}.addNew()">Create and add</button><span id="is_state" class="small mute ms-auto" aria-live="polite"></span></div><div id="is_cards"></div>
+      <details class="mt-3"><summary class="small mute" style="cursor:pointer">Manage the subject list (${D.subjects.length})</summary><div class="mt-2" id="is_master"></div></details>`;
+    renderCards(); renderMaster();
+  }
+  function renderMaster() {
+    const m = $i('master'); if (m) m.innerHTML = '<div class="small mute mb-1">Removing a subject here only takes it off the pick list. Subjects already assigned to a year stay.</div>' + S.D.subjects.map((s, k) => `<span class="is-tag">${esc(s)}<button class="x" title="Remove from the list" onclick="${W}.dropSubject(${k})">&times;</button></span>`).join('');
+  }
+  function dropSubject(k) { const n = S.D.subjects[k]; if (!confirm('Take ' + n + ' off the subject list?')) return; GS().withSuccessHandler(list => { S.D.subjects = list; renderCards(); renderMaster(); }).withFailureHandler(e => toast(e.message, true)).deleteSubject(n); }
+  function renderCards() {
+    const used = new Set(S.M.map(s => s.name.toLowerCase())), pick = $i('pick');
+    pick.innerHTML = '<option value="">Choose a subject...</option>' + S.D.subjects.filter(s => !used.has(s.toLowerCase())).map(s => `<option>${esc(s)}</option>`).join('');
+    $i('cards').innerHTML = S.M.map((s, i) => `<div class="is-card" data-i="${i}"><div class="d-flex align-items-center gap-2"><span class="handle" title="Drag to reorder">&#8942;&#8942;</span><b class="me-auto">${esc(s.name)}</b><span class="mute small">${s.books.length} book${s.books.length === 1 ? '' : 's'}</span><button class="btn btn-outline-danger btn-sm" onclick="${W}.delSub(${i})">Remove subject</button></div>` +
+      s.books.map((b, j) => `<div class="is-brow"><input class="form-control form-control-sm" placeholder="Book name" value="${esc(b.name)}" oninput="${W}.setBook(${i},${j},'name',this.value)"><button class="btn-close" title="Remove this book" onclick="${W}.delBook(${i},${j})"></button></div>`).join('') +
+      `<button class="btn btn-link btn-sm p-0 mt-2" onclick="${W}.addBook(${i})">+ Add a book</button></div>`).join('') || '<div class="mute py-3">No subjects yet for this year. Choose one above.</div>';
+    if (S.sortable) S.sortable.destroy();
+    S.sortable = Sortable.create($i('cards'), { handle: '.handle', animation: 150, onEnd: () => { const order = [...$i('cards').children].map(c => +c.dataset.i); S.M = order.map(i => S.M[i]); renderCards(); touch(); } });
+  }
+  const state = t => { if ($i('state')) $i('state').textContent = t; };
+  function sync() { S.D.curriculum = S.D.curriculum.filter(r => !(r.campus === S.campus && r.grade === S.grade)); S.M.forEach(s => { if (!s.books.length) S.D.curriculum.push({ campus: S.campus, grade: S.grade, subject: s.name, book: '', link: '' }); else s.books.forEach(b => S.D.curriculum.push({ campus: S.campus, grade: S.grade, subject: s.name, book: b.name, link: b.link })); }); }
+  function touch() { sync(); state('Saving...'); clearTimeout(S.timer); S.timer = setTimeout(commit, 700); }
+  function commit() {
+    clearTimeout(S.timer); S.timer = null; const c = S.campus, g = S.grade;
+    GS().withSuccessHandler(() => state('Saved ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))).withFailureHandler(e => { state('Not saved'); toast(e.message, true); }).saveCurriculum(c, g, S.M);
+  }
+  function flush() { if (S.timer) commit(); }
+  function addPicked() { const v = $i('pick').value; if (!v) return; S.M.push({ name: v, books: [] }); renderCards(); touch(); }
+  function addNew() {
+    const v = $i('new').value.trim(); if (!v) return;
+    GS().withSuccessHandler(list => { S.D.subjects = list; if (!S.M.some(s => s.name.toLowerCase() === v.toLowerCase())) S.M.push({ name: v, books: [] }); $i('new').value = ''; renderCards(); touch(); }).withFailureHandler(e => toast(e.message, true)).addSubject(v);
+  }
+  function delSub(i) { if (confirm('Remove ' + S.M[i].name + ' and its books from this year?')) { S.M.splice(i, 1); renderCards(); touch(); } }
+  function addBook(i) { S.M[i].books.push({ name: '', link: '' }); renderCards(); touch(); }
+  function delBook(i, j) { S.M[i].books.splice(j, 1); renderCards(); touch(); }
+  function setBook(i, j, k, v) { S.M[i].books[j][k] = v; touch(); }
+
+  /* ---- assignments: the page shows posted assignments; New and Edit open a card, which is never redrawn behind your back ---- */
+  const optList = (list, first, sel, lab) => `<option value="">${first}</option>` + list.map(x => `<option value="${esc(x)}"${x === sel ? ' selected' : ''}>${esc(lab ? lab(x) : x)}</option>`).join('');   // lab: what to show; the value stays what is saved
+  /* THE CLASS PICKER above the list. Staff choose a class and see that class's assignments only; a teacher's list is their own
+     classes. An older post sent to every class of its subject counts for each of those classes. */
+  function postFor(a, c) {
+    if ((a.periods || []).length) return a.periods.indexOf(c.key) > -1 && (!c.subject || a.subject === c.subject);
+    return !!a.subject && a.subject === c.subject && a.campus === c.campus && sameYear(a.grade, c.grade);
+  }
+  function drawAssign() {
+    const D = S.D, A = S.A || [], L = D.canEdit ? (D.classes || []) : [];
+    if (window.GBK && GBK.needWork && A.some(a => a.gb === 'staff')) GBK.needWork();     // each card says where it is in the gradebook and how far the marking is
+    const pick = L.filter(c => (!S.fc || c.campus === S.fc) && (!S.fg || sameYear(c.grade, S.fg)));
+    if (S.fcls === undefined) S.fcls = D.teacher && L.length === 1 ? L[0].id : '';      // all their classes to begin with; a teacher of one class starts on it
+    let cur = pick.find(c => c.id === S.fcls) || null; if (!cur) S.fcls = '';
+    const shown = A.filter(a => (!S.fc || !a.campus || a.campus === S.fc) && (!S.fg || !a.grade || a.grade === S.fg) && (!cur || postFor(a, cur))).sort((x, y) => y.posted.localeCompare(x.posted));
+    const clsSel = L.length ? `<select class="form-select form-select-sm" style="width:auto;max-width:100%" aria-label="Class" onchange="${W}.filter('k',this.value)"><option value="">${D.teacher ? 'All my classes' : 'All classes'}</option>` +
+      pick.map(c => `<option value="${esc(c.id)}"${cur && c.id === cur.id ? ' selected' : ''}>${esc(clsLabel(c, true))}</option>`).join('') + '</select>' : '';
+    $i('body').innerHTML = `<div class="d-flex flex-wrap gap-2 align-items-center mb-3"><b class="me-auto" style="font-size:1.05rem">${cur ? 'Assignments for ' + esc(clsLabel(cur, true)) : 'Posted assignments'} (${shown.length})</b>
+        ${!D.teacher && D.campuses.length > 1 ? `<select class="form-select form-select-sm" style="width:auto" onchange="${W}.filter('c',this.value)">${optList(D.campuses, 'All campuses', S.fc)}</select>` : ''}
+        ${D.teacher || D.grade || D.grades.length < 2 ? '' : `<select class="form-select form-select-sm" style="width:auto" aria-label="Year" onchange="${W}.filter('g',this.value)">${optList(D.grades, 'All years', S.fg, yr)}</select>`}
+        ${clsSel}
+        ${mayPost() ? `<button class="btn btn-dark btn-sm" onclick="${W}.newPost()">+ New assignment</button>` : ''}</div>
+      ${shown.map(postHtml).join('') || '<div class="is-maint"><h5 class="serif">' + (cur ? 'No assignments for this class yet' : 'No assignments posted yet') + '</h5>' + (mayPost() ? '<div class="mute mb-3">Post the first one for your students.</div><button class="btn btn-dark btn-sm" onclick="' + W + '.newPost()">+ New assignment</button>' : '<div class="mute">Nothing has been posted for your campus yet.</div>') + '</div>'}`;
+  }
+  function postHtml(a) {
+    const dl = new Date(a.deadline.length === 10 ? a.deadline + 'T23:59' : a.deadline), left = dl - new Date();
+    const badge = isNaN(dl) ? '' : left < 0 ? '<span class="is-badge bad">Past due</span>' : left < 48 * 36e5 ? '<span class="is-badge soon">Due soon</span>' : '';
+    const where = [a.campus || 'All campuses', a.grade ? yr(a.grade) : (!(S.D && S.D.grade) ? 'All years' : a.campus ? 'Whole campus' : ''), a.subject, a.place].filter(Boolean).map(x => `<span class="is-badge">${esc(x)}</span>`).join('');
+    const gbTag = a.category ? `<span class="is-badge">${esc(a.category)}, ${a.points} points</span>` : '';
+    const mk = a.gb !== 'student' ? '' : a.mark === undefined ? '<div class="small mute mt-1">Your mark appears here after it is entered and the daily update has run.</div>'
+      : `<div class="small mt-1"><b>Your mark:</b> ${a.mark === '' ? 'not marked yet' : a.mark === 'E' ? 'Excused' : a.mark === 'A' ? 'Absent' : a.mark === 'M' ? 'Missing' : esc(a.mark) + ' / ' + esc(a.of)}${a.markNote ? ' &middot; ' + esc(a.markNote) : ''}</div>`;
+    const rows = a.gb === 'staff' && window.GBK && GBK.asgRows ? GBK.asgRows(a.id) : null, canMark = rows && rows.some(r => r.canEdit);
+    const gbBtn = a.gb === 'staff' && window.GBK && rows && rows.length ? `<button class="btn btn-dark btn-sm" data-id="${esc(a.id)}" onclick="${W}.marks(this.dataset.id)">${canMark ? 'Enter Marks' : 'View Marks'}</button>` : '';
+    const gbLine = a.gb !== 'staff' ? '' : rows === null ? '<div class="is-gbl mute">Checking the gradebook...</div>'
+      : rows.length ? `<div class="is-gbl"><b>In the gradebook:</b>${rows.map(r => `<span>${esc(r.label)} &middot; ${r.marked} of ${r.total} marked</span>`).join('')}</div>`
+      : a.mine === false ? ''                                             // another teacher's class: its marks are not this person's to see
+      : `<div class="is-gbl warn"><b>Not in the gradebook.</b><span>No class teaches ${esc(a.subject)} for ${esc(a.campus || 'any campus')}${a.grade ? ', ' + esc(yr(a.grade)) : ''} this semester, so there is nowhere to enter marks. Ask your Principal to escalate it so the subject is added to the class, then edit this post and post it again.</span></div>`;
+    const btns = gbBtn + (mineA(a) ? `<button class="btn btn-outline-dark btn-sm" data-id="${esc(a.id)}" onclick="${W}.editPost(this.dataset.id)">Edit</button><button class="btn btn-outline-danger btn-sm" data-id="${esc(a.id)}" onclick="${W}.delPost(this.dataset.id)">Delete</button>` : '');
+    return `<div class="is-post${!isNaN(dl) && left < 0 ? ' past' : ''}"><div class="d-flex align-items-start flex-wrap gap-2"><h5 class="me-auto">${esc(a.title)}</h5>${btns}</div>
+      <div class="my-1">${where}${gbTag}${badge}</div><div class="small"><b>Deadline:</b> ${esc(fmt(a.deadline, a.deadline.length > 10))}</div>${mk}${gbLine}
+      ${a.description ? `<div class="mt-2" style="white-space:pre-wrap">${esc(a.description)}</div>` : ''}
+      ${a.posted || a.updated ? `<div class="small mute is-foot">${a.posted ? 'Posted ' + esc(fmt(a.posted)) : ''}${a.posted && a.updated ? ' &middot; ' : ''}${a.updated ? 'Updated ' + esc(fmt(a.updated)) : ''}</div>` : ''}</div>`;
+  }
+  function filter(k, v) { if (k === 'c') S.fc = v; else if (k === 'k') S.fcls = v; else S.fg = v; drawAssign(); }
+  const mEl = () => document.getElementById('is_am'), mOpen = () => mEl().classList.contains('show');
+  /* THE CLASS. An assignment is for one class: one period of one year, with its subject. A teacher sees the classes they teach; a
+     Principal and above see every class of their campuses, grouped by campus and year, and may also post a notice for a whole year or
+     campus (not graded). An older post made for several classes keeps where it went ("As posted"). */
+  const manyCampuses = () => (S.D.classes || []).some((c, k, L) => c.campus !== L[0].campus);
+  const clsLabel = (c, full) => (c.subject ? (c.book || c.subject) : 'No subject yet') + ', ' + (full ? yr(c.grade) + ', ' : '') + c.period + (full && manyCampuses() ? ', ' + c.campus : '');
+  const clsOf = v => (S.D.classes || []).find(c => c.id === v);
+  function clsOptions(e) {
+    const D = S.D, L = D.classes || [], cur = $i('a_cls'); let sel = '', html = '';
+    if (e.id) {
+      const one = e.periods && e.periods.length === 1 ? L.find(c => c.key === e.periods[0] && (c.subject === e.subject || !c.subject)) : null;
+      if (one) sel = one.id; else if (!D.teacher && !(e.periods || []).length && !e.category) sel = '*'; else sel = '=';
+    } else if (S.fcls && L.some(c => c.id === S.fcls)) sel = S.fcls;     // the class chosen above the list
+    else if (L.length === 1 && D.teacher) sel = L[0].id;
+    if (sel === '=') html += `<option value="=">As posted: ${esc([e.campus || 'All campuses', yr(e.grade) || 'All years', e.subject, e.place].filter(Boolean).join(', '))}</option>`;
+    if (!(D.teacher && L.length === 1)) html += `<option value=""${sel ? '' : ' selected'}>Choose the class</option>`;
+    if (D.teacher) html += L.map(c => `<option value="${esc(c.id)}">${esc(clsLabel(c, true))}</option>`).join('');
+    else {
+      const groups = [], many = manyCampuses(); L.forEach(c => { const g = (many ? c.campus + ', ' : '') + yr(c.grade); let x = groups.find(y => y.g === g); if (!x) groups.push(x = { g: g, L: [] }); x.L.push(c); });
+      html += groups.map(x => `<optgroup label="${esc(x.g)}">` + x.L.map(c => `<option value="${esc(c.id)}">${esc(clsLabel(c, false))}</option>`).join('') + '</optgroup>').join('');
+      html += '<option value="*">A whole year or campus (not graded)</option>';
+    }
+    cur.innerHTML = html; cur.value = sel;
+  }
+  function openCard(e) {   // fills the card once, when it opens; nothing refreshes it afterwards
+    const D = S.D; S.editId = e.id || ''; S.card = e;
+    $i('a_head').textContent = e.id ? 'Edit Assignment' : 'New Assignment'; $i('a_go').textContent = e.id ? 'Post the update' : 'Post assignment';
+    $i('a_title').value = e.title || ''; $i('a_desc').value = e.description || ''; $i('a_dl').value = e.deadline && e.deadline.length === 10 ? e.deadline + 'T23:59' : (e.deadline || '');
+    // for "a whole year or campus": a campus role posts to its own campus only, and a single campus is chosen already
+    $i('a_c').innerHTML = D.scoped ? D.campuses.map(x => `<option${(x === e.campus || (!e.campus && D.campuses.length === 1)) ? ' selected' : ''}>${esc(x)}</option>`).join('') : optList(D.campuses, 'All campuses', e.campus);
+    $i('a_g').innerHTML = optList(D.grades, 'All years', e.grade, yr); $i('a_s').innerHTML = optList(D.subjects, 'No subject', e.subject);
+    $i('a_sc').hidden = !D.teacher;
+    const gt = D.gbTypes || []; ['a_gbw', 'a_ptw'].forEach(k => { $i(k).hidden = !gt.length; });      // only when the Gradebook is part of this person's portal
+    S.catTouched = !!e.id;
+    $i('a_cat').innerHTML = optList(gt.map(t => t.name), 'Not graded', e.category || ''); $i('a_pts').value = e.category ? (e.points || '') : '';
+    clsOptions(e); clsPick(true);
+    $i('a_note').textContent = e.id ? 'The updated version replaces the old post. Its original posted time is kept.' : ''; $i('a_err').hidden = true;
+    if (!S.modal) S.modal = new bootstrap.Modal(mEl(), { backdrop: 'static', keyboard: false }); S.modal.show(); setTimeout(() => $i('a_title').focus(), 250);
+  }
+  /* The class decides the rest: a class with a subject can be graded (a new post starts as Homework); a class with no subject in the
+     Gradebook yet asks for the subject and is not graded; a whole year or campus asks for the campus, year and subject and is not graded. */
+  function clsPick(first) {
+    const v = $i('a_cls').value, c = clsOf(v), gt = (S.D && S.D.gbTypes) || [], cat = $i('a_cat');
+    const whole = v === '*', loose = !!(c && !c.subject), canGrade = v === '=' || !!(c && c.subject);
+    $i('a_cw').hidden = $i('a_gw').hidden = !whole; $i('a_sw').hidden = !(whole || loose);
+    if (loose) {                                                             // the subjects of that year, as listed under Subjects & Books
+      const cur = (S.D.curriculum || []).filter(x => x.campus === c.campus && sameYear(x.grade, c.grade)).map(x => x.subject).filter((x, k, l) => l.indexOf(x) === k).sort(), L = cur.length ? cur : S.D.subjects;
+      $i('a_s').innerHTML = optList(L, 'No subject', first && S.card && L.indexOf(S.card.subject) > -1 ? S.card.subject : '');
+    }
+    const was = cat.value; cat.disabled = !canGrade; if (!canGrade) cat.value = '';
+    if (canGrade && gt.length && !S.editId && !S.catTouched && !cat.value) { const hw = gt.find(t => /home\s*work/i.test(t.name)) || gt[0]; cat.value = hw.name; }
+    const t = gt.find(x => x.name === cat.value), pts = $i('a_pts'); pts.disabled = !cat.value;
+    if (!cat.value) pts.value = ''; else if (!pts.value || cat.value !== was) pts.value = t ? t.points : 10;   // points typed in, or as posted, stay
+    tgDraw();
+  }
+  const sameYear = (a, b) => String(a).replace(/\s*(grade|year)$/i, '').toLowerCase() === String(b).replace(/\s*(grade|year)$/i, '').toLowerCase();
+  /* WHERE IT WILL BE MARKED: the chosen class, in the semester of the deadline. When that class has no gradebook in that semester, it says so. */
+  function tgDraw() {
+    const box = $i('a_tg'), cat = $i('a_cat').value, G = S.D && S.D.gb, c = clsOf($i('a_cls').value); if (!box) return; box.className = 'is-tg';
+    if (!G || !cat || !c || !c.subject) { box.hidden = true; return; }
+    box.hidden = false; const dl = ($i('a_dl').value || '').slice(0, 10), t = (G.terms.find(x => x.start && x.end && x.start <= dl && dl <= x.end) || {}).name || G.term;
+    const hit = G.classes.find(x => x.key === c.key && x.subject === c.subject && x.term === t);
+    box.innerHTML = hit ? `<b>It will be marked in</b>${esc(clsLabel(c, true))}, ${esc(t)}`
+      : (box.className = 'is-tg warn', `<b>Nowhere to enter marks yet</b>${esc(clsLabel(c, true))} has no gradebook in ${esc(t || 'the semester of this deadline')}. Choose a deadline in a semester it has, or "Not graded".`);
+  }
+  function newPost() { if (mayPost()) openCard({}); }
+  /* "+ New Assignment" from the Gradebook part: over to Assignments with the form open. editFrom: the same for "Edit Assignment". */
+  function compose(id) {
+    S.sub = 'assign'; const go = () => { draw(); if (id) editPost(id); else newPost(); };
+    if (!S.D) return load(() => loadA(go)); loadA(go);
+  }
+  function editFrom(id) { compose(id); }
+  /* The Gradebook removed or changed something an assignment card shows. */
+  function changed() { if (S.sub === 'assign' && S.D && !mOpen()) loadA(drawAssign); else S.A = null; }
+  function gbChanged() { if (S.sub === 'assign' && S.D && S.A && !mOpen() && !document.querySelector('.modal.show')) drawAssign(); }
+  function editPost(id) { const a = (S.A || []).find(x => x.id === id); if (a && mineA(a)) openCard(a); }
+  function cancelCard() { S.modal.hide(); S.editId = ''; }
+  function post() {
+    const v = k => $i(k).value, sel = v('a_cls'), c = clsOf(sel), err = m => { $i('a_err').textContent = m; $i('a_err').hidden = false; };
+    const a = { id: S.editId, title: v('a_title').trim(), description: v('a_desc'), deadline: v('a_dl'), category: v('a_cat'), points: v('a_pts'), periods: [], campus: '', grade: '', subject: '' };
+    if (!a.title) { err('Give the assignment a title.'); return $i('a_title').focus(); }
+    if (!sel) { err('Choose the class this assignment is for.'); return $i('a_cls').focus(); }
+    if (!a.deadline) { err('Choose a deadline.'); return $i('a_dl').focus(); }
+    if (sel === '=') a.keep = true;
+    else if (sel === '*') { a.campus = v('a_c'); a.grade = v('a_g'); a.subject = v('a_s'); a.category = ''; if (S.D.scoped && !a.campus) { err('Choose the campus.'); return $i('a_c').focus(); } }
+    else if (c) { a.periods = [c.key]; a.campus = c.campus; a.grade = c.grade; a.subject = c.subject || v('a_s'); if (!c.subject) a.category = ''; }
+    else { err('Choose the class this assignment is for.'); return $i('a_cls').focus(); }
+    if (!a.category) a.points = '';
+    $i('a_err').hidden = true;
+    GS().withSuccessHandler(r => {
+      const g = r && r.gb, said = a.id ? 'Update posted' : 'Posted';
+      if (g && g.error) toast(said + ', but its gradebook column could not be made: ' + g.error, true);
+      else if (g && g.graded && !g.columns) toast(said + '. It is not in the gradebook: that class has no gradebook in the semester of the deadline.', true);
+      else toast(said + (g && g.graded ? '. Enter its marks from the card below, or under Gradebook, Marks to Enter.' : '') + (g && g.kept ? ' ' + g.kept + ' column' + (g.kept === 1 ? '' : 's') + ' with marks stayed in the gradebook as a column of its own.' : ''));
+      S.modal.hide(); S.editId = ''; if (window.GBK && GBK.stale) GBK.stale(); loadA(drawAssign);
+    }).withFailureHandler(e => err(e.message)).saveAssignment(a);
+  }
+  function catPick(user) { if (user) S.catTouched = true; const c = $i('a_cat').value, t = ((S.D && S.D.gbTypes) || []).find(x => x.name === c); $i('a_pts').disabled = !c; $i('a_pts').value = c ? (t ? t.points : 10) : ''; tgDraw(); }
+  function marks(id) {
+    if (!window.GBK) return;
+    if (gbHere()) { flush(); S.sub = 'gradebook'; draw(); if (!S.D) load(); }   // the Gradebook is the next part of this page
+    else { const b = (window.TABMAP || {}).gradebook, n = b ? +String(b).replace('b', '') : 0; if (n && window.go) go(n); }
+    GBK.gradeAsg(id);
+  }
+  /* Deleting a post also removes its gradebook column and the marks in it, so the Gradebook's own "are you sure" is used: it says how many. */
+  function delPost(id) {
+    const a = (S.A || []).find(x => x.id === id); if (!a) return;
+    if (window.GBK && GBK.removeAsg && a.gb === 'staff') return GBK.removeAsg(id, a.title, () => loadA(drawAssign));
+    if (confirm('Delete "' + a.title + '"? This cannot be undone.')) GS().withSuccessHandler(() => loadA(drawAssign)).withFailureHandler(e => toast(e.message, true)).deleteAssignment(id);
+  }
+
+  window.ISV = { open: open, warm: warm, setSub: setSub, show: show, clsPick: clsPick, tgDraw: tgDraw, compose: compose, editFrom: editFrom, changed: changed, gbChanged: gbChanged, edit: edit, toOverview: toOverview, addPicked: addPicked, addNew: addNew, delSub: delSub, addBook: addBook, delBook: delBook, setBook: setBook,
+    filter: filter, editPost: editPost, newPost: newPost, cancelCard: cancelCard, post: post, delPost: delPost, catPick: catPick, marks: marks,
+    cell: cell, togglePop: togglePop, toggleCopy: toggleCopy, copyCampus: copyCampus, showCampus: showCampus, showAll: showAll, quickDel: quickDel, dropSubject: dropSubject };
+  document.addEventListener('click', e => { const p = document.getElementById('is_pop'); if (p && !p.hidden && !e.target.closest('#is_pop') && !/Campuses shown/.test(e.target.textContent || '')) p.hidden = true; });
+  setInterval(() => { const pg = $i('subs').closest('div[id^="pg"]'); if (pg && !pg.hidden && !document.hidden && S.sub === 'assign' && S.D && !document.querySelector('.modal.show') && !mOpen() && !(document.activeElement && $i('body').contains(document.activeElement))) loadA(drawAssign); }, 60000);
+})();
+</script>
+<script>JTM.page(JTM.NUM['Islamic Studies'], { open: function () { ISV.open(); }, warm: function () { ISV.warm(); } });</script>

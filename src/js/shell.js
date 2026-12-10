@@ -25,7 +25,18 @@
   const NUM = { 'Campus Status': 1, 'Planner': 2, 'Settings': 3, 'Rosters': 4, 'Academic Coursework': 5, 'Behavior & Conduct': 6, 'Personal Development': 7, 'Islamic Studies': 8,
     'Progress Reports': 9, 'Announcements': 10, 'Resource Center': 11, 'Action Center': 12, 'Roles & Users': 13, 'Gradebook': 14, 'Help Center': 15, 'Alumni': 16, 'Admissions': 17, 'Database': 18 };
   /* The file under /views that holds each page. A page with no file yet shows the Under Maintenance card. */
-  const VIEW = { 4: 'rosters', 13: 'roles', 18: 'database' };
+  const VIEW = { 4: 'rosters', 8: ['islamic', 'attendance'], 13: 'roles', 14: 'gradebook', 18: 'database' };
+  const NEEDS = { 8: [14] };                                            // Islamic Studies shows the Gradebook as one of its parts, so it brings that page's file too
+  /* The Gradebook is a part of Islamic Studies for everyone who has that page; only someone without it gets the Gradebook as a page of its own. */
+  const has = function (me, name) { const t = (me && me.tabs) || {}; return name in t && t[name] !== 'none'; };
+  JTM.gbInside = function (me) { me = me || window.ME; return has(me, 'Islamic Studies') && has(me, 'Gradebook'); };
+  JTM.after = {};
+  JTM.reroute = function (n) {
+    if (n !== NUM['Gradebook'] || !JTM.gbInside()) return n;
+    const to = NUM['Islamic Studies'];
+    if (window.ISV && ISV.show) ISV.show('gradebook'); else JTM.after[to] = function () { if (window.ISV && ISV.show) ISV.show('gradebook'); };
+    return to;
+  };
   const NAME = {}; Object.keys(NUM).forEach(function (k) { NAME[NUM[k]] = k; });
   window.TABMAP = {}; Object.keys(NUM).forEach(function (k) { window.TABMAP[k.toLowerCase()] = 'b' + NUM[k]; });
   JTM.NUM = NUM; JTM.pages = {}; JTM.loaded = {};
@@ -62,15 +73,13 @@
   /* Brings a page's file in, once. The scripts inside it run in the order they are written. */
   function ensureView(n) {
     if (JTM.loaded[n]) return JTM.loaded[n];
-    const pg = $('pg' + n), file = VIEW[n];
-    if (!file) { pg.innerHTML = maintenance(n); return (JTM.loaded[n] = Promise.resolve()); }
+    const pg = $('pg' + n), files = VIEW[n] ? [].concat(VIEW[n]) : null;
+    if (!files) { pg.innerHTML = maintenance(n); return (JTM.loaded[n] = Promise.resolve()); }
     pg.innerHTML = '<div class="skel" aria-label="Loading"><i></i><i></i><i></i></div>';
-    return (JTM.loaded[n] = fetch('/views/' + file + '.html', { credentials: 'same-origin' }).then(function (r) {
-      if (!r.ok) throw new Error('The page could not be loaded (' + r.status + ').');
-      return r.text();
-    }).then(function (html) {
+    const get = function (file) { return fetch('/views/' + file + '.html', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('The page could not be loaded (' + r.status + ').'); return r.text(); }); };
+    return (JTM.loaded[n] = Promise.all([Promise.all(files.map(get)), Promise.all((NEEDS[n] || []).map(ensureView))]).then(function (got) {
       pg.innerHTML = '';
-      pg.appendChild(document.createRange().createContextualFragment(html));
+      got[0].forEach(function (html) { pg.appendChild(document.createRange().createContextualFragment(html)); });
     }).catch(function (e) {
       JTM.loaded[n] = null;
       pg.innerHTML = '<div class="soon-card"><h3 class="serif">This page did not load</h3><div class="mute">' + esc((e && e.message) || 'The page could not be loaded.') + ' Check your internet connection.</div><button type="button" class="btn btn-dark btn-sm mt-3" data-retry>Try Again</button></div>';
@@ -89,7 +98,7 @@
     if (!SEENPG[n]) { SEENPG[n] = 1; pg.classList.add('pg-in'); pg.addEventListener('animationend', function () { pg.classList.remove('pg-in'); }, { once: true }); }   // the page animation plays the first time only
     if (bt && window.navReveal) navReveal(bt);                          // a phone: the strip of pages slides so the open one is in view
     try { sessionStorage.setItem('JTM_PG', String(n)); } catch (e) {}
-    ensureView(n).then(function () { const h = JTM.pages[n]; if (h && h.open && !pg.hidden) h.open(); }, function () {});
+    ensureView(n).then(function () { const q = JTM.after[n]; JTM.after[n] = null; if (q) { try { q(); } catch (e) {} } const h = JTM.pages[n]; if (h && h.open && !pg.hidden) h.open(); }, function () {});
   };
   JTM.current = function () { const a = document.querySelector('.navb.active'); return a ? +String(a.id).replace('b', '') : 0; };
 
@@ -257,7 +266,7 @@
         '<button id="pvExit" type="button" class="btn btn-sm btn-outline-dark ms-auto" onclick="exitPreview()">Exit Preview</button>';
       var main = document.querySelector('.main'); if (main) main.insertBefore(bar, main.firstChild);
     }
-    var gbBtn = document.getElementById('b' + NUM['Gradebook']), gbIn = !!(window.GBK && GBK.inIslamic && GBK.inIslamic(me));
+    var gbBtn = document.getElementById('b' + NUM['Gradebook']), gbIn = JTM.gbInside(me);
     Object.keys(NUM).forEach(function (name) {
       var btn = document.getElementById('b' + NUM[name]); if (!btn) return;
       var off = name === 'Database' ? !me.dev : (me.tabs || {})[name] === 'none' || !(name in (me.tabs || {}));

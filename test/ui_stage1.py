@@ -26,7 +26,7 @@ async def main():
         await portal_open(pg)
         await pg.screenshot(path='/tmp/shots/02-portal.png')
         names = await pg.evaluate("Array.from(document.querySelectorAll('.nav-list .navb')).filter(b=>!b.hidden).map(navName)")
-        ok('the menu has all 17 pages and the Database', len(names) == 18 and names[0] == 'Planner' and names[-1] == 'Database', names)
+        ok('the menu has every page and the Database, with the Gradebook inside Islamic Studies', len(names) == 17 and names[0] == 'Planner' and names[-1] == 'Database' and 'Gradebook' not in names, names)
         heads = await pg.evaluate("Array.from(document.querySelectorAll('.navsec')).filter(b=>!b.hidden).map(b=>b.textContent)")
         ok('in the four groups', heads == ['Overview', 'Students & Staff', 'Programs', 'General'], heads)
         ok('the portal opens on the first page', await pg.evaluate("JTM.current()") == 2)
@@ -35,7 +35,7 @@ async def main():
         ok('the background is drawn by its own worker', await pg.evaluate("new Promise(r => { var n = 0; (function w() { if (window.BGFX || n++ > 40) return r(!!window.BGFX); setTimeout(w, 200); })(); })"))
         # the Database page
         await pg.click('#b18'); await pg.wait_for_selector('.db-grid tbody tr')
-        ok('the Database page opens on the first ordinary table', await pg.inner_text('.db-head h3') == 'campuses', await pg.inner_text('.db-head h3'))
+        ok('the Database page opens on the first ordinary table that holds something', await pg.inner_text('.db-head h3') == 'campuses', await pg.inner_text('.db-head h3'))
         await pg.screenshot(path='/tmp/shots/03-database.png')
         ok('the table list shows every table with its line count', await pg.locator('.db-t').count() >= 13)
         ok('four campuses', await pg.locator('.db-grid tbody tr').count() == 4)
