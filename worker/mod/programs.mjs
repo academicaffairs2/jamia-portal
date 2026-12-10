@@ -143,7 +143,7 @@ async function prgOpen(c, p, campus, kind, session, dateKey) {
     students: all.filter((s) => s.active || got[s.id]).map((s) => { const x = got[s.id]; return { id: s.id, name: s.name, group: s.group, active: !!s.active, status: x ? WORD[x.status] : '', time: x && x.status === 'T' ? x.note : '', reason: x && x.status !== 'T' ? x.note : '' }; }),
     taken: logOut(d), canEdit: r.canEdit && day <= here, future: day > here };
 }
-/** Work other pages add to: what follows a saved sitting. Each: async (c, progKey, campus, day) => ... */
+/** Work other pages add to: what follows a saved sitting. Each: async (c, progKey, campus, day, kind) => ... */
 export const programSaved = [];
 /** x: { kind, session, day, records: [{ id, status, time, reason }] }. A whole-roster kind needs a mark for every active student; a duty kind takes only those picked. */
 async function prgSave(c, p, campus, x) {
@@ -183,7 +183,7 @@ async function prgSave(c, p, campus, x) {
   ];
   if (changes.length) st.push(c.db.st(`INSERT INTO pg_changes (at, day_id, student_id, was, now, by_name) SELECT ?7, ${ID}, value->>'id', value->>'from', value->>'to', ?8 FROM json_each(?1)`, [JSON.stringify(changes)].concat(key, [at, who])));
   await c.db.batch(st);
-  for (const f of programSaved) { try { await f(c, p, campus, day); } catch (e) {} }
+  for (const f of programSaved) { try { await f(c, p, campus, day, slot.kind); } catch (e) {} }
   return { campus: campus, label: slot.label, day: day, overwrite: !!d, total: rows.length, counts: counts, changes: changes.map((m) => ({ name: m.name, from: m.from, to: m.to })), savedAt: at };
 }
 

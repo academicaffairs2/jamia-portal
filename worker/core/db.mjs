@@ -149,6 +149,19 @@ export const MIGRATIONS = [
     `CREATE INDEX requests_from ON requests(from_id)`,
     `CREATE TABLE notice_read (user_id INTEGER NOT NULL, key TEXT NOT NULL, read_at TEXT NOT NULL, PRIMARY KEY (user_id, key))`,
     `CREATE TABLE missed_log (id INTEGER PRIMARY KEY, logged_at TEXT NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, monitor TEXT NOT NULL, day TEXT NOT NULL, UNIQUE (campus, monitor, day))`
+  ] },
+  { v: 7, sql: [
+    // reports and tiers: attendance counted per student per month (kept in step as attendance is saved), exam scores, and adjustments
+    `CREATE TABLE att_roll (kind TEXT NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, ref TEXT NOT NULL DEFAULT '', student_id INTEGER NOT NULL, month TEXT NOT NULL, p INTEGER NOT NULL DEFAULT 0, t INTEGER NOT NULL DEFAULT 0,
+       a INTEGER NOT NULL DEFAULT 0, e INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (kind, ref, student_id, month))`,
+    `CREATE INDEX att_roll_campus ON att_roll(campus, month)`,
+    `CREATE INDEX att_roll_student ON att_roll(student_id)`,
+    `CREATE TABLE exam_scores (year TEXT NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, student_id INTEGER NOT NULL, sem TEXT NOT NULL, cls TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', score REAL NOT NULL, out_of REAL NOT NULL DEFAULT 100,
+       by_name TEXT NOT NULL DEFAULT '', at TEXT NOT NULL DEFAULT '', PRIMARY KEY (year, student_id, sem, cls))`,
+    `CREATE INDEX exam_scores_campus ON exam_scores(campus, year)`,
+    `CREATE TABLE tier_adjust (year TEXT NOT NULL, student_id INTEGER NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, tier INTEGER, ic REAL, ac REAL, pd REAL, bc REAL, note TEXT NOT NULL DEFAULT '', by_name TEXT NOT NULL DEFAULT '',
+       at TEXT NOT NULL DEFAULT '', PRIMARY KEY (year, student_id))`,
+    `CREATE INDEX tier_adjust_campus ON tier_adjust(campus, year)`
   ] }
 ];
 
@@ -204,6 +217,9 @@ export const TABLE_NOTES = {
   requests: { about: 'Action Center: requests sent from one person to another, or to everyone holding a role. to_id 0 means it went to a role.' },
   notice_read: { about: 'Action Center: the reminders and closed requests each person dismissed.', guard: 'system' },
   missed_log: { about: 'Campus Status: attendance that was due, was never entered, and is now more than a month old.', guard: 'log' },
+  att_roll: { about: 'Reports: each student\'s attendance counted month by month (kind isl a class period, ac Academic Coursework, pd a Personal Development kind). Worked out again by the portal whenever attendance is saved, so changing it by hand does not last.', guard: 'system' },
+  exam_scores: { about: 'Reports: final examination scores, one line per student, semester and class.' },
+  tier_adjust: { about: 'Reports: a tier or a score set by the administration for one student for one academic year, with the note saying why.' },
   gb_log: { about: 'Gradebook: every mark that was changed after it was first entered, and every column removed.', guard: 'log' },
   gb_history: { about: 'Gradebook: each student\'s overall result week by week, for the trend line.', guard: 'system' }
 };

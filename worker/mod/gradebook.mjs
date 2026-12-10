@@ -646,4 +646,4 @@ register({
   gbSendNow: { rule: ['Gradebook', 'edit'], run: async (c) => ({ students: 0, classes: 0, at: stamp(c), live: true }) },
   gbRebuild: { rule: ['Gradebook', 'edit'], run: async (c) => { await needSetup(c); return { done: {}, left: [], at: stamp(c), live: true }; } }
 });
-export { allUsers };
+export { allUsers, itemsOf, markOut, cname as className };
