@@ -101,6 +101,7 @@ async def main():
         ok('a student has no Progress Reports page', await ph.locator('#b9').is_hidden())
         await ph.evaluate("RPT.mine()"); await ph.wait_for_selector('#rv_scroll .rv-flow')
         t = await ph.inner_text('#rv_scroll'); ok('My Overview shows his tier, his points and the rules', 'Ali Khan' in t and 'Tier 2, Silver' in t and 'The four programs' in t and 'Tier rules checked' in t and 'Islamic Curriculum' in t, t[:500])
+        await wait(ph, "/Islamic Studies, class by class/.test(document.getElementById('rv_scroll').textContent)"); ok('then fills in with his classes, subjects and the detail', 'Islamic subjects' in await ph.inner_text('#rv_scroll'))
         ok('on a phone the overview fits the screen', await ph.evaluate("document.querySelector('.rv-flow').scrollWidth <= document.getElementById('rv_scroll').clientWidth"))
         await shot(ph, '96-student-overview-phone'); ok('nothing went wrong on the page for the student', not ph.errs, ph.errs[:4])
         # ---- the Principal on a phone: a report reads as one column, and the PDF is still full sheets

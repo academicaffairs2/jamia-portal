@@ -96,7 +96,12 @@ ok('and the report says so', doc.blocks.some((b) => b.t === 'note' && /Excused d
 // the student's own overview
 let me = await ali.call('rpMine');
 ok('a student sees his own tier and four programs, worked out live', me.name === 'Ali Khan' && me.tier.n === 4 && me.gauges.length === 4 && me.gauges[0].pts > 570 && me.tcs === 1172 && me.rules.length === 3 && me.live === true, me);
-ok('staff get nothing from the student\'s overview', (await ph.call('rpMine')) === null && (await dev.call('rpMine')) === null);
+await ph.call('rpAdjustSave', { id: id['Ali Khan'], pd: 170, note: 'A private note for the office.' });
+let md = await ali.call('rpMineDoc');
+ok('opened in full, his overview has what a Principal sees for him: classes, subjects and the four programs', md.title === 'My Overview' && md.blocks[0].kind === 'My Overview' && md.blocks.some((b) => b.t === 'table' && b.title === 'Islamic Studies, class by class') && md.blocks.some((b) => b.t === 'gauges') && md.data.tier.n === 4);
+ok('it says a score was adjusted, but never shows the note written with it', /adjusted by the administration/.test(JSON.stringify(md)) && !/private note/.test(JSON.stringify(md)) && /private note/.test(JSON.stringify(await ph.call('rpReport', 'student', { id: id['Ali Khan'], preset: 'year' }))));
+await ph.call('rpAdjustSave', { id: id['Ali Khan'] });
+ok('staff get nothing from the student\'s overview', (await ph.call('rpMineDoc')) === null && (await ph.call('rpMine')) === null && (await dev.call('rpMine')) === null);
 // the archive
 r = await ph.call('rpArchiveSave', 'student', { id: id['Ali Khan'], preset: 'year' });
 const A1 = r.id; await th.call('rpArchiveSave', 'student', { id: id['Ali Khan'], preset: 'month' }); await ph.call('rpArchiveSave', 'campus', { campus: 'Houston', preset: 'year' });

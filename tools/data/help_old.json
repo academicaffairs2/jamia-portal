@@ -1,0 +1,1622 @@
+[
+{
+"Group": "What's New",
+"Question": "2026-11-22",
+"Answer": "* The Help Center: this guide, a form to report a problem, and My Reports.\n* Assignments and the Gradebook work as one: the assignment form shows where it will be marked, and the Gradebook opens on Marks to Enter.\n* Send to Students Now shows marks to students without waiting for the morning update.\n* Removing an assignment, from either side, asks first and says how many marks go with it.",
+"Tab": "",
+"Hide": "",
+"Who": "",
+"Search Words": "",
+"Edit Only": ""
+},
+{
+"Group": "What's New",
+"Question": "2026-11-21",
+"Answer": "* The Gradebook moved inside Islamic Studies, after Assignments.\n* A teacher posts assignments for the classes they teach.\n* The Gradebook opens faster.",
+"Tab": "",
+"Hide": "",
+"Who": "",
+"Search Words": "",
+"Edit Only": ""
+},
+{
+"Group": "Getting Started",
+"Question": "What is this portal, and what can I do in it?",
+"Answer": "The portal is one place for the daily work of Jamia tul Madinah: attendance, assignments, marks, rosters, announcements, reports and planning.\nWhat you see depends on your role. A student sees their own assignments, marks and attendance. A teacher sees the classes they teach. A Principal sees the campus.\nThe menu on the left (on a phone: the strip at the top) lists every page you have.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "overview about introduction start",
+"Edit Only": ""
+},
+{
+"Group": "Getting Started",
+"Question": "How do I find my way around?",
+"Answer": "* Click a name in the menu to open that page.\n* Some pages have parts along the top. Islamic Studies has **Subjects & Books**, **Attendance**, **Assignments** and **Gradebook**.\n* On a phone, slide the menu strip and the parts strip sideways to see the rest.\nA faded edge on the right of a strip means there is more to the right.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "menu navigation sidebar tabs pages",
+"Edit Only": ""
+},
+{
+"Group": "Getting Started",
+"Question": "Why do I not see a page that someone else has?",
+"Answer": "Each role is given its own pages. If a page is missing from your menu, your role does not include it.\nIf you need it for your work, ask your Principal. They will escalate it and get it added for your role.\nThe Gradebook has no menu entry of its own: it is a part of Islamic Studies, after Assignments.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "missing tab page cannot see hidden permission access",
+"Edit Only": ""
+},
+{
+"Group": "Getting Started",
+"Question": "Can I use the portal on my phone?",
+"Answer": "Yes. Every page works on a phone. Tables turn into lists, and the Gradebook shows one assignment at a time.\nUse the same link and the same sign-in as on a computer.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "mobile phone small screen tablet",
+"Edit Only": ""
+},
+{
+"Group": "Getting Started",
+"Question": "How do I switch between light and dark?",
+"Answer": "* Click the sun or the moon in the card at the top of the menu.\nThe portal remembers your choice.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "dark mode light theme night colors",
+"Edit Only": ""
+},
+{
+"Group": "Getting Started",
+"Question": "Do I have to save my work?",
+"Answer": "Most things save by themselves: marks in the Gradebook, books under Subjects & Books, and attendance when you submit the form.\nForms that open in a box (a new assignment, an announcement, a new person) are saved when you click the dark button at the bottom of the box.\nIf something could not be saved, a red message appears at the bottom of the screen. Do not close the page until it is gone.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "save autosave lost changes",
+"Edit Only": ""
+},
+{
+"Group": "Getting Started",
+"Question": "What do the small grey lines under a title mean?",
+"Answer": "They explain what that part does or what a field expects. When something is unclear, read the grey line first.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "helper text hint explanation",
+"Edit Only": ""
+},
+{
+"Group": "Getting Started",
+"Question": "Some pages say Coming Soon. What does that mean?",
+"Answer": "That page is planned but not built yet. Nothing is wrong with your account.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "coming soon admissions alumni not ready",
+"Edit Only": ""
+},
+{
+"Group": "Getting Started",
+"Question": "First day as a teacher: what should I do?",
+"Answer": "* Sign in and change your password when the portal asks.\n* Open **Islamic Studies**, then **Attendance**, and check that your periods are listed.\n* Open **Gradebook**, then **My Classes**, and check that your subjects are there.\n* Post your first assignment under **Assignments**.\n* Enter its marks under **Gradebook**, **Marks to Enter**.\nIf a period or a subject is missing, tell your Principal. They will escalate it and get you placed on the right period.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "first day new teacher checklist start",
+"Edit Only": "Yes"
+},
+{
+"Group": "Getting Started",
+"Question": "First day as a student: what should I do?",
+"Answer": "* Sign in with the username and password your campus gave you.\n* Open **Islamic Studies**, then **Assignments**, to see what is due.\n* Open **Gradebook** to see your marks.\n* Open **Attendance**, then **My Attendance**, to see your record.\n* Read **Announcements** for news from your campus.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Students",
+"Search Words": "first day new student checklist start",
+"Edit Only": ""
+},
+{
+"Group": "Getting Started",
+"Question": "First day as a Principal: what should I do?",
+"Answer": "* Open **Rosters** and check that every student of your campus is listed, active and in the right year.\n* Ask each teacher to open **Islamic Studies**, then **Assignments**, and check their classes are in the Class list.\n* Anything missing or wrong (a teacher, a period, a subject, an account): escalate it through **Help Center**, **Report a Problem**. It will be taken care of.\n* Open **Campus Status** each morning to see what has not been submitted.",
+"Tab": "",
+"Hide": "",
+"Who": "Principals",
+"Search Words": "first day principal checklist campus setup",
+"Edit Only": ""
+},
+{
+"Group": "Signing In",
+"Question": "How do I sign in?",
+"Answer": "* Open the portal link.\n* Type your **Username** and **Password**.\n* Click **Sign in**.\nClick **SHOW** beside the password to check what you typed.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "login log in username password sign in",
+"Edit Only": ""
+},
+{
+"Group": "Signing In",
+"Question": "I forgot my password. What do I do?",
+"Answer": "The portal cannot email you a password. Ask your campus office or your Principal. They will escalate it, and a new password will be set for you.\nChange it to one only you know the next time you sign in.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "forgot forgotten password reset locked out",
+"Edit Only": ""
+},
+{
+"Group": "Signing In",
+"Question": "How do I change my password?",
+"Answer": "* Open the account menu (the gear button beside your name, top left) and choose **Change my password**. The portal also asks for it at your first sign-in.\n* Type your **Current password**, then the **New password** twice.\n* Click **Change my password**.\nChoose one that you do not use anywhere else, and do not share it.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "change password new password",
+"Edit Only": ""
+},
+{
+"Group": "Signing In",
+"Question": "It says my username or password is wrong.",
+"Answer": "* Check that Caps Lock is off.\n* Click **SHOW** and read the password you typed.\n* Make sure there is no space before or after the username.\nIf it still fails, ask your campus office or your Principal. They will escalate it, and a new password will be set for you.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "wrong password incorrect cannot sign in login failed",
+"Edit Only": ""
+},
+{
+"Group": "Signing In",
+"Question": "How do I sign out?",
+"Answer": "* Open the account menu (the gear button beside your name, top left) and choose **Sign out**.\nAlways sign out on a shared computer. Anyone who uses it after you would otherwise see your pages.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "logout log out sign out shared computer",
+"Edit Only": ""
+},
+{
+"Group": "Signing In",
+"Question": "The page asks me to sign in again while I am working.",
+"Answer": "A sign-in lasts 6 hours. It also ends after 60 minutes in which you do nothing: no typing, clicking, tapping or scrolling. Two minutes before, a message appears; click **Stay Signed In** to carry on.\nIt ends early too if your password or your role was changed.\nSign in again. Marks already typed in the Gradebook were saved as you typed them.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "signed out session expired timeout sign in again",
+"Edit Only": ""
+},
+{
+"Group": "Signing In",
+"Question": "Can two people use the same account?",
+"Answer": "No. Every mark, post and change is recorded with the name of the account that made it. Each person needs their own account.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "share account shared login two people",
+"Edit Only": ""
+},
+{
+"Group": "Signing In",
+"Question": "I signed in but the page is empty or keeps loading.",
+"Answer": "* Wait ten seconds. The first opening of the day is the slowest.\n* Reload the page.\n* Try another browser, or a private window.\nIf it stays empty, send a report from **Help Center**, **Report a Problem**, and say which page.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "blank empty white loading stuck spinner",
+"Edit Only": ""
+},
+{
+"Group": "Common Problems",
+"Question": "The portal is slow. What can I do?",
+"Answer": "* The first page after signing in is the slowest. Pages you open afterwards are loaded in the background and open faster.\n* A weak connection is the most common cause. Try another network.\n* Close other portal windows. Several open at once slow each other down.\nIf one page is always slow, report it and name the page, so it can be measured.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "slow lag loading takes long speed",
+"Edit Only": ""
+},
+{
+"Group": "Common Problems",
+"Question": "I see a red message at the bottom of the screen.",
+"Answer": "The red message says what went wrong, in plain words. Read it first: it usually says what to do.\nIf you do not understand it, copy the words into a report under **Report a Problem**.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "error red message toast failed",
+"Edit Only": ""
+},
+{
+"Group": "Common Problems",
+"Question": "I changed something but I still see the old information.",
+"Answer": "* Click **Refresh** on that page if it has one.\n* Reload the whole page.\nSome figures are worked out on a schedule. Student marks pages update once a day, or when a teacher clicks **Send to Students Now**.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "old stale not updated refresh outdated",
+"Edit Only": ""
+},
+{
+"Group": "Common Problems",
+"Question": "It says I can only view this page, not change it.",
+"Answer": "Your role may look at that page but not change it. That is set on purpose.\nIf changing it is part of your work, ask your Principal. They will escalate it and get it taken care of.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "view only read only cannot change edit permission",
+"Edit Only": ""
+},
+{
+"Group": "Common Problems",
+"Question": "It says I am previewing and cannot make changes.",
+"Answer": "* Click **Exit preview** in the yellow bar at the top of the page.\nYou opened the portal as another role or person to see what they see. Nothing can be changed during a preview.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "Staff who preview roles",
+"Search Words": "preview previewing readonly stop",
+"Edit Only": ""
+},
+{
+"Group": "Common Problems",
+"Question": "A button does nothing when I click it.",
+"Answer": "* Wait a moment. A dark button turns pale while it is working.\n* Look for a red message at the bottom of the screen.\n* Reload the page and try once more.\nIf it still does nothing, report it and name the page and the button.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "button not working nothing happens click stuck",
+"Edit Only": ""
+},
+{
+"Group": "Common Problems",
+"Question": "Something looks wrong on my phone.",
+"Answer": "* Turn the phone upright.\n* Reload the page.\n* If text is cut off, send a report and say which phone and which page.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "phone layout cut off overlapping small",
+"Edit Only": ""
+},
+{
+"Group": "Common Problems",
+"Question": "I made a mistake. Can it be undone?",
+"Answer": "In the Gradebook, click **Undo** above the marks to take back your last change. **Change History** shows every earlier value.\nA post or an assignment can be edited or deleted by the person who posted it.\nFor anything else, ask your Principal. They will escalate it and get it taken care of. Most changes are recorded with who made them and when.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "undo mistake wrong revert history",
+"Edit Only": ""
+},
+{
+"Group": "Common Problems",
+"Question": "Who do I ask when I am stuck?",
+"Answer": "Search this guide first. Then ask your teacher or your Principal. If it is not something they can change, they will escalate it and get it taken care of.\nFor a fault in the portal itself, use **Report a Problem**. It goes to the portal team by email, and the reply appears under **My Reports**.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "contact help support who ask",
+"Edit Only": ""
+},
+{
+"Group": "Common Problems",
+"Question": "How do I tell other people something, or share it with them?",
+"Answer": "Choose the way that fits:\n**An announcement**: news for a campus, for everyone or only for the students of certain years, plus any staff you name. It shows under **Announcements**, and on their **Planner** on the days it runs.\n**A shared event**: something on a date, such as a meeting or an exam day. Turn on **Share this** on a Planner event and tick who should see it.\n**A request in the Action Center**: one person needs to do something, and you want to follow it until it is done.\n**An assignment**: work for one class. Its students see it under **Islamic Studies**, **Assignments**.\n**Report a Problem**: about the portal itself. It reaches the portal team by email.",
+"Tab": "",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "share tell inform notify send message announce event others everyone staff students",
+"Edit Only": ""
+},
+{
+"Group": "Common Problems",
+"Question": "Is my information private?",
+"Answer": "A student sees only their own marks and attendance. A teacher sees the classes they teach. A Principal sees their campus.\nDo not share your password, and sign out on shared computers.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "privacy private who can see data",
+"Edit Only": ""
+},
+{
+"Group": "Subjects & Books",
+"Question": "Where do I see which subjects and books each year studies?",
+"Answer": "* Open **Islamic Studies**. The first part is **Subjects & Books**.\n* Choose a campus and a year.\nEach subject is listed with its books. A student sees their own year.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "curriculum subjects books syllabus kitab",
+"Edit Only": ""
+},
+{
+"Group": "Subjects & Books",
+"Question": "How do I add a subject or a book for a year?",
+"Answer": "* Open **Islamic Studies**, **Subjects & Books**, and choose the campus and the year.\n* Add a subject from the list, or type a new one.\n* Add each book under its subject.\nChanges save by themselves.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Staff who may change Islamic Studies",
+"Search Words": "add subject add book curriculum edit kitab",
+"Edit Only": "Yes"
+},
+{
+"Group": "Subjects & Books",
+"Question": "A subject is missing from the list when I post an assignment or set up the gradebook.",
+"Answer": "The subject list comes from **Subjects & Books**, and the subject of each class from the teaching grid. If a subject is missing from your class, ask your Principal. They will escalate it and get it added.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "subject missing not on list add subject",
+"Edit Only": ""
+},
+{
+"Group": "Class Attendance",
+"Question": "How do I take attendance for my period?",
+"Answer": "* Open **Islamic Studies**, then **Attendance**.\n* Open **Submit Attendance** and choose your period.\n* Mark each student and submit the form.\n**Today** shows which periods have been submitted and which are still waiting.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "attendance take submit period absent present late",
+"Edit Only": ""
+},
+{
+"Group": "Class Attendance",
+"Question": "I do not see my period under Attendance.",
+"Answer": "The page shows the periods you are placed on. If it says no periods are assigned to you yet, ask your Principal. They will escalate it and get you placed on your periods.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "period missing no periods assigned attendance",
+"Edit Only": ""
+},
+{
+"Group": "Class Attendance",
+"Question": "The attendance form will not load.",
+"Answer": "* Click **Reload form**.\n* If it stays blank, click **Open in a new tab**.\nMake sure you are signed in to the right Google account in that browser.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "attendance form blank not loading reload",
+"Edit Only": ""
+},
+{
+"Group": "Class Attendance",
+"Question": "I submitted attendance with a mistake. How do I correct it?",
+"Answer": "Open the same period again under **Submit Attendance** and submit it again with the right marks.\nIf you are unsure whether the correction replaced the first one, open the sheet under **Sheets** and check that day.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "attendance mistake correct fix resubmit wrong",
+"Edit Only": ""
+},
+{
+"Group": "Class Attendance",
+"Question": "Where do I see past attendance?",
+"Answer": "* Open **Islamic Studies**, **Attendance**, **Sheets** for the current sheets.\n* Open **Archive** for copies of earlier months.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "attendance history past sheet archive old records",
+"Edit Only": ""
+},
+{
+"Group": "Class Attendance",
+"Question": "How does a student see their own attendance?",
+"Answer": "* Open **Islamic Studies**, then **Attendance**.\n* Open **My Attendance**.\nIf a day is marked wrongly, tell the teacher of that period.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Students",
+"Search Words": "my attendance absent record student",
+"Edit Only": ""
+},
+{
+"Group": "Class Attendance",
+"Question": "What does Needs Attention mean on the Attendance page?",
+"Answer": "It lists periods whose attendance sheet has a problem, with the reason beside each one. Fix the reason shown, or report it if you do not understand it.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Principals and above",
+"Search Words": "needs attention problem period setup",
+"Edit Only": ""
+},
+{
+"Group": "Assignments",
+"Question": "How do I post an assignment?",
+"Answer": "* Open **Islamic Studies**, then **Assignments**.\n* Click **+ New assignment**.\n* Type the title and a description if needed.\n* Choose the **Class**: the subject, year and period. The list shows only the classes you teach.\n* Choose the deadline, and what it counts as in the Gradebook.\n* Click **Post assignment**.\nStudents of that year see it at once. An assignment is for one class: for another class, post it again.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "post assignment new homework create set task",
+"Edit Only": "Yes"
+},
+{
+"Group": "Assignments",
+"Question": "What does Counts in the Gradebook as mean?",
+"Answer": "**Points** is what the assignment is marked out of.\nIt decides which kind of mark the assignment is: Homework, Quizzes, Projects, Exams or Participation. Each kind carries its own share of the final result.\nChoose **Not graded** for a notice or a reminder that needs no mark.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "counts gradebook category homework quiz exam project type graded",
+"Edit Only": "Yes"
+},
+{
+"Group": "Assignments",
+"Question": "I posted a notice and it got a gradebook column. Why?",
+"Answer": "A new post with a subject starts as Homework. For a notice, choose **Not graded** before posting.\nTo fix one already posted: click **Edit**, choose **Not graded**, and post it again. Its empty column is removed.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "not graded notice column unwanted homework default",
+"Edit Only": "Yes"
+},
+{
+"Group": "Assignments",
+"Question": "What does the Class list show on the assignment form?",
+"Answer": "Each class you teach, once per subject: for example **Hadith, Dora tul Hadith, 3rd Period**. When one year has the same subject in several periods, the period tells them apart.\nThe box under it, **It will be marked in**, names the class and the semester whose gradebook gets the column.\nIf a class shows **No subject yet**, the Gradebook has no subject for that period: you can post a notice for it, not a graded assignment.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "class list period subject marked in where gradebook which class",
+"Edit Only": "Yes"
+},
+{
+"Group": "Assignments",
+"Question": "It says Nowhere to enter marks yet.",
+"Answer": "* Check the deadline is in the right semester.\n* If it is, ask your Principal. They will escalate it and get the subject added to your class for that semester.\nThe class you chose has no gradebook in the semester of the deadline.\nYou can still post it as **Not graded** in the meantime.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "nowhere to enter marks no class not in gradebook",
+"Edit Only": "Yes"
+},
+{
+"Group": "Assignments",
+"Question": "A card says Not in the gradebook.",
+"Answer": "The assignment was posted as graded, but no class matched it, so there is nowhere to enter marks.\nAsk your Principal: they will escalate it and get the subject added to the class. Then click **Edit** on the card and post it again.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "not in the gradebook card warning no column",
+"Edit Only": "Yes"
+},
+{
+"Group": "Assignments",
+"Question": "Why do I only see some classes and assignments?",
+"Answer": "A teacher sees and posts for the classes they teach: the periods you are placed on in the teaching grid. Notices posted for your whole year or campus show too.\nIf a class is missing, ask your Principal. They will escalate it and get you placed on that period.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "only some classes limited my classes cannot choose year missing class",
+"Edit Only": "Yes"
+},
+{
+"Group": "Assignments",
+"Question": "I do not see Assignments or the Gradebook under Islamic Studies.",
+"Answer": "They show once you teach a class. You have not been placed on a period yet. Ask your Principal: they will escalate it and get it taken care of.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "not on teaching grid cannot post no class assignments missing gradebook missing",
+"Edit Only": "Yes"
+},
+{
+"Group": "Assignments",
+"Question": "How do I see the assignments of one class?",
+"Answer": "* Open **Islamic Studies**, then **Assignments**.\n* Choose the class in the list above the cards. Only that class's assignments show.\nChoose **All my classes** (or **All classes**) to see everything again. **+ New assignment** starts with the class you chose.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "one class filter class list assignments for my class choose class",
+"Edit Only": "Yes"
+},
+{
+"Group": "Assignments",
+"Question": "How do I change an assignment after posting it?",
+"Answer": "* Open **Islamic Studies**, **Assignments**.\n* Click **Edit** on the card, change what is needed, and post it again.\nIts gradebook column follows: the title, the points and the due date change, and marks already entered stay.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "edit change assignment deadline title points update",
+"Edit Only": "Yes"
+},
+{
+"Group": "Assignments",
+"Question": "How do I delete an assignment?",
+"Answer": "* Click **Delete** on the card, or **Remove** on its column in the Gradebook. Both do the same thing.\n* Read the question that appears. It says how many marks will be deleted with it.\n* Click **Remove Assignment**.\nThe post, its column and its marks are removed together. This cannot be undone.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "delete remove assignment post",
+"Edit Only": "Yes"
+},
+{
+"Group": "Assignments",
+"Question": "Why can I not edit or delete an assignment I can see?",
+"Answer": "It is a notice your Principal posted for the whole year or campus. You can change only the posts of your own classes.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "cannot edit delete another teacher assignment no buttons",
+"Edit Only": ""
+},
+{
+"Group": "Assignments",
+"Question": "How does a student see what is due?",
+"Answer": "* Open **Islamic Studies**, then **Assignments**.\nEach card shows the subject and the deadline. One that is past its deadline is marked.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Students",
+"Search Words": "due homework assignments student deadline what to do",
+"Edit Only": ""
+},
+{
+"Group": "Assignments",
+"Question": "Can I post one assignment for several classes?",
+"Answer": "No. An assignment is for one class, so each class is marked on its own. Post it again for the next class.\nPrincipals and above can also choose **A whole year or campus (not graded)** for a notice to everyone in a year or campus.\nAn older post that was made for several classes shows **As posted** in the Class list; editing it keeps it where it was.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "several classes all campuses all years many two periods",
+"Edit Only": "Yes"
+},
+{
+"Group": "Gradebook: Entering Marks",
+"Question": "How do I enter marks for an assignment?",
+"Answer": "* Open **Islamic Studies**, then **Gradebook**. It opens on **Marks to Enter**.\n* Find the assignment and click **Enter Marks**.\n* Type a mark for each student and press Enter to move to the next.\nEvery mark saves by itself. You can also click **Enter Marks** on the assignment's card under Assignments.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "enter marks grades assignment grading score",
+"Edit Only": "Yes"
+},
+{
+"Group": "Gradebook: Entering Marks",
+"Question": "Can I enter marks before the due date, or after it?",
+"Answer": "Yes. An assignment can be marked at any time. The due date only decides where it stands on the list.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "before due date after late early marks",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Entering Marks",
+"Question": "What is Marks to Enter?",
+"Answer": "**To mark** is what still has students without a mark. **Fully marked** is the rest.\nIt lists every assignment and every other column of your classes, oldest due date first, with how many students are marked.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "marks to enter list to mark progress",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Entering Marks",
+"Question": "What do E, A and M mean?",
+"Answer": "**E** is excused: it does not count for or against the student.\n**A** is absent: it does not count either, and is shown as absent.\n**M** is missing: the work was not handed in, and it counts as zero unless the set-up says otherwise.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "excused absent missing letters E A M",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Entering Marks",
+"Question": "How do I write a comment for a student on a mark?",
+"Answer": "* In the list of students, click the pencil beside the mark. In the grid, click the mark and then **Comment**.\n* Type the comment and save it.\nThe student sees it beside that mark.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "comment note feedback student mark",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Entering Marks",
+"Question": "How do I give the whole class the same mark?",
+"Answer": "* Open the column and click **Set All**.\n* Type the mark and confirm.\nYou can then change individual students.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "set all same mark everyone fill class",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Entering Marks",
+"Question": "How do I record participation or a quiz I gave in class?",
+"Answer": "* Open **Gradebook**, **My Classes**, and open the class.\n* Click **+ Add Column**, give it a title, choose the kind (Participation, Quizzes...) and the points, and click **Add Column**.\n* Type the marks in the new column.\nNo assignment needs to be posted for these. A class has no empty columns in advance: only what was posted or added.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "participation class quiz no assignment add column empty columns",
+"Edit Only": "Yes"
+},
+{
+"Group": "Gradebook: Entering Marks",
+"Question": "What is the difference between One at a Time and All Columns?",
+"Answer": "**One at a Time** shows one assignment as a list of students. It is the easiest way to mark one piece of work.\n**All Columns** shows the whole class as a grid, one column per piece of work. It is best for looking across a semester.\n**Class Overview** shows results without the boxes.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "one at a time all columns grid view switch",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Entering Marks",
+"Question": "I typed a mark and it turned red, or it was refused.",
+"Answer": "A mark must be a number from zero up to the points of that column, or one of E, A, M.\nIf the work is out of more than the column allows, change the points first: on the assignment for an assignment, or under **Change Column** for any other column.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "mark refused red invalid too high out of",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Entering Marks",
+"Question": "How do I know my marks were saved?",
+"Answer": "The line above the marks says **Every mark saves by itself**. While a mark is on its way it says so, and it turns red with **Not saved** if it failed.\nIf it says Not saved, check your connection and type the mark again.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "saved saving marks lost not saved",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Entering Marks",
+"Question": "How do I take back a mark I typed by mistake?",
+"Answer": "* Click **Undo** above the marks for your last change.\n* Or clear the box and type the right mark.\n**Change History** lists every mark that was changed or cleared and every comment that was changed, with who and when. A first mark typed into an empty box is not a change, so it is not listed.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "undo wrong mark mistake revert",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Entering Marks",
+"Question": "How do I add another column, rename one, or change its points?",
+"Answer": "* To add: click **+ Add Column** above the marks, or the **+** beside a kind of mark that already has columns.\n* To rename or change the points or the date: click the column's name, or **Change Column**.\nA column that is an assignment is changed on the assignment itself.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "add column rename points change column",
+"Edit Only": "Yes"
+},
+{
+"Group": "Gradebook: Entering Marks",
+"Question": "How do I remove a column?",
+"Answer": "* Open the column and click **Remove**, or click its name and then **Remove Column**.\n* Read the question. It says how many marks will be deleted with it.\nIf the column is an assignment, the assignment is removed with it.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "remove delete column marks",
+"Edit Only": "Yes"
+},
+{
+"Group": "Gradebook: Results and Publishing",
+"Question": "When do students see their marks?",
+"Answer": "Students see published marks after the daily update, early each morning.\nTo show them at once, open the class and click **Send to Students Now** under the marks. It updates every subject of that year.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "publish students see marks when visible release",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Results and Publishing",
+"Question": "What do Published and Hidden mean on a column?",
+"Answer": "A **Published** column and its marks are shown to students. A **Hidden** one is kept from them and left out of the result they see.\nClick the button to switch. Columns are published unless you hide them.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "published hidden hide column students cannot see",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Results and Publishing",
+"Question": "A student says a mark is not showing.",
+"Answer": "* Check the column says **Published**.\n* Check the mark is saved: open the class and look at the student's box.\n* Click **Send to Students Now**, or wait for the next daily update.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "student cannot see mark not showing missing published",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Results and Publishing",
+"Question": "How is the final result worked out?",
+"Answer": "Each kind of mark has a share of the result, for example Homework 15 and Exams 40. Inside one kind, the marks are added up against the points available.\nExcused, absent and unmarked work is not counted. Missing work counts as 0 points, or is not counted.\nA kind with no marks yet is not counted (the other kinds share its share), or counts as 0%.\nBoth choices, the shares and the pass mark are set under **Settings**, **Gradebook**.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "result calculated percent weight share final grade average",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Results and Publishing",
+"Question": "Why is a student's result different from what I expected?",
+"Answer": "* Open the class and choose **All Columns** to see every mark.\n* Look for **M** marks: unless the set-up says otherwise, each counts as zero.\n* Look for a column with the wrong points.\n* Remember that an exam weighs more than a homework.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "result wrong unexpected percent different low",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Results and Publishing",
+"Question": "What does the number still to mark mean?",
+"Answer": "It counts boxes that are empty in columns whose due date has passed. Click it to jump to the next one.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "still to mark blank unmarked past due",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Results and Publishing",
+"Question": "It says the semester is locked.",
+"Answer": "A locked semester can be read but not changed by teachers. It is locked when results are final.\nIf a mark must be corrected, ask your Principal. They will escalate it and get it taken care of.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "locked semester cannot change view marks only",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Results and Publishing",
+"Question": "How do I see how one student is doing in every subject?",
+"Answer": "* Open a class and click the student's name.\nTheir page lists each subject with its result, the marks behind it and the teacher's comments.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "student overview all subjects progress report one student",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Results and Publishing",
+"Question": "How do I see how a whole class or campus is doing?",
+"Answer": "* **Class Overview**, inside a class, shows each student's result and the class average.\n* **Campus Overview**, for those whose role covers a campus, compares the classes.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "class overview campus overview averages struggling",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Results and Publishing",
+"Question": "How do I move between Semester 1 and Semester 2?",
+"Answer": "* Click the semester's name at the top of **Marks to Enter** or **My Classes**.\nAn assignment goes into the semester its deadline falls in.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "semester term switch second semester",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Results and Publishing",
+"Question": "My class is not in the Gradebook.",
+"Answer": "A gradebook class is a subject placed on a period of the teaching grid. If yours is missing, the subject has not been placed on your period for this semester. Ask your Principal. They will escalate it and get it taken care of.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "class missing no class subject not listed gradebook empty",
+"Edit Only": ""
+},
+{
+"Group": "For Students",
+"Question": "Where do I see my marks?",
+"Answer": "* Open **Islamic Studies**, then **Gradebook**.\nYou see your result so far, then each subject with its marks.\nAfter the daily update (early each morning, or when your teacher clicks **Send to Students Now**), a graded assignment's card under **Assignments** also shows your mark and your teacher's comment.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Students",
+"Search Words": "my marks grades results student see",
+"Edit Only": ""
+},
+{
+"Group": "For Students",
+"Question": "My mark is not there yet.",
+"Answer": "Marks appear after your teacher has entered them and the daily update has run, early each morning.\nIf it is still missing a day later, ask the teacher of that subject.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Students",
+"Search Words": "mark missing not showing waiting student",
+"Edit Only": ""
+},
+{
+"Group": "For Students",
+"Question": "I think a mark is wrong.",
+"Answer": "Speak to the teacher of that subject, respectfully and with the work in hand. Only the teacher can change a mark.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Students",
+"Search Words": "wrong mark mistake dispute correct student",
+"Edit Only": ""
+},
+{
+"Group": "For Students",
+"Question": "What does Missing mean beside my work?",
+"Answer": "The work was not handed in. It usually counts as zero until your teacher records a mark. Hand it in and speak to your teacher.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Students",
+"Search Words": "missing zero not handed in student",
+"Edit Only": ""
+},
+{
+"Group": "For Students",
+"Question": "What do Excused and Absent mean beside my work?",
+"Answer": "Neither counts against you. The work is left out of your result.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Students",
+"Search Words": "excused absent student does not count",
+"Edit Only": ""
+},
+{
+"Group": "For Students",
+"Question": "What is the pass mark?",
+"Answer": "It is shown at the top of your marks page. A subject below it is shown in red, so you know where to put your effort.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Students",
+"Search Words": "pass mark fail percent student",
+"Edit Only": ""
+},
+{
+"Group": "For Students",
+"Question": "Where do I see my teacher's comment?",
+"Answer": "Under **Gradebook**, open the subject: a comment shows beside the mark it belongs to.\nAfter the daily update it also shows on that assignment's card under **Assignments**.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Students",
+"Search Words": "comment feedback teacher note student",
+"Edit Only": ""
+},
+{
+"Group": "Rosters",
+"Question": "Where is the list of students?",
+"Answer": "* Open **Rosters**.\n* Choose the campus and the year.\nTick **Show inactive** to include students who have left.",
+"Tab": "Rosters",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "roster student list names class list",
+"Edit Only": ""
+},
+{
+"Group": "Rosters",
+"Question": "How do I add a student or correct a name or a year?",
+"Answer": "* Open **Rosters**.\n* Click **Add student**, or **Edit** beside the student.\n* Type the name, choose the year, and click **Save**.\nA student on a roster gets a portal account by themselves. To let them sign in, set their password under **Roles & Users**..",
+"Tab": "Rosters",
+"Hide": "",
+"Who": "Staff who may change Rosters",
+"Search Words": "add student edit name grade year correct",
+"Edit Only": "Yes"
+},
+{
+"Group": "Rosters",
+"Question": "A student has left. How do I take them off the lists?",
+"Answer": "Mark the student inactive. Do not delete them: their attendance and marks are kept, and they stop appearing on the lists.",
+"Tab": "Rosters",
+"Hide": "",
+"Who": "Staff who may change Rosters",
+"Search Words": "left withdrawn remove student inactive",
+"Edit Only": "Yes"
+},
+{
+"Group": "Rosters",
+"Question": "A student is missing from my attendance or my gradebook.",
+"Answer": "The lists follow the roster. Check under **Rosters** that the student is active and in the right year. If not, ask your Principal. They will escalate it and get it corrected.",
+"Tab": "Rosters",
+"Hide": "",
+"Who": "Teachers",
+"Search Words": "student missing not on list attendance gradebook",
+"Edit Only": ""
+},
+{
+"Group": "Roles & Users",
+"Question": "How do I add a new teacher or staff member?",
+"Answer": "* Open **Roles & Users** and click **+ New person**.\n* Type their email and name, tick their role, and click **Save user**.\n* Click **Password** beside them, set a **Username** and a **New password**, and click **Save**.\nThen place a teacher on their periods under **Teaching Grid**.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "add user new teacher staff account create",
+"Edit Only": "Yes"
+},
+{
+"Group": "Roles & Users",
+"Question": "How do I give a student a sign-in?",
+"Answer": "* Open **Roles & Users** and choose **Students**.\n* Click **Password** beside the student, set a **Username** and a **New password**, and click **Save**.\n* To check their year, click **Edit**: it is under **Student Details**.\nA student who is not on a roster yet: click **+ New person**, tick their campus's Student role, choose the programme and the year, leave **Add them to the roster** ticked, and click **Save user**. Leave the username blank to make one from the name.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "student login username password create sign in",
+"Edit Only": "Yes"
+},
+{
+"Group": "Roles & Users",
+"Question": "How do I reset someone's password?",
+"Answer": "* Open **Roles & Users** and click **Password** beside the person.\n* Type a **New password** and click **Save**.\nTell them in person, and ask them to change it when they sign in.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "reset password forgot set new password",
+"Edit Only": "Yes"
+},
+{
+"Group": "Roles & Users",
+"Question": "How do I change what a role can see?",
+"Answer": "* Open **Roles & Users** and open the role.\n* For each page choose none, view or edit, and click **Save access**.\nView lets a role look. Edit lets it change things. None removes the page from their menu.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "role permissions tab access view edit none",
+"Edit Only": "Yes"
+},
+{
+"Group": "Roles & Users",
+"Question": "How do I limit one person to fewer pages than their role?",
+"Answer": "* Click **Edit** beside the person and tick **Limit this person to certain tabs only**.\n* Tick the pages they should keep, and click **Save user**.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "limit one person tabs restrict",
+"Edit Only": "Yes"
+},
+{
+"Group": "Roles & Users",
+"Question": "How do I see the portal as another role sees it?",
+"Answer": "* Open **Roles & Users** and choose a person, or a role, to preview.\n* Look around. Nothing can be changed during a preview.\n* Click **Exit preview** in the yellow bar when you are done.\nYou can preview only people and roles below your own.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "preview as role see what student sees test",
+"Edit Only": "Yes"
+},
+{
+"Group": "Roles & Users",
+"Question": "How do I put a teacher on a period?",
+"Answer": "* Open **Roles & Users**, then **Teaching Grid**.\n* Choose the campus.\n* Click the square for that year and period, and choose the teacher.\nThe teacher then sees that period under Attendance and its classes in the Gradebook.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "teaching grid assign teacher period square",
+"Edit Only": "Yes"
+},
+{
+"Group": "Roles & Users",
+"Question": "How do I put a subject on a period, so it has a gradebook?",
+"Answer": "* Open **Roles & Users**, then **Teaching Grid**.\n* On the square of that year and period, click **+ subject** and choose the subject and the semester.\nThat makes the gradebook class. Assignments for that subject and year can then be marked.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "subject on grid add subject period gradebook class create",
+"Edit Only": "Yes"
+},
+{
+"Group": "Roles & Users",
+"Question": "A teacher left or changed periods. What do I do?",
+"Answer": "* On the **Teaching Grid**, put the new teacher on the square and take the old one off.\n* If the teacher has left, make their entry inactive under **Roles & Users**.\nThe marks stay with the class, not with the teacher.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "teacher left replace change period reassign",
+"Edit Only": "Yes"
+},
+{
+"Group": "Roles & Users",
+"Question": "What is the difference between a role's level, campus and data scope?",
+"Answer": "**Level** places the role in the order of authority. **Campus** limits it to one campus. **Data scope** decides whether a person sees everyone's records or only their own, as a student does.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "level campus data scope role meaning",
+"Edit Only": "Yes"
+},
+{
+"Group": "Planner",
+"Question": "How do I add an event or a task?",
+"Answer": "* Open **Planner**.\n* Click **Add task** for a to-do, or click a day to add an event.\n* Type the title, choose a category and the times, and click **Save event**.",
+"Tab": "Planner",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "planner calendar event task add to-do schedule",
+"Edit Only": "Yes"
+},
+{
+"Group": "Planner",
+"Question": "How do I make an event repeat?",
+"Answer": "* Open the event and choose under **Repeat**.\n* **Every week**: tick the days it happens, such as Mon and Wed.\n* **Every month**: tick the dates on the month shown, or **First day** and **Last day**.\n* **Every few weeks, months or years**: for example every 2 weeks, every 3 months, or the first Friday of each month.\n* Under **Stops**, choose Never, a last date, or a number of times.\nWhen you later change a repeating event, the portal asks whether you mean **Only this occurrence** or the **Entire series**.",
+"Tab": "Planner",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "repeat recurring weekly daily monthly event",
+"Edit Only": "Yes"
+},
+{
+"Group": "Planner",
+"Question": "How do I change or delete an event?",
+"Answer": "* Click the event, then **Edit**.\n* Change it and click **Save event**, or click **Delete**.",
+"Tab": "Planner",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "edit delete event change time move",
+"Edit Only": "Yes"
+},
+{
+"Group": "Planner",
+"Question": "How do I share an event with other people?",
+"Answer": "* Click a day to add an event, or open an event and click **Edit**.\n* Turn on **Share this**.\n* Tick who should see it. **Everyone I reach** ticks every role; a button such as **All Teachers** ticks or clears a whole group.\n* Click **Save event**.\nIt appears on their Planners too, with **Shared by** and your name. You can share with your own rank and the ranks below it, at your own campuses.\nIf nobody is ticked, it stays on your Planner alone.",
+"Tab": "Planner",
+"Hide": "",
+"Who": "Principals and above",
+"Search Words": "share event others planner staff teachers students audience everyone campus who sees",
+"Edit Only": "Yes"
+},
+{
+"Group": "Planner",
+"Question": "How do I change who sees a shared event, or stop sharing it?",
+"Answer": "* Open the event and click **Edit**.\n* Tick or untick roles under **Share this**, or turn **Share this** off to keep it on your Planner only.\n* Click **Save event**.\nOnly the person who shared it, or someone in a higher role, can change or delete it.",
+"Tab": "Planner",
+"Hide": "",
+"Who": "Principals and above",
+"Search Words": "unshare stop sharing change audience who sees shared event remove people",
+"Edit Only": "Yes"
+},
+{
+"Group": "Planner",
+"Question": "An event someone shared is on my Planner. Can I change it?",
+"Answer": "It shows **Shared by** and their name. Only they, or someone in a higher role, can change or delete it. If something in it is wrong, tell them.",
+"Tab": "Planner",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "shared by someone else cannot change edit shared event my planner",
+"Edit Only": ""
+},
+{
+"Group": "Planner",
+"Question": "There is no Share this switch on my events.",
+"Answer": "Sharing events is part of some roles only, Principals and above. To tell people about something on a date, post an **Announcement** if your role can.\nIf sharing events should be part of your work, ask your Principal. They will escalate it and get it taken care of.",
+"Tab": "Planner",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "share switch missing cannot share event others",
+"Edit Only": ""
+},
+{
+"Group": "Planner",
+"Question": "What are Now and Up next?",
+"Answer": "They show what is on your plan at this moment and what follows it, so the day can be read at a glance. **Today** brings the calendar back to the current day.",
+"Tab": "Planner",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "now up next today current",
+"Edit Only": ""
+},
+{
+"Group": "Planner",
+"Question": "What are categories, and how do I change their colors?",
+"Answer": "A category groups events and gives them a color. They are listed under **Settings**. Change them there and click **Save categories**.",
+"Tab": "Planner",
+"Hide": "",
+"Who": "Staff who may change Settings",
+"Search Words": "categories colors planner labels",
+"Edit Only": "Yes"
+},
+{
+"Group": "Planner",
+"Question": "What is the daily digest email?",
+"Answer": "An email each morning that lists what was missed yesterday, what is overdue today and your open to-dos. It is sent to the people set up for it under **Settings**.",
+"Tab": "Planner",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "daily digest email missed overdue to-dos morning",
+"Edit Only": ""
+},
+{
+"Group": "Action Center",
+"Question": "What is the Action Center for?",
+"Answer": "It is for asking a colleague to do something and following it until it is done, so that requests do not get lost in messages.",
+"Tab": "Action Center",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "action center requests tasks ask someone",
+"Edit Only": ""
+},
+{
+"Group": "Action Center",
+"Question": "How do I send a request to someone?",
+"Answer": "* Open **Action Center** and click **+ New request**.\n* Choose who it goes to and the priority.\n* Type a title and the details, and click **Send request**.",
+"Tab": "Action Center",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "new request send ask assign priority",
+"Edit Only": "Yes"
+},
+{
+"Group": "Action Center",
+"Question": "How do I answer a request sent to me?",
+"Answer": "* Open **Action Center** and open the request.\n* Click **Reply**, type your answer and save.\n* Click **Dismiss** when it needs nothing more from you.",
+"Tab": "Action Center",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "reply answer request respond done dismiss",
+"Edit Only": ""
+},
+{
+"Group": "Campus Status",
+"Question": "What does Campus Status show?",
+"Answer": "**Submitted** means it was done. **Late** means it was done after its deadline. **Missing** means it has not been done.\nIt shows, for each campus, whether each daily duty has been done today, such as an attendance sheet being filled in.\nA sheet that starts a new tab each month is followed by itself: each check reads the tab of the current month.\nThe line at the top says when the status was last checked.",
+"Tab": "Campus Status",
+"Hide": "",
+"Who": "Principals and above",
+"Search Words": "campus status checks submitted missing late monitor",
+"Edit Only": ""
+},
+{
+"Group": "Campus Status",
+"Question": "Something shows Missing, but it was done.",
+"Answer": "* Click **Refresh** and wait for the status to update.\n* Check that it was entered in the right sheet and for today's date.\nIf it still shows Missing, report it with the campus and the name of the check.",
+"Tab": "Campus Status",
+"Hide": "",
+"Who": "Principals and above",
+"Search Words": "missing wrong submitted not detected status",
+"Edit Only": ""
+},
+{
+"Group": "Campus Status",
+"Question": "Who gets the alert emails, and when?",
+"Answer": "Each check has an alert address and a deadline. When the deadline passes with nothing submitted, an email goes to that address. If it is still missing later, a second email goes to the escalation address.\nBoth are set in the settings sheet.",
+"Tab": "Campus Status",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "alert email late missing who receives escalate",
+"Edit Only": ""
+},
+{
+"Group": "Announcements",
+"Question": "How do I post an announcement?",
+"Answer": "* Open **Announcements** and click **+ New announcement**.\n* Type the title and the message.\n* Tick the **Campuses** and **Grades** it is for. **All grades** reaches everyone at the campus. Chosen grades reach only those students.\n* To show it to particular staff too, tick them under **Also show to**.\n* If you like, choose the days it runs under **Run on these days**, and a **Deadline**.\n* Click **Post announcement**.\nThe box **Who sees it** says exactly who will get it. It shows under **Announcements**, and on the **Planner** of those people on each day it runs. A deadline adds a **Due** entry on that day.",
+"Tab": "Announcements",
+"Hide": "",
+"Who": "Staff who may post",
+"Search Words": "announcement post notice news create share campus grades days run planner",
+"Edit Only": "Yes"
+},
+{
+"Group": "Announcements",
+"Question": "Who sees my announcement?",
+"Answer": "**All grades**: everyone at the campuses you ticked, at your rank and the ranks below you, staff and students.\n**Chosen grades**: only the students of those grades. Staff, and anyone above you, see it only if you tick them under **Also show to**.\nYou always see your own. A campus role posts to its own campus only.",
+"Tab": "Announcements",
+"Hide": "",
+"Who": "Staff who may post",
+"Search Words": "who sees announcement reach audience campuses grades students staff share",
+"Edit Only": ""
+},
+{
+"Group": "Announcements",
+"Question": "Does an announcement go on the Planner?",
+"Answer": "Yes, by itself: on each day you choose under **Run on these days**, plus a **Due** entry on the deadline day. You do not need to share it again as an event.\nEditing or deleting the announcement changes those Planner entries too, so change them only from **Announcements**.",
+"Tab": "Announcements",
+"Hide": "",
+"Who": "Staff who may post",
+"Search Words": "announcement planner calendar show days share event",
+"Edit Only": ""
+},
+{
+"Group": "Announcements",
+"Question": "How do I change or remove an announcement?",
+"Answer": "Click **Edit** or **Delete** on the announcement. The person who posted it, and those above them, can do this.",
+"Tab": "Announcements",
+"Hide": "",
+"Who": "Staff who may post",
+"Search Words": "edit delete announcement remove",
+"Edit Only": "Yes"
+},
+{
+"Group": "Announcements",
+"Question": "I cannot see an announcement that others can see.",
+"Answer": "An announcement is shown only to the people it was posted for, and only on the days it runs. One for certain grades is for those students: staff see it only when the poster added them under **Also show to**. Ask the person who posted it to add you.",
+"Tab": "Announcements",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "announcement missing not showing cannot see",
+"Edit Only": ""
+},
+{
+"Group": "Progress Reports",
+"Question": "How do I fill in a progress report?",
+"Answer": "* Open **Progress Reports**, then **Report Form**.\n* Fill in the form for the student and submit it.\nIf the form does not load, click **Reload form** or **Open in a new tab**.",
+"Tab": "Progress Reports",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "progress report form fill submit student report",
+"Edit Only": ""
+},
+{
+"Group": "Progress Reports",
+"Question": "Where are earlier progress reports kept?",
+"Answer": "* Open **Progress Reports**, then **Archive**.\n* Click **View**, **Download** or **Print** beside the report.",
+"Tab": "Progress Reports",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "archive old reports past download print",
+"Edit Only": ""
+},
+{
+"Group": "Resource Center",
+"Question": "Where do I find forms, handbooks and other files?",
+"Answer": "* Open **Resource Center**.\n* Sort by name, newest or largest.\n* Click **View** to read a file in the portal, or **Download** to keep a copy.\nDocuments, slides and PDFs open page by page. Spreadsheets open as tables, one tab per sheet.",
+"Tab": "Resource Center",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "files documents resources download handbook forms",
+"Edit Only": ""
+},
+{
+"Group": "Resource Center",
+"Question": "How do I add a file to the Resource Center?",
+"Answer": "The page shows what is in the portal's Resource folder in Google Drive. The owner adds files to that folder in Drive, and they appear after **Refresh**.\nNobody else needs the folder shared with them: everyone opens the files through the portal.",
+"Tab": "Resource Center",
+"Hide": "",
+"Who": "Staff who manage the folder",
+"Search Words": "add upload file resource",
+"Edit Only": ""
+},
+{
+"Group": "Academic Coursework, Personal Development, Behavior & Conduct",
+"Question": "How do I use the form on these pages?",
+"Answer": "* Open the page from the menu.\n* Fill in the form shown and submit it.\n* If it is blank, click **Reload form**, then **Open in a new tab**.\n**This month** and **Last month** show what has been entered.",
+"Tab": "",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "academic coursework personal development behavior conduct form submit",
+"Edit Only": ""
+},
+{
+"Group": "Academic Coursework, Personal Development, Behavior & Conduct",
+"Question": "The form says View only.",
+"Answer": "Your role may look at that page but not submit to it. If submitting is part of your work, ask your Principal. They will escalate it and get it taken care of.",
+"Tab": "",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "view only form cannot submit read only",
+"Edit Only": ""
+},
+{
+"Group": "Academic Coursework, Personal Development, Behavior & Conduct",
+"Question": "How do I mark a day off, so it is not counted as missing?",
+"Answer": "* On the page, find **Days off** and click **Add day off**.\n* Choose the date and save.",
+"Tab": "",
+"Hide": "",
+"Who": "Principals and above",
+"Search Words": "day off holiday days off no school",
+"Edit Only": ""
+},
+{
+"Group": "Settings",
+"Question": "How do I set up the Gradebook: semesters, kinds of mark and the pass mark?",
+"Answer": "* Open **Settings** and find the **Gradebook** card.\n* Set each semester's start and end, and tick the current one.\n* Set the share of each kind of mark. They must total 100.\n* Set the points a new column starts with, and the pass mark.\n* Click **Save Gradebook Set-up**.",
+"Tab": "Settings",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "gradebook setup semesters weights percent pass mark types",
+"Edit Only": "Yes"
+},
+{
+"Group": "Settings",
+"Question": "How do I lock or unlock a semester?",
+"Answer": "On the **Gradebook** card under **Settings**, tick or untick **Locked** beside the semester and save. Teachers cannot change marks in a locked semester.",
+"Tab": "Settings",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "lock unlock semester final results",
+"Edit Only": "Yes"
+},
+{
+"Group": "Settings",
+"Question": "How do I change the order of the menu, or its groups?",
+"Answer": "The row **Menu Order** in the settings sheet lists the groups and their pages. Groups are separated by a semicolon, and each group is a label, a colon and its pages. A page left out is added at the end, so none can disappear.",
+"Tab": "Settings",
+"Hide": "",
+"Who": "The owner",
+"Search Words": "menu order sidebar groups rearrange",
+"Edit Only": "Yes"
+},
+{
+"Group": "Settings",
+"Question": "How do I change the portal's title?",
+"Answer": "Change **Dashboard Title** under **Settings** and click **Save settings**.",
+"Tab": "Settings",
+"Hide": "",
+"Who": "The owner",
+"Search Words": "title name dashboard rename portal",
+"Edit Only": "Yes"
+},
+{
+"Group": "Settings",
+"Question": "Where do Help Center reports go?",
+"Answer": "To the address in the settings row **Help Email**. If that row is empty, they go to the portal's main account. Each one is also kept in the **Help Reports** tab of the settings sheet.",
+"Tab": "Settings",
+"Hide": "",
+"Who": "The owner",
+"Search Words": "help email reports address where",
+"Edit Only": ""
+},
+{
+"Group": "Settings",
+"Question": "Where is the settings sheet?",
+"Answer": "Click **Open settings sheet** under **Settings**. Most of what the portal does is controlled from its tabs, without touching the code.",
+"Tab": "Settings",
+"Hide": "",
+"Who": "The owner",
+"Search Words": "settings sheet spreadsheet open workbook",
+"Edit Only": ""
+},
+{
+"Group": "Help Center",
+"Question": "How do I report a problem or ask for something new?",
+"Answer": "* Open **Help Center**, then **Report a Problem**.\n* Say what it is, which page, and what happened.\n* Click **Send Report**.\nIt goes to the portal team by email. Follow it under **My Reports**, where the status and the reply appear.",
+"Tab": "Help Center",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "report problem bug issue request idea feedback",
+"Edit Only": ""
+},
+{
+"Group": "Help Center",
+"Question": "Someone asked me for a change I cannot make. How do I escalate it?",
+"Answer": "* Open **Help Center**, then **Report a Problem**.\n* Choose **Request or idea**, pick the page, and say exactly what is needed: who, which campus, year and period.\n* Click **Send Report**.\nIt goes to the portal team by email and will be taken care of. Follow it under **My Reports**.\nTeachers, students and staff bring these to you: a teacher missing from a period, a subject missing from a class, a new account, a forgotten password, a page their role needs.",
+"Tab": "Help Center",
+"Hide": "",
+"Who": "Principals and above",
+"Search Words": "escalate cannot do teacher period subject password new user account access missing",
+"Edit Only": ""
+},
+{
+"Group": "Help Center",
+"Question": "What makes a report easy to fix?",
+"Answer": "Say what you clicked, what you saw and what you expected, in that order. Name the page, the class and the assignment. Copy any red message word for word.",
+"Tab": "Help Center",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "good report details steps describe",
+"Edit Only": ""
+},
+{
+"Group": "Help Center",
+"Question": "What should I not put in a report?",
+"Answer": "Never a password. And the form is about the portal itself: a concern about a person goes to your Principal.",
+"Tab": "Help Center",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "password private complaint person",
+"Edit Only": ""
+},
+{
+"Group": "Help Center",
+"Question": "How does the owner add or change guide entries?",
+"Answer": "* Open the settings sheet, then the **Help** tab. Every entry of this guide is one row there.\n* Change the Question or the Answer to change an entry. Add a row to add one; type Yes in **Hide** to hide one without deleting it.\n* In **Answer**, put each line on its own line in the cell (Ctrl+Enter). A line starting with * becomes a step: numbered in the guide, a bullet under What's New. **Two stars** around words make them bold.\n* **Group** is the heading it sits under. **Tab** is the page it is about: only people who have that page see it. **Edit Only**: Yes when it is only for people who may change that page. **Who** is the label shown. **Search Words** help it be found.\n* Group **What's New**: Question is the date, Answer is what changed. Group **Who to Ask**: Question is the campus, Answer the person.\nChanges show the next time the Help Center is opened, within five minutes at most.\nThe rows are shown in the order of the sheet.",
+"Tab": "Help Center",
+"Hide": "",
+"Who": "The owner",
+"Search Words": "add entry edit guide own questions help tab hide change wording",
+"Edit Only": "Yes"
+},
+{
+"Group": "Help Center",
+"Question": "How does the owner answer a report inside the portal?",
+"Answer": "In the settings sheet, open the **Help Reports** tab. Type a Status (for example In progress, or Done) and a Reply on that report's row. The sender sees both under **My Reports**.\nReplying to the email answers them directly instead.",
+"Tab": "Help Center",
+"Hide": "",
+"Who": "The owner",
+"Search Words": "reply status report answer help reports tab",
+"Edit Only": "Yes"
+},
+{
+"Group": "Rosters",
+"Question": "I corrected a name in the roster sheet, but attendance still shows the old one.",
+"Answer": "Change names and years on the portal's **Rosters** page (or under **Roles & Users** for a student's account), not by typing in the roster sheet.\nA change made in the portal reaches the student's account, every attendance sheet of the campus and the Gradebook. Typing in the sheet changes that one sheet only.\nIf you cannot change Rosters, ask your Principal. They will escalate it and get it taken care of.",
+"Tab": "Rosters",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "name changed roster sheet attendance old name not updated rename spelling year",
+"Edit Only": ""
+},
+{
+"Group": "Rosters",
+"Question": "Two students of a campus have the same name. What happens when I rename one?",
+"Answer": "Only the student you edited is changed. The portal finds their rows by name and year, so the other student keeps their name and their account.\nA sheet with no year column cannot tell them apart, so it is left alone. The message after saving names those sheets: change them by hand.\nIf they also share the same year, no attendance sheet is changed at all, and the message says so.",
+"Tab": "Rosters",
+"Hide": "",
+"Who": "Staff who may change Rosters",
+"Search Words": "same name two students duplicate twin rename both",
+"Edit Only": "Yes"
+},
+{
+"Group": "Roles & Users",
+"Question": "Can a student's email be changed?",
+"Answer": "Yes, under **Roles & Users**. Their sign-in, settings, requests, Help reports and Gradebook marks move to the new address, so they stay one student.\nIf marks were already entered under the new address, the two lines are joined into one, and no mark or comment is lost.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "change email student address marks duplicate twice new address",
+"Edit Only": "Yes"
+},
+{
+"Group": "Settings",
+"Question": "How do I add a holiday for every campus?",
+"Answer": "* Open **Settings**, then the **Holidays** card.\n* Choose the start date, an end date if it lasts more than one day, the campus (or All campuses) and the holiday's name.\n* Click **Add Holiday**.\nIt is copied into each campus's Academic Coursework, Behavior & Conduct and Personal Development sheets, so their own counts skip it. Remove it in the same card and it goes from every sheet. Days off typed into those sheets by hand are never touched.",
+"Tab": "Settings",
+"Hide": "",
+"Who": "Supervisors and above",
+"Search Words": "holiday holidays day off break eid vacation no school",
+"Edit Only": ""
+},
+{
+"Group": "Academic Coursework, Personal Development, Behavior & Conduct",
+"Question": "A day off says it comes from the portal. Why can't I remove it here?",
+"Answer": "Holidays are kept in one list in the portal and copied into every campus sheet. Remove it under **Settings**, **Holidays**, and it goes from every sheet at once. If you cannot open Settings, ask your Principal. They will escalate it and get it taken care of.",
+"Tab": "",
+"Hide": "",
+"Who": "Principals and above",
+"Search Words": "holiday day off from the portal remove",
+"Edit Only": ""
+},
+{
+"Group": "Getting Started",
+"Question": "I have more than one role. Which one am I using?",
+"Answer": "You work in one role at a time. When you sign in, the portal opens in your highest role.\n* To switch, choose another role in the box under your name, top left. On a phone, open the account menu (the gear button) and choose under **Work as**.\nThe page opens again in that role: the menu, the pages and what you may change are that role's.",
+"Tab": "",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "role roles switch two roles several roles work as",
+"Edit Only": ""
+},
+{
+"Group": "Help Center",
+"Question": "Can I delete a report I sent?",
+"Answer": "* Open **Help Center**, then **My Reports**.\n* Click **Delete** on the report and confirm.\nIt is removed from your list and from the reports list. The email already sent is not recalled.",
+"Tab": "Help Center",
+"Hide": "",
+"Who": "Everyone",
+"Search Words": "delete remove report my reports",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Results and Publishing",
+"Question": "What does Needs Attention show in Class Overview?",
+"Answer": "* **Below pass**: the result from every mark so far is under the pass mark.\n* **Falling**: the last three marks average 15 points or more under the earlier ones (from five marks on).\n* **Missing**: two or more pieces of work are marked M.\n* **Recovering**: below pass overall, but the last three marks are 15 points or more above the earlier ones. Listed last.\nOne low mark on its own does not put a student on the list. Point at a label to see why it is there.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "needs attention struggling at risk falling below pass recovering",
+"Edit Only": ""
+},
+{
+"Group": "Settings",
+"Question": "How is the settings workbook archived?",
+"Answer": "By itself: at the start of each month a dated copy goes into the folder in **Workbook Archive Folder**. Change how often under **Auto Archive** on the **Settings** tab of the settings workbook: Monthly, Weekly or Off.\n* For a copy right now, tick **Archive Now** on the same tab.\n**Last Archive** shows when the last copy was made and its link, or why it could not be made. The copies leave out the sign-in details.",
+"Tab": "",
+"Hide": "",
+"Who": "The owner",
+"Search Words": "archive backup copy save workbook settings sheet",
+"Edit Only": ""
+},
+{
+"Group": "Gradebook: Results and Publishing",
+"Question": "Where are the marks kept?",
+"Answer": "Each campus has a gradebook workbook for the year in the **Gradebook files** folder in Drive.\n* Each period has its own tab, such as **1st Year - 2nd Period**, with every subject of that period.\n* Row 1 is the title of each assignment or item, row 2 its subject and semester, row 3 its ID. The marks are below.\n* The **Log** tab lists every mark that was changed or cleared, and every column that was removed.\nMarks are entered in the portal, not in the workbook.",
+"Tab": "Gradebook",
+"Hide": "",
+"Who": "Principals and above",
+"Search Words": "where marks kept saved stored workbook drive sheet period tab id log",
+"Edit Only": ""
+},
+{
+"Group": "Progress Reports",
+"Question": "How do I generate a report for a campus, a year, a class or a student?",
+"Answer": "Open **Progress Reports** and choose **Generate Reports**. Pick the dates at the top (This Month, Last 3 Months, This Semester, Full Year or Custom Dates), then press **Campus Report**, or choose a year, a class period or a student from the lists; the report opens as soon as you choose. **Download PDF** saves it. A Teacher sees their own classes and students, with Islamic Studies only. A Principal sees the whole campus with all four programs. Hifz students are left out unless **Include Hifz students** is ticked, which shows only to those who oversee Hifz. Attendance follows the dates you picked; points and tiers are always for the academic year so far. If something you expect is missing, ask your Principal. They will escalate it and get it taken care of.",
+"Tab": "Progress Reports",
+"Hide": "",
+"Who": "Teachers and above",
+"Search Words": "report generate pdf download campus year class period student dates month semester custom",
+"Edit Only": ""
+},
+{
+"Group": "Progress Reports",
+"Question": "How are the points and the tier worked out?",
+"Answer": "There are 1,200 points: Islamic Curriculum 600, Academic Coursework 360, Personal Development 180 and Behavior & Conduct 60. Each is worked out from what was entered and scaled to its full points. Islamic Curriculum comes from the final examination scores (the average of the semesters entered). Academic Coursework is the average of the monthly evaluations. Personal Development is six areas of 30 points, by the share attended; Tardy counts as attended, Excused is left out, and an area with nothing entered gives full points. Conduct is the average of each area times its weight in the conduct sheet. 1,100 is Diamond, 900 Gold, 600 Silver and 240 Bronze. A final examination below 40% in any one Islamic subject means no tier, and the report names the subject. Any Islamic subject below 60%, or attendance below 90% in any class period, holds a student at Bronze. Hifz students have reports without a tier. Tiers start again each academic year.",
+"Tab": "Progress Reports",
+"Hide": "",
+"Who": "Teachers and above",
+"Search Words": "tier points composite score diamond gold silver bronze rule 60 90 attendance 1200 how calculated",
+"Edit Only": ""
+},
+{
+"Group": "Progress Reports",
+"Question": "Where do I enter the final examination scores?",
+"Answer": "Open **Progress Reports**, **Generate Reports**, and press **Exam Scores** on your campus. Choose the year and the semester. There is one column for each class of that year on the teaching grid, shown by its period name, so a subject taught in two periods has two columns. Type each student's score, set what each class is out of, and press **Save Scores**. Leave a box empty when there is no score. A student whose tier or score has been adjusted is locked here until the adjustment is removed. The 600 Islamic Curriculum points are worked out from these by themselves: when both semesters are entered the average of the two is used, and when one is entered, that one alone. Until a student has scores, their tier shows as pending.",
+"Tab": "Progress Reports",
+"Hide": "",
+"Who": "Teachers and above",
+"Search Words": "exam scores final examination enter semester subject out of islamic curriculum 600 pending",
+"Edit Only": ""
+},
+{
+"Group": "Progress Reports",
+"Question": "How do I give an exception, or adjust a student's tier or score?",
+"Answer": "Open **Progress Reports**, **Generate Reports**, and press **Tiers and Adjustments** on your campus. Each student shows what the sheets work out and, when it has been adjusted, the adjusted figure beside it. Students held at Bronze by the 90% attendance rule are marked **Needs exception**. Press **Adjust** on a student, choose the tier or type a score, write a short note saying why, and press **Save Adjustment**. Only that student's line updates; the rest of the page stays as it is. Leave a box empty to keep what the sheets work out. The student sees that the tier or score was adjusted, but not the note. **Remove Adjustment** puts everything back and unlocks the student in Exam Scores. **Update Tiers Now** reads the campus sheets again at once, without waiting for the weekly update. Adjustments belong to one academic year.",
+"Tab": "Progress Reports",
+"Hide": "",
+"Who": "Principals and above",
+"Search Words": "exception adjust tier score override attendance rule bronze note remove",
+"Edit Only": ""
+},
+{
+"Group": "For Students",
+"Question": "What is the tier shown under my name, and what is My Overview?",
+"Answer": "The card at the top of the menu shows the tier you stand at for this academic year. Press it to open **My Overview**: your composite score out of 1,200, your points in the four programs, the tier rules, your attendance class by class and any work marked Missing. It is updated once a week, and at once when your exam scores are entered or the administration adjusts something. If a tier or score was changed by the administration it says Adjusted. If something looks wrong, ask your Principal. They will escalate it and get it taken care of.",
+"Tab": "",
+"Hide": "",
+"Who": "Students",
+"Search Words": "tier my overview score points bronze silver gold diamond adjusted card",
+"Edit Only": ""
+},
+{
+"Group": "Roles & Users",
+"Question": "Two periods teach the same subject. How do I tell them apart?",
+"Answer": "Give the period a name. Open **Roles & Users**, then **Teaching Grid**, and press **+ name** in the period's square (press the name itself to change it later). Type the name, the book for example, and press **Save Name**. It is one name for the period, whatever subjects are in it, in both semesters, and it is shown in place of the subject in attendance, lists, reports, the Exam Scores columns and the gradebook workbook. A period with two subjects shows each class as the name followed by its subject. Two periods of the same year cannot share a name. Leave it empty to show the subject.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "",
+"Edit Only": ""
+},
+{
+"Group": "Roles & Users",
+"Question": "I chose the wrong subject for a period. How do I fix it?",
+"Answer": "Open **Roles & Users**, then **Teaching Grid**. Press the subject in its square, choose the right one from the list and press **Change Subject**. Nothing is typed, so it cannot be misspelled, and the class keeps its marks. If the right subject is not in the list, add it under **Islamic Studies**, **Subjects & Books** first.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "",
+"Edit Only": ""
+},
+{
+"Group": "Subjects & Books",
+"Question": "How do I copy the subjects and books of one campus to another?",
+"Answer": "Open **Islamic Studies**, **Subjects & Books**, and press **Copy From Another Campus**. Choose the campus to copy from and the campus to copy to, then press **Copy Subjects and Books**. Every year is copied. A subject the other campus already has is left exactly as it is; only what is missing is added, and nothing is removed. The button shows for those who look after more than one campus.",
+"Tab": "Islamic Studies",
+"Hide": "",
+"Who": "Supervisors and above",
+"Search Words": "",
+"Edit Only": ""
+},
+{
+"Group": "Roles & Users",
+"Question": "How do I copy the teaching grid's subjects from one campus to another?",
+"Answer": "Open **Roles & Users**, **Teaching Grid**, and choose the campus you want to fill. Pick the semester, press **Copy Subjects From Another Campus**, choose the campus to copy from and press **Copy Subjects**. Each subject goes into the same year and period. A subject already in a square is left as it is and nothing is removed; a period this campus does not have is skipped. A period name comes along where this campus's period has none.",
+"Tab": "Roles & Users",
+"Hide": "",
+"Who": "The owner and those given this",
+"Search Words": "",
+"Edit Only": ""
+},
+{
+"Group": "Academic Coursework, Personal Development, Behavior & Conduct",
+"Question": "How do I see an earlier month on a program page?",
+"Answer": "Open the page (**Academic Coursework**, **Personal Development** or **Behavior & Conduct**) and choose the month from the list before the tabs. That month's entries are shown under the tabs' usual names. Every month of the year stays in the sheet, each in its own tab, so nothing has to be looked up in an archive folder.",
+"Tab": "",
+"Hide": "",
+"Who": "Staff",
+"Search Words": "month last month previous earlier october september archive old attendance tabs",
+"Edit Only": ""
+},
+{
+"Group": "Academic Coursework, Personal Development, Behavior & Conduct",
+"Question": "Do I still archive the sheet and clear it at the end of the month?",
+"Answer": "No. Personal Development and Behavior & Conduct each make a new tab for every month by themselves and hide the earlier months. Nothing is cleared any more. **Save Backup Copy** only saves a copy in the archive folder, so do not delete anything after pressing it. If a month was cleared before this change, open the sheet itself and choose **Bring Back Archived Months** from its menu. It adds only what is missing and can be run again safely.",
+"Tab": "",
+"Hide": "",
+"Who": "Principals and above",
+"Search Words": "archive clear delete end of month backup copy bring back archived months new month",
+"Edit Only": ""
+}
+]

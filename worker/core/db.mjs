@@ -190,6 +190,16 @@ export const MIGRATIONS = [
        link TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', ready INTEGER NOT NULL DEFAULT 0, added_by TEXT NOT NULL DEFAULT '' COLLATE NOCASE, added_name TEXT NOT NULL DEFAULT '', added_at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '')`,
     `CREATE INDEX res_items_folder ON res_items(folder_id)`,
     `CREATE TABLE res_parts (item_id INTEGER NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (item_id, n))`
+  ] },
+  { v: 11, sql: [
+    // the Help Center: the guide, one line per entry, and the reports people send
+    `CREATE TABLE help_entries (id INTEGER PRIMARY KEY, grp TEXT NOT NULL DEFAULT 'More', question TEXT NOT NULL, answer TEXT NOT NULL DEFAULT '', tab TEXT NOT NULL DEFAULT '', who TEXT NOT NULL DEFAULT '', keys TEXT NOT NULL DEFAULT '',
+       edit_only INTEGER NOT NULL DEFAULT 0, hide INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0)`,
+    `CREATE TABLE help_reports (id TEXT PRIMARY KEY, at TEXT NOT NULL, email TEXT NOT NULL COLLATE NOCASE, name TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT '', campus TEXT NOT NULL DEFAULT '', type TEXT NOT NULL DEFAULT 'Other', tab TEXT NOT NULL DEFAULT '',
+       what TEXT NOT NULL, expected TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT '', last_error TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'New', reply TEXT NOT NULL DEFAULT '', replied_by TEXT NOT NULL DEFAULT '', replied_at TEXT NOT NULL DEFAULT '',
+       seen INTEGER NOT NULL DEFAULT 1)`,
+    `CREATE INDEX help_reports_email ON help_reports(email)`,
+    `CREATE INDEX help_reports_status ON help_reports(status)`
   ] }
 ];
 
@@ -251,6 +261,8 @@ export const TABLE_NOTES = {
   year_close: { about: 'The close of each academic year: who started it, which steps are finished, when it ended.', guard: 'system' },
   year_records: { about: 'Each Jamia student\'s final points and tier for a closed academic year, kept for good.' },
   year_roster_before: { about: 'The roster as it stood just before a close moved it: each student\'s year and what the close did with him.' },
+  help_entries: { about: 'Help Center: the guide. One line per entry. answer: a line starting with * is a step, **words** are bold. tab: the page it is about. edit_only 1: only those who may change that page. hide 1: not shown. Groups "What\'s New" (question = date) and "Who to Ask" (question = campus) are special.' },
+  help_reports: { about: 'Help Center: the problems and requests people send, with the status and reply the Developer gives.' },
   res_folders: { about: 'Resource Center: the folders. parent_id 0 is the top.' },
   res_items: { about: 'Resource Center: each file or link, and who added it. The bytes of a file are in res_parts.' },
   res_parts: { about: 'Resource Center: the bytes of each file, in parts. Sealed: it is read only through the Resource Center.', guard: 'secret' },

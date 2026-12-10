@@ -7,10 +7,11 @@
  */
 import { fail, addDays } from '../core/util.mjs';
 import { register } from '../core/api.mjs';
+import { whoIs } from '../core/roles.mjs';
 import { sameGrade, gradeOrd, today } from '../core/school.mjs';
 import { HOL_PROGS, daysOff } from './settings.mjs';
 import { gbPeriods, gbCfg, gbClasses, stamp } from './gradebook.mjs';
-import { PROGS, slotsOf, dueOn, progCampuses } from './programs.mjs';
+import { PROGS, slotsOf, dueOn, progCampuses, selfStudent } from './programs.mjs';
 import { classDays } from './attendance.mjs';
 import { rpWho, rpCampusOk, rpStudents, rpCtx, rpGradebook, rpScore, rpConduct, rpEval, yearSpan, nice, r1, pctTxt, yrOf, RP_PD, RP_MONTHS, lastOf, offLine, periodLabel } from './reports.mjs';
 import { yearMonths } from './evals.mjs';
@@ -163,7 +164,8 @@ function peopleRows(people) {
 }
 
 /* ------------------------------------------------------------------ the reports */
-/** A student. mode: 'full' (Principal and above), 'islamic' (a teacher: Islamic Studies only, and only their own periods). */
+/** A student. mode: 'full' (Principal and above), 'islamic' (a teacher: Islamic Studies only, and only their own periods), 'own' (the student himself:
+ *  everything a Principal sees, except what was worked out before an adjustment and the note written with it). */
 function studentDoc(st, ctx, range, mode, keys, w) {
   const sc = rpScore(st, ctx), from = range.from, to = range.to, blocks = [], pg = (ctx.gb.pages[st.sid] || []), full = mode !== 'islamic', t = sc.tier;
   const h = hero('Student Report', st.name, ctx.campus + ' Campus, ' + st.year, range, ctx);
@@ -184,7 +186,7 @@ function studentDoc(st, ctx, range, mode, keys, w) {
   const tut = ctx.inRange('ac', '', st.sid), cr = rpConduct(ctx, st.sid, from, to), ev = rpEval(ctx, st.sid, from, to);
   if (full) {
     if (t.kind !== 'hifz') blocks.push({ t: 'scale', tcs: Math.round(sc.tcs), tier: t.n, kind: t.kind, next: t.next || '', why: t.why, adjusted: t.kind === 'adjusted' || !!(sc.adj && sc.adj.parts.length > 0),
-      note: sc.adj ? (t.kind === 'adjusted' ? (t.was ? 'Worked out from what was entered: ' + t.was + '.' : '') : 'A score was adjusted by the administration' + (sc.adj.at ? ' on ' + nice(sc.adj.at.slice(0, 10)) : '') + '.') + (sc.adj.note ? ' Note: ' + sc.adj.note : '') : '' });
+      note: sc.adj ? (t.kind === 'adjusted' ? (mode === 'full' && t.was ? 'Worked out from what was entered: ' + t.was + '.' : '') : 'A score was adjusted by the administration' + (sc.adj.at ? ' on ' + nice(sc.adj.at.slice(0, 10)) : '') + '.') + (mode === 'full' && sc.adj.note ? ' Note: ' + sc.adj.note : '') : '' });
     const adjd = (k) => !!(sc.adj && sc.adj.parts.indexOf(k) > -1), g = [];
     if (!st.hifz) g.push({ name: 'Islamic Curriculum', pts: sc.ic, max: 600, note: sc.ic === null ? 'Scores not entered yet' : sc.isl.src + (sc.isl.sems > 1 ? ', average of ' + sc.isl.sems + ' semesters' : ''), adjusted: adjd('ic') });
     g.push({ name: 'Academic Coursework', pts: sc.ac, max: 360, note: sc.evals.n ? sc.evals.n + (sc.evals.n === 1 ? ' monthly evaluation entered' : ' monthly evaluations entered') : 'No evaluation entered yet', adjusted: adjd('ac') });
@@ -356,6 +358,18 @@ async function rpReport(c, kind, q) {
 }
 
 
+/** A student's own overview in full: the same document a Principal sees for him, for the year so far, without the adjustment note. */
+async function rpMineDoc(c) {
+  const me = await whoIs(c); if ((me.isOwner && !me.previewing) || me.rowScope !== 'own' || !me.email) return null;
+  const s = await selfStudent(c, me); if (!s) return null;
+  const st = (await rpStudents(c, s.campus, true, s.id))[0]; if (!st) return null;
+  const ctx = await rpCtx(c, s.campus, { student: s.id }), range = presets(ctx)[3]; await ctx.setRange(range); await rpGradebook(ctx);
+  const doc = studentDoc(st, ctx, range, 'own', null, { name: 'the portal' });
+  doc.blocks[0].kind = 'My Overview'; doc.title = 'My Overview';
+  doc.blocks.forEach((b) => { if (b.t === 'foot') b.text = 'Worked out from what has been entered in the portal up to this moment.'; });
+  return doc;
+}
+
 /* ------------------------------------------------------------------ the archive
  * A saved report is kept exactly as it stood that day: later attendance, marks or adjustments do not change it.
  * The server builds the report again when it is saved, so what is kept is always the portal's own figures, never something sent in.
@@ -404,6 +418,7 @@ async function rpArchiveDelete(c, id) {
 register({
   rpOptions: { rule: ['Progress Reports', 'view'], run: rpOptions },
   rpReport: { rule: ['Progress Reports', 'view'], run: rpReport },
+  rpMineDoc: { rule: 'session', run: rpMineDoc },
   rpArchiveSave: { rule: ['Progress Reports', 'edit'], run: rpArchiveSave },
   rpArchiveList: { rule: ['Progress Reports', 'view'], run: rpArchiveList },
   rpArchiveGet: { rule: ['Progress Reports', 'view'], run: rpArchiveGet },

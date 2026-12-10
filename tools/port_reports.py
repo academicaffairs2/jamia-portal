@@ -23,7 +23,7 @@ rep("The PDF tools could not be loaded. Check the connection and try again.", "T
 
 # 2. state
 rep("var S = { reading: -1, ci: 0, hifz: false, asked: false, opt: null, preset: 'year', from: '', to: '', doc: null, q: '', exam: null, tiers: null, mine: null, busy: false };",
-    "var S = { ci: 0, hifz: false, asked: false, opt: null, preset: 'year', from: '', to: '', doc: null, last: null, q: '', exam: null, tiers: null, mine: null, busy: false, tab: 'gen', arch: null, af: { campus: '', kind: '', search: '' } };")
+    "var S = { ci: 0, hifz: false, asked: false, full: null, opt: null, preset: 'year', from: '', to: '', doc: null, last: null, q: '', exam: null, tiers: null, mine: null, busy: false, tab: 'gen', arch: null, af: { campus: '', kind: '', search: '' } };")
 rep("/* The reports page. Everything it shows comes from Reports.gs as a list of blocks; this file only draws them. */",
     "/* The reports page. Everything it shows comes from the server as a list of blocks; this file only draws them. */")
 
@@ -106,9 +106,10 @@ s = s[:i] + """  function mineDoc(d) {
        Nothing about the tier is kept in the browser. */
     api('rpMine').then(function (d) { paint(d ? mineDoc(d) : null); if (d && !el('rv_over').hidden && el('rv_title').textContent === 'My Overview') flow(S.mine); }, function () {});
   }
+  /* The card shows the tier at once; the whole overview (attendance class by class, each subject, work marked Missing) is asked for when it is opened. */
   function mine() {
-    if (!S.mine) return; show('My Overview', ''); flow(S.mine);
-    api('rpMine').then(function (d) { if (!d) return; S.mine = mineDoc(d); if (!el('rv_over').hidden && el('rv_title').textContent === 'My Overview') flow(S.mine); }, function () {});
+    if (!S.mine) return; show('My Overview', ''); flow(S.full || S.mine);
+    api('rpMineDoc').then(function (doc) { if (!doc) return; S.full = doc; if (!el('rv_over').hidden && el('rv_title').textContent === 'My Overview') { var top = el('rv_scroll').scrollTop; flow(doc); el('rv_scroll').scrollTop = top; } }, function () {});
   }
 """ + s[s.index("  window.addEventListener('resize', fit);"):]
 
