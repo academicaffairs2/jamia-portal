@@ -14,6 +14,8 @@ import './mod/attendance.mjs';
 import './mod/programs.mjs';
 import './mod/conduct.mjs';
 import './mod/evals.mjs';
+import './mod/planner.mjs';
+import './mod/announcements.mjs';
 
 export default {
   async fetch(req, env) {

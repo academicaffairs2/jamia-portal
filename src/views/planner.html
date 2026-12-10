@@ -1,0 +1,632 @@
+<!-- THE PLANNER: the calendar, the day beside it and the to-do list. Carried over from the old portal by tools/port_planner.py. -->
+<style>
+  .pane { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:1rem; }
+  .fc { --fc-page-bg-color:var(--card); --fc-neutral-bg-color:var(--soft); --fc-border-color:var(--line); --fc-today-bg-color:rgba(59,130,246,.12);
+        --fc-button-bg-color:var(--accent); --fc-button-border-color:var(--accent); --fc-button-hover-bg-color:var(--accent); --fc-button-hover-border-color:var(--accent);
+        --fc-button-active-bg-color:#2563eb; --fc-button-active-border-color:#2563eb; --fc-event-border-color:transparent; font-size:.9rem; }
+  .fc a { color:inherit; }
+  .eyebrow { font-size:.7rem; letter-spacing:.12em; color:var(--mute); font-weight:700; }
+  .tdate { font-size:1.35rem; font-weight:700; line-height:1.2; }
+  .stat { display:inline-block; background:var(--soft); border-radius:6px; padding:.3rem .65rem; margin:.15rem .25rem .15rem 0; font-size:.8rem; }
+  .stat b { font-size:1.05rem; margin-right:.25rem; } .stat.bad b { color:var(--bad); } .stat.ok b { color:var(--ok); }
+  .nextbox { background:var(--soft); border-left:4px solid var(--accent); border-radius:6px; padding:.55rem .75rem; margin:.6rem 0; font-size:.92rem; }
+  .evc { display:flex; gap:.75rem; padding:.6rem .7rem; margin-top:.5rem; border-radius:8px; background:var(--soft); border-left:5px solid var(--c); cursor:pointer; }
+  .evc:hover { filter:brightness(.97); }
+  .evt { min-width:3.6rem; font-weight:700; font-size:.85rem; line-height:1.25; } .evt small { font-weight:400; color:var(--mute); }
+  .aud-groups { display:flex; flex-wrap:wrap; gap:.35rem; margin:.3rem 0 .5rem; }
+  .aud-groups .gb { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:20px; font-size:.72rem; font-weight:600; padding:.2rem .65rem; cursor:pointer; }
+  .aud-groups .gb.on { background:var(--ink); color:var(--card); border-color:var(--ink); }
+  .aud-groups .gb.part { border-color:var(--ink); }
+  .aud-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:.15rem .8rem; max-height:11rem; overflow:auto; padding:.35rem .5rem; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+  .aud-list label { font-size:.78rem; display:flex; align-items:center; gap:.4rem; margin:0; cursor:pointer; min-width:0; }
+  .aud-list label span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .aud-list input { margin:0; flex:none; }
+  .from-tag { display:inline-block; font-size:.68rem; font-weight:600; color:var(--mute); margin-left:.4rem; }
+  .chip { display:inline-block; font-size:.68rem; font-weight:700; padding:.05rem .45rem; border-radius:20px; color:#fff; background:var(--c); margin-left:.4rem; vertical-align:middle; }
+  .mute { color:var(--mute); }
+  .alertrow { cursor:pointer; margin-top:.6rem; font-size:.85rem; }
+  #todos { list-style:none; padding:0; margin:.5rem 0; }
+  #todos li { border-bottom:1px solid var(--line); }
+  .done { text-decoration:line-through; color:var(--mute); }
+  .rp-box { margin-top:.7rem; }
+  .rp-days { display:flex; flex-wrap:wrap; gap:.35rem; }
+  .rp-day { font-size:.8rem; font-weight:600; padding:.3rem .7rem; border-radius:20px; min-width:3.1rem; }
+  .rp-cal { display:grid; grid-template-columns:repeat(7, minmax(0, 2.6rem)); gap:.3rem; }
+  .rp-cal .rp-wk { font-size:.68rem; font-weight:700; color:var(--mute); text-align:center; }
+  .rp-cal .btn { font-size:.8rem; font-weight:600; padding:.3rem 0; border-radius:8px; width:100%; }
+  .rp-box .btn-check:checked + .btn { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .rp-box .btn-check:focus-visible + .btn { outline:2px solid var(--accent); outline-offset:2px; }
+  .rp-cal .rp-extra { grid-column:1 / -1; font-size:.75rem; }
+  .catrow { display:flex; gap:.5rem; align-items:center; margin-bottom:.5rem; }
+  .catrow input[type=color] { width:3rem; height:2.2rem; padding:0; border:1px solid var(--line); background:none; }
+  /* ---- design refinement ---- */
+  .pane { border-radius:14px; box-shadow:var(--shadow); padding:1.15rem 1.3rem; }
+  .fc { --fc-today-bg-color:color-mix(in srgb,var(--accent) 9%,transparent); --fc-button-active-bg-color:color-mix(in srgb,var(--accent) 82%,#000); --fc-button-active-border-color:transparent; --fc-button-bg-color:var(--accent); --fc-button-border-color:transparent; --fc-button-hover-border-color:transparent; --fc-button-text-color:#fff; }
+  [data-bs-theme=dark] .fc { --fc-button-text-color:#06201d; }
+  .fc .fc-toolbar-title { font-family:Newsreader,Georgia,serif; font-size:1.5rem; font-weight:700; letter-spacing:-.01em; }
+  .fc .fc-button { border-radius:10px; font-weight:600; text-transform:capitalize; font-size:.82rem; padding:.42rem .85rem; box-shadow:none !important; }
+  .fc .fc-button-group { gap:.25rem; } .fc .fc-button-group > .fc-button { border-radius:10px !important; }
+  .fc .fc-col-header-cell-cushion { font-size:.7rem; letter-spacing:.09em; text-transform:uppercase; color:var(--mute); font-weight:700; padding:.65rem 0; }
+  .fc .fc-daygrid-day-number { font-size:.8rem; padding:.4rem .55rem; color:var(--mute); font-weight:600; }
+  .fc .fc-day-today .fc-daygrid-day-number { background:var(--accent); color:#fff; border-radius:99px; margin:.3rem; padding:.1rem .48rem; }
+  [data-bs-theme=dark] .fc .fc-day-today .fc-daygrid-day-number { color:#06201d; }
+  .fc .fc-event { border-radius:6px; padding:1px 6px; font-weight:600; font-size:.76rem; }
+  .fc-theme-standard td, .fc-theme-standard th, .fc-theme-standard .fc-scrollgrid { border-color:var(--line); }
+  .tdate { font-family:Newsreader,Georgia,serif; font-size:1.7rem; letter-spacing:-.01em; }
+  .evc { border-radius:12px; transition:transform .12s ease, box-shadow .12s ease; }
+  .evc:hover { transform:translateY(-1px); box-shadow:0 8px 18px -12px rgba(0,0,0,.45); }
+  .stat, .nextbox { border-radius:10px; }
+  .progress { border-radius:99px; background:var(--soft); } .progress-bar { background:var(--accent); border-radius:99px; }
+  .modal-content { border:0; border-radius:18px; box-shadow:0 30px 80px -20px rgba(0,0,0,.5); }
+  .modal-header, .modal-footer { border-color:var(--line); }
+  .form-control, .form-select { border-radius:10px; border-color:var(--line); background-color:var(--card); }
+  .form-control:focus, .form-select:focus { border-color:var(--accent); box-shadow:0 0 0 .2rem color-mix(in srgb,var(--accent) 22%,transparent); }
+  .form-check-input:checked { background-color:var(--accent); border-color:var(--accent); }
+  .catrow input[type=color] { border-radius:10px; }
+  .daynav { display:flex; gap:.3rem; flex:none; } .daynav .btn { padding:.2rem .65rem; line-height:1.3; font-size:1rem; } .daynav #tBack { font-size:.8rem; }
+  #tip { position:fixed; z-index:3000; display:none; max-width:310px; pointer-events:none; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:12px; box-shadow:0 18px 40px -16px rgba(0,0,0,.5); padding:.7rem .85rem; font-size:.84rem; }
+  .holbar { border-left:4px solid var(--hc); background:color-mix(in srgb,var(--hc) 14%,transparent); border-radius:8px; padding:.45rem .7rem; margin-top:.5rem; font-size:.88rem; }
+  .fc .hol { font-style:italic; } .fc .hol-bg { opacity:.14; }
+  [data-es=large] .fc-event { font-size:.9rem; padding:5px 9px; }
+  [data-es=compact] .fc-event { font-size:.68rem; padding:0 4px; line-height:1.25; }
+  [data-es=lines] .fc-daygrid-event { height:7px; min-height:7px; padding:0; margin:2px 4px; border-radius:99px; overflow:hidden; }
+  [data-es=lines] .fc-daygrid-event * { visibility:hidden; }
+  .tg-head { display:flex; align-items:center; gap:.4rem; margin-top:.7rem; font-size:.7rem; letter-spacing:.07em; text-transform:uppercase; font-weight:700; color:var(--mute); }
+  .tg-head .dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
+  .tg { list-style:none; padding:0; margin:.15rem 0 0; } .tg li { border-bottom:1px solid var(--line); }
+  /* ---- a phone: the title on its own line, the arrows and Today on the left of the next, the three views on the right ---- */
+  @media (max-width:700px) {
+    .pane { padding:.85rem .7rem; }
+    .fc .fc-toolbar.fc-header-toolbar { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-areas:"title title" "nav views"; gap:.55rem .4rem; align-items:center; margin-bottom:.75rem; }
+    .fc .fc-header-toolbar .fc-toolbar-chunk:nth-child(1) { grid-area:nav; display:flex; align-items:center; gap:.3rem; }
+    .fc .fc-header-toolbar .fc-toolbar-chunk:nth-child(2) { grid-area:title; min-width:0; }
+    .fc .fc-header-toolbar .fc-toolbar-chunk:nth-child(3) { grid-area:views; justify-self:end; }
+    .fc .fc-toolbar-title { font-size:1.3rem; line-height:1.15; }
+    .fc .fc-button { padding:.4rem .62rem; font-size:.78rem; }
+    .fc .fc-header-toolbar .fc-today-button { margin-left:0; }
+    .fc .fc-button-group { gap:.2rem; }
+    .fc .fc-col-header-cell-cushion { font-size:.6rem; letter-spacing:.02em; padding:.45rem 0; }
+    .fc .fc-daygrid-day-number { font-size:.74rem; padding:.25rem .3rem; }
+    .fc .fc-day-today .fc-daygrid-day-number { margin:.15rem; padding:.05rem .4rem; }
+    .fc .fc-event { font-size:.66rem; padding:0 3px; }
+    .fc .fc-timegrid-slot-label-cushion, .fc .fc-timegrid-axis-cushion { font-size:.66rem; padding:0 2px; }
+    .tdate { font-size:1.4rem; }
+  }
+</style>
+
+<div class="row g-3">
+  <div class="col-xl-8"><div class="pane">
+    <div class="d-flex flex-wrap gap-2 align-items-baseline mb-2"><span id="syncAt" class="small mute"></span><span id="planErr" class="small text-danger"></span></div>
+    <div id="cal"></div>
+  </div></div>
+  <div class="col-xl-4">
+    <div class="pane mb-3">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div><div id="tRel" class="eyebrow">TODAY</div><div id="tDate" class="tdate"></div></div>
+        <div class="daynav"><button id="tBack" class="btn btn-sm btn-outline-dark" onclick="setDay(0)" hidden>Today</button><button class="btn btn-sm btn-outline-dark" aria-label="Previous day" onclick="setDay(-1)">&#8249;</button><button class="btn btn-sm btn-outline-dark" aria-label="Next day" onclick="setDay(1)">&#8250;</button></div>
+      </div>
+      <div id="tStats" class="mt-2"></div>
+      <div id="tHol"></div>
+      <div id="tNext" class="nextbox"></div>
+      <div id="today"></div>
+      <div id="tAlerts" class="alertrow" onclick="go(1)"></div>
+    </div>
+    <div class="pane">
+      <div class="d-flex justify-content-between align-items-baseline"><strong>Tasks</strong><span id="tdCount" class="small mute"></span></div>
+      <div class="progress my-2" style="height:6px"><div id="tdBar" class="progress-bar" style="width:0"></div></div>
+      <div class="my-2">
+        <input id="tdText" class="form-control" placeholder="Add a task for this day" onkeydown="if(event.key==='Enter')tdAdd()">
+        <div class="d-flex gap-2 mt-2"><select id="tdCat" class="form-select" aria-label="Task category"></select><button class="btn btn-dark text-nowrap" onclick="tdAdd()">Add task</button></div>
+      </div>
+      <div id="todos"></div>
+      <button class="btn btn-link btn-sm p-0" onclick="tdClear()">Clear Completed</button>
+    </div>
+  </div>
+</div>
+
+<div id="tip"></div>
+
+<div class="modal fade" id="sumModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <div class="modal-body" id="sumBody"></div>
+  <div class="modal-footer"><button class="btn btn-outline-dark" data-bs-dismiss="modal">Close</button><button id="sumEdit" class="btn btn-dark" onclick="editFromSummary()">Edit</button></div>
+</div></div></div>
+
+
+<div class="modal fade" id="evModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="evHead">Event</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div id="scopeBox" class="mb-3" hidden>
+      <div id="scopeNote" class="small mute mb-1"></div>
+      <div class="btn-group btn-group-sm">
+        <input type="radio" class="btn-check" name="scope" id="scAll" value="all" checked onchange="setScope()"><label class="btn btn-outline-dark" for="scAll">Entire series</label>
+        <input type="radio" class="btn-check" name="scope" id="scThis" value="this" onchange="setScope()"><label class="btn btn-outline-dark" for="scThis">Only this occurrence</label>
+      </div>
+    </div>
+    <div class="row g-2">
+      <div class="col-md-8"><label class="form-label small mb-0">Title</label><input id="eTitle" class="form-control"></div>
+      <div class="col-md-4"><label class="form-label small mb-0">Category</label><select id="eCat" class="form-select"></select></div>
+      <div class="col-md-4 d-flex align-items-end"><div class="form-check"><input type="checkbox" id="eAll" class="form-check-input" onchange="allDay()"><label class="form-check-label" for="eAll">All day</label></div></div>
+      <div class="col-md-4"><label class="form-label small mb-0">Starts</label><input id="eStart" class="form-control" onchange="rpStart()"></div>
+      <div class="col-md-4" id="endBox"><label class="form-label small mb-0" id="endLbl">Ends</label><input id="eEnd" class="form-control"></div>
+      <div class="col-12"><label class="form-label small mb-0">Notes</label><textarea id="eNotes" class="form-control" rows="2"></textarea></div>
+    </div>
+    <div id="rSect"><hr>
+    <div id="rBox" onchange="rpChange(event)">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-5"><label class="form-label small mb-0" for="rType">Repeat</label>
+          <select id="rType" class="form-select"><option value="">Does not repeat</option><option value="DAILY">Every day</option><option value="WEEKLY">Every week, on the days I pick</option><option value="MONTHLY">Every month, on the dates I pick</option><option value="YEARLY">Every year, on this date</option><option value="CUSTOM">Every few weeks, months or years</option></select></div>
+        <div class="col-md-4" id="rEndBox"><label class="form-label small mb-0" for="rEnd">Stops</label>
+          <select id="rEnd" class="form-select"><option value="never">Never</option><option value="until">On a date</option><option value="count">After a number of times</option></select></div>
+        <div class="col-md-3" id="rEndValBox"><label class="form-label small mb-0" for="rEndVal" id="rEndLbl">Last date</label><input id="rEndVal" class="form-control"></div>
+      </div>
+      <div id="rCustom" class="rp-box">
+        <div class="d-flex flex-wrap align-items-center gap-2"><span class="small">Every</span><input id="rInt" type="number" min="1" value="2" class="form-control form-control-sm" style="width:4.5rem" aria-label="How many">
+          <select id="rUnit" class="form-select form-select-sm" style="width:auto" aria-label="Unit"><option value="DAILY">days</option><option value="WEEKLY">weeks</option><option value="MONTHLY">months</option><option value="YEARLY">years</option></select>
+          <select id="rMonth" class="form-select form-select-sm" style="width:auto" aria-label="Which day of the month"><option value="pick">on the dates I pick</option><option value="nth">on the same weekday (for example, the first Friday)</option><option value="last">on the last such weekday</option><option value="eom">a number of days before the month ends</option></select>
+          <span id="rNBox"><span class="d-inline-flex align-items-center gap-2"><input id="rN" type="number" min="0" value="1" class="form-control form-control-sm" style="width:4.5rem" aria-label="Days before the last day"><span class="small mute">days before the last day (0 = the last day)</span></span></span></div>
+      </div>
+      <div id="rWeek" class="rp-box"><div class="small mb-1">Repeat on</div><div class="rp-days" role="group" aria-label="Days of the week"><input type="checkbox" class="btn-check wd" id="wd_SU" value="SU" autocomplete="off"><label class="btn btn-outline-dark rp-day" for="wd_SU" title="Sunday">Sun</label><input type="checkbox" class="btn-check wd" id="wd_MO" value="MO" autocomplete="off"><label class="btn btn-outline-dark rp-day" for="wd_MO" title="Monday">Mon</label><input type="checkbox" class="btn-check wd" id="wd_TU" value="TU" autocomplete="off"><label class="btn btn-outline-dark rp-day" for="wd_TU" title="Tuesday">Tue</label><input type="checkbox" class="btn-check wd" id="wd_WE" value="WE" autocomplete="off"><label class="btn btn-outline-dark rp-day" for="wd_WE" title="Wednesday">Wed</label><input type="checkbox" class="btn-check wd" id="wd_TH" value="TH" autocomplete="off"><label class="btn btn-outline-dark rp-day" for="wd_TH" title="Thursday">Thu</label><input type="checkbox" class="btn-check wd" id="wd_FR" value="FR" autocomplete="off"><label class="btn btn-outline-dark rp-day" for="wd_FR" title="Friday">Fri</label><input type="checkbox" class="btn-check wd" id="wd_SA" value="SA" autocomplete="off"><label class="btn btn-outline-dark rp-day" for="wd_SA" title="Saturday">Sat</label></div></div>
+      <div id="rMon" class="rp-box">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1"><span class="small" id="rMonCap">Repeat on these dates each month</span>
+          <input type="checkbox" class="btn-check" id="rFirst" autocomplete="off"><label class="btn btn-outline-dark rp-day" for="rFirst">First day</label>
+          <input type="checkbox" class="btn-check" id="rLast" autocomplete="off"><label class="btn btn-outline-dark rp-day" for="rLast">Last day</label></div>
+        <div class="small mute mb-1" id="rCalHead"></div>
+        <div class="rp-cal" id="rCal" role="group" aria-label="Dates of the month"></div>
+        <div class="small mute mt-1">The dates you pick repeat in every month the event runs. A month that does not have a date you picked (such as the 31st) skips it; pick <b>Last day</b> for the end of every month.</div>
+      </div>
+    </div>
+    <details class="mt-2 small"><summary class="mute">Repeat rule (for advanced use)</summary><input id="rRaw" class="form-control form-control-sm mt-1" oninput="dirty=false;preview()" aria-label="Repeat rule"></details>
+    <div id="rPrev" class="small mt-1"></div></div>
+  </div>
+  <div id="eShareBox" class="px-3 pb-2" hidden>
+    <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="eShareOn" onchange="shareToggle()"><label class="form-check-label small" for="eShareOn"><b>Share this</b> <span class="mute">- put it on other people's planners too</span></label></div>
+    <div id="eAud" hidden>
+      <div class="aud-groups" id="eAudGroups"></div>
+      <div class="aud-list" id="eAudList"></div>
+      <div class="small mute mt-1" id="eAudNote"></div>
+    </div>
+  </div>
+  <div class="modal-footer"><button class="btn btn-outline-danger me-auto" id="eDel" onclick="delEv()">Delete</button><button class="btn btn-outline-dark" data-bs-dismiss="modal">Cancel</button><button class="btn btn-dark" id="eSave" onclick="saveEv()">Save event</button></div>
+</div></div></div>
+
+<script>
+  let PME = { canEdit: true, canShare: true, tools: true, sharedOk: true, readOnly: false, level: 1 };
+  /* The planner follows the signed-in role: no sharing without the right, no extra buttons without it, nothing editable for a read-only role. */
+  function applyPlannerRole() {
+    const box = document.getElementById('eShareBox'); if (box) box.hidden = !PME.canShare;
+    const sv = document.getElementById('eSave'), del = document.getElementById('eDel');
+    if (sv) sv.hidden = !PME.canEdit;
+    if (del) del.hidden = !PME.canEdit;
+    document.querySelectorAll('[data-pln-tool]').forEach(function (el) { el.hidden = !PME.tools; });
+  }
+  /* Two things make an entry look-only: a preview is running (nothing is saved through a preview), or it is a shared entry
+     made by someone in the same or a higher role (row.Lock, set by the server). The server refuses both anyway; these
+     keep the page from offering what it would refuse, and plUndo() puts the calendar back if a save is refused after all. */
+  const plPv = () => !!(PME && PME.previewing);
+  const plLocked = o => !!(o && o.Lock);
+  const plWhy = o => plPv() ? 'You are previewing as ' + PME.previewing + '. Leave the preview to make changes.'
+    : 'This entry was shared by ' + ((o && o.From) || 'someone else') + '. Only they, or someone in a higher role, can change it.';
+  const plRefuse = o => { if (!plPv() && !plLocked(o)) return false; if (window.toast) window.toast(plWhy(o), true); return true; };
+  const plUndo = e => { if (!(e && e.preview) && window.toast) window.toast((e && e.message) || 'That could not be saved.', true); lastWrite = 0; refreshPlanner(true); };
+  let PRIO = [], HBAD = 0, cal, EV = [], CATS = {}, TD = [], TL = [], CL = [], CFG = {}, HOL = [], tdSorts = [], tickT, tickMs = 0, lastView = '', cur = null, modal, sumModal, catModal, tdSort, dirty = false, lastWrite = 0, started = false;
+  const DAYS = ['SU','MO','TU','WE','TH','FR','SA'], WD = { SU:'Sunday', MO:'Monday', TU:'Tuesday', WE:'Wednesday', TH:'Thursday', FR:'Friday', SA:'Saturday' };
+  const p2 = n => String(n).padStart(2, '0'), ms = s => new Date(s).getTime(), isDone = t => t.Done === true || t.Done === 'TRUE';
+  const fmt = (d, all) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + (all ? '' : 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()));
+  const tm = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const touch = () => { lastWrite = Date.now(); };
+  /* Colors: accept #hex, hex without #, color names, rgb() and hsl(); match category names ignoring case and spaces. */
+  const cx = document.createElement('canvas').getContext('2d');
+  const hex = v => { v = String(v || '').trim(); if (/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)) v = '#' + v; if (!v) return ''; cx.fillStyle = '#010203'; cx.fillStyle = v; const a = cx.fillStyle; cx.fillStyle = '#020304'; cx.fillStyle = v; return a === cx.fillStyle ? a : ''; };
+  const hashColor = n => { let h = 0; String(n).split('').forEach(ch => h = (h * 31 + ch.charCodeAt(0)) % 360); return 'hsl(' + h + ',55%,42%)'; };
+  const catKey = s => String(s || '').trim().toLowerCase();
+  const prioFrom = (names, stored, legacy) => {   // saved order first, then anything new; "Holiday" is one of the cards
+    const out = [], canon = n => { n = String(n || '').trim(); return catKey(n) === 'holiday' ? 'Holiday' : (names.find(x => catKey(x) === catKey(n)) || ''); };
+    const add = n => { const c = canon(n); if (c && !out.includes(c)) out.push(c); };
+    const st = String(stored || '').split('|').filter(Boolean);
+    (st.length ? st : ['Holiday'].concat(String(legacy || '').split(','))).forEach(add);
+    names.forEach(add); add('Holiday'); return out;
+  };
+  const rankOf = c => { const i = PRIO.findIndex(x => catKey(x) === catKey(c)); return i < 0 ? (catKey(c) ? 500 : 999) : i; };
+  const colorOf = c => { const k = Object.keys(CATS).find(x => catKey(x) === catKey(c)); return (k && hex(CATS[k])) || hashColor(c || 'none'); };
+
+  function initPlanner(preloaded) {
+    if (!modal) { modal = new bootstrap.Modal($('evModal')); sumModal = new bootstrap.Modal($('sumModal')); }
+    const start = function (d) {
+      if (!d) return $('planErr').textContent = 'The planner could not be loaded. Reload the page.';
+      EV = d.events; CATS = d.cats; TD = d.todos; HOL = d.holidays || []; HBAD = d.holBad || 0; CFG = d.cfg; PME = d.me || PME; applyPlannerRole();
+      if (cal) { applyCfg(); draw2(); return; }                           // a second answer (boot's and our own both arrived): refresh, never build twice
+      cal = new FullCalendar.Calendar($('cal'), {
+        initialView: { Week: 'timeGridWeek', Day: 'timeGridDay' }[d.cfg.view] || 'dayGridMonth', firstDay: d.cfg.weekStart === 'Monday' ? 1 : 0,
+        height: 'auto', editable: true, selectable: true, nowIndicator: true, scrollTime: '07:00:00', eventDisplay: 'block', eventOrder: 'rank,start,-duration,allDay,title', dayMaxEvents: maxEv(),
+        headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay' },
+        eventDidMount: i => { const r = EV.find(x => x.ID === i.event.id); if (!r) return; const c = colorOf(r.Category), dot = i.el.querySelector('.fc-daygrid-event-dot'); if (dot) dot.style.borderColor = c; else { i.el.style.backgroundColor = c; i.el.style.borderColor = c; } },
+        select: i => { if (plRefuse(null)) { try { cal.unselect(); } catch (e) {} return; } openEv(null, i); }, eventClick: i => { const h = i.event.extendedProps.holiday; hideTip(); h !== undefined ? viewHol(HOL[h]) : viewEv(i.event); },
+        eventMouseEnter: i => { const h = i.event.extendedProps.holiday; showTip(h !== undefined ? holTip(HOL[h]) : tipFor(i.event), i.jsEvent); }, eventMouseLeave: hideTip,
+        eventDragStart: hideTip, eventDrop: moved, eventResize: moved, datesSet: renderToday
+      });
+      cal.render(); lastView = d.cfg.view; applyCfg(); draw2();
+      const tick = () => { if (!document.hidden) refreshPlanner(); };
+      document.addEventListener('visibilitychange', tick); window.addEventListener('focus', tick);
+      setInterval(renderToday, 60000);
+    };
+    if (preloaded) start(preloaded);
+    else GS().withSuccessHandler(start).withFailureHandler(e => { started = false; $('planErr').textContent = e.message; }).getPlanner();   // not started after all: the next boot or tab click tries again
+  }
+  function refreshPlanner(force) {   // reads the planner again, so changes made elsewhere show up here
+    if (!cal || (!force && (Date.now() - lastWrite < 5000 || document.querySelector('.modal.show')))) return;
+    GS().withSuccessHandler(d => { if (!d || (!force && Date.now() - lastWrite < 5000)) return; PME = d.me || PME; applyPlannerRole(); EV = d.events; CATS = d.cats; TD = d.todos; HOL = d.holidays || []; HBAD = d.holBad || 0; CFG = d.cfg; applyCfg(); draw2(); })
+      .withFailureHandler(e => { $('planErr').textContent = 'Refresh failed: ' + e.message; }).getPlanner();
+  }
+
+  function toFc(e) {
+    const all = e.AllDay === true || e.AllDay === 'TRUE', o = { id: e.ID, title: e.Title, allDay: all, color: colorOf(e.Category), extendedProps: { rank: rankOf(e.Category) } };
+    if (String(e.ID).indexOf('an_') === 0) { o.editable = false; o.startEditable = false; o.durationEditable = false; o.classNames = ['ann']; }   // announcements are managed in the Announcements tab, like holidays they cannot be dragged
+    else if (plLocked(e) || plPv()) { o.editable = false; o.startEditable = false; o.durationEditable = false; }                         // look-only: see the note above
+    if (e.RRULE) {
+      o.rrule = 'DTSTART:' + dtstart(e.Start, all) + '\nRRULE:' + e.RRULE;
+      if (e.End) o.duration = all ? { days: Math.round((ms(e.End.slice(0, 10)) - ms(e.Start.slice(0, 10))) / 864e5) } : { milliseconds: ms(e.End) - ms(e.Start) };
+      if (e.Exceptions) o.exdate = e.Exceptions.split(',').filter(Boolean);
+    } else { o.start = e.Start; o.end = e.End || null; }
+    return o;
+  }
+  const dtstart = (s, all) => s.slice(0, 10).replace(/-/g, '') + 'T' + (all ? '000000' : s.slice(11, 16).replace(':', '') + '00');
+  function fillCats() { const opts = Object.keys(CATS).map(c => '<option>' + esc(c) + '</option>').join(''); [['eCat', ''], ['tdCat', '<option value="">General</option>']].forEach(p => { const sel = $(p[0]), v = sel.value; sel.innerHTML = p[1] + opts; if (v) sel.value = v; }); }
+  function draw2() {
+    PRIO = prioFrom(Object.keys(CATS), CFG.priority, CFG.legacyPriority); fillCats(); cal.removeAllEvents(); const bad = [];
+    EV.forEach(e => { try { cal.addEvent(toFc(e)); } catch (err) { bad.push(e.Title); } });
+    drawHolidays();
+    $('planErr').textContent = bad.length ? 'Could not show: ' + bad.join(', ') + ' (check dates or repeat rule)' : '';
+    const orphan = [...new Set(EV.filter(e => e.Category && !Object.keys(CATS).some(k => catKey(k) === catKey(e.Category))).map(e => e.Category))];
+    if (orphan.length) $('planErr').textContent += ' Events use categories that are not in the list: ' + orphan.join(', ') + '.';
+    const badCol = Object.keys(CATS).filter(k => !hex(CATS[k]));
+    if (badCol.length) $('planErr').textContent += ' Colors not understood for: ' + badCol.join(', ') + ' (use a #rrggbb value or pick one in Categories and colors).';
+    if (HBAD) $('planErr').textContent += ' ' + HBAD + ' holiday row(s) have a date that cannot be read.';
+    $('syncAt').textContent = 'Synced ' + tm(new Date()); renderToday(); renderTodos();
+  }
+
+  /* ----- display settings, holidays, hover details ----- */
+  const maxEv = () => { const n = parseInt(CFG.maxEvents, 10); return n > 0 ? n : false; };
+  const addDays = (k, n) => new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  function applyCfg() {
+    $('cal').parentElement.dataset.es = String(CFG.style || 'Comfortable').toLowerCase();
+    if (cal.getOption('dayMaxEvents') !== maxEv()) cal.setOption('dayMaxEvents', maxEv());
+    const fd = CFG.weekStart === 'Monday' ? 1 : 0; if (cal.getOption('firstDay') !== fd) cal.setOption('firstDay', fd);
+    if (CFG.view !== lastView) { lastView = CFG.view; cal.changeView({ Week: 'timeGridWeek', Day: 'timeGridDay' }[CFG.view] || 'dayGridMonth'); }
+    const ms2 = (+CFG.refresh || 60) * 1000; if (ms2 !== tickMs) { tickMs = ms2; clearInterval(tickT); tickT = setInterval(() => { if (!document.hidden) refreshPlanner(); }, ms2); }
+  }
+  const holOn = () => String(CFG.showHolidays).toLowerCase() !== 'no';
+  const holName = h => h.note + (/^all$/i.test(h.campus) ? '' : ' (' + h.campus + ')');
+  function drawHolidays() {   // from the holidays list (Settings); shown as a banner (long if several days) plus a tinted background
+    if (!holOn()) return; const col = hex(CFG.holidayColor) || '#b45309';
+    HOL.forEach((h, i) => { const end = addDays(h.end, 1);
+      cal.addEvent({ id: 'h' + i, title: 'Holiday: ' + holName(h), start: h.start, end, allDay: true, color: col, editable: false, classNames: ['hol'], extendedProps: { holiday: i, rank: rankOf('Holiday') } });
+      cal.addEvent({ id: 'hb' + i, start: h.start, end, allDay: true, display: 'background', color: col, classNames: ['hol-bg'] }); });
+  }
+  const S = d => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  function whenText(ev) {
+    const D = d => d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    if (ev.allDay) { const last = ev.end ? new Date(ev.end.getTime() - 864e5) : null; return last && fmt(last, true) > fmt(ev.start, true) ? S(ev.start) + ' to ' + S(last) + ' (all day)' : D(ev.start) + ' - All day'; }
+    return ev.end && fmt(ev.end, true) > fmt(ev.start, true) ? S(ev.start) + ' ' + tm(ev.start) + ' to ' + S(ev.end) + ' ' + tm(ev.end) : D(ev.start) + ' - ' + tm(ev.start) + (ev.end ? ' to ' + tm(ev.end) : '');
+  }
+  function tipFor(ev) {
+    const row = EV.find(x => x.ID === ev.id); if (!row) return '';
+    return '<div style="border-left:5px solid ' + colorOf(row.Category) + ';padding-left:.6rem"><b>' + esc(row.Title) + '</b>' + (row.Category ? '<span class="chip" style="--c:' + colorOf(row.Category) + '">' + esc(row.Category) + '</span>' : '') + (row.From ? '<span class="from-tag">from ' + esc(row.From) + '</span>' : '') +
+      '<div>' + esc(whenText(ev)) + '</div>' + (row.RRULE ? '<div class="mute">' + esc(describe(row.RRULE)) + '</div>' : '') + (row.Notes ? '<div class="mute mt-1">' + esc(row.Notes.slice(0, 160)) + (row.Notes.length > 160 ? '...' : '') + '</div>' : '') + '</div>';
+  }
+  const holTip = h => '<div style="border-left:5px solid ' + (hex(CFG.holidayColor) || '#b45309') + ';padding-left:.6rem"><b>Holiday: ' + esc(holName(h)) + '</b><div>' + (h.start === h.end ? S(new Date(h.start + 'T00:00')) : S(new Date(h.start + 'T00:00')) + ' to ' + S(new Date(h.end + 'T00:00'))) + '</div></div>';
+  function showTip(html, e) { if (!html) return; const t = $('tip'); t.innerHTML = html; t.style.display = 'block'; t.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - 330)) + 'px'; t.style.top = Math.max(8, Math.min(e.clientY + 14, innerHeight - t.offsetHeight - 10)) + 'px'; }
+  const hideTip = () => { $('tip').style.display = 'none'; };
+  function viewHol(h) {
+    cur = null; $('sumEdit').hidden = true;
+    $('sumBody').innerHTML = '<div style="border-left:6px solid ' + (hex(CFG.holidayColor) || '#b45309') + ';padding-left:.9rem"><div class="eyebrow">HOLIDAY</div><h4 class="mb-1">' + esc(holName(h)) + '</h4><div>' + (h.start === h.end ? S(new Date(h.start + 'T00:00')) : S(new Date(h.start + 'T00:00')) + ' to ' + S(new Date(h.end + 'T00:00'))) + '</div></div><div class="small mute mt-3">Holidays are kept in Settings, Holidays. Entries and tasks on these days still show as normal.</div>';
+    sumModal.show();
+  }
+
+  /* ----- Today panel ----- */
+  let selOff = 0;   // 0 = today; reloading the page always returns to today
+  const tdKey = t => String(t.Date || '').slice(0, 10) || fmt(new Date(), true);
+  function visTasks(key) { const tk = fmt(new Date(), true); return TD.filter(t => tdKey(t) === key || (key === tk && tdKey(t) < tk && !isDone(t))); }
+  function selKey() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + selOff); return fmt(d, true); }
+  function setDay(n) { selOff = n === 0 ? 0 : selOff + n; renderTodos(); }
+  function occOn(key) {   // every event happening on one day: repeating ones and ones that run for several days included, whatever the calendar is showing
+    const out = [], b = new Date(key + 'T23:59:59Z');
+    EV.forEach(e => {
+      const all = e.AllDay === true || e.AllDay === 'TRUE', sk = e.Start.slice(0, 10), ek = e.End ? e.End.slice(0, 10) : '';
+      const span = ek ? Math.max(0, Math.round((Date.parse(ek + 'T00:00:00Z') - Date.parse(sk + 'T00:00:00Z')) / 864e5) - (all ? 1 : 0)) : 0;   // days it runs after its first day
+      let startKey = '';
+      if (!e.RRULE) { if (sk <= key && key <= addDays(sk, span)) startKey = sk; }
+      else { try {
+        const ex = (e.Exceptions || '').split(',').filter(Boolean).map(x => x.slice(0, 10));
+        const hits = rrule.rrulestr('DTSTART:' + dtstart(e.Start, all) + '\nRRULE:' + e.RRULE).between(new Date(addDays(key, -span) + 'T00:00:00Z'), b, true).map(d => d.toISOString().slice(0, 10)).filter(d => !ex.includes(d));
+        startKey = hits.length ? hits[hits.length - 1] : '';   // the latest start that is still running today
+      } catch (err) {} }
+      if (!startKey) return;
+      const start = new Date(startKey + 'T' + (all ? '00:00' : e.Start.slice(11, 16) || '00:00'));
+      const end = all ? (span ? new Date(addDays(startKey, span + 1) + 'T00:00') : null) : new Date(start.getTime() + (e.End ? ms(e.End) - ms(e.Start) : 36e5));
+      out.push({ id: e.ID, title: e.Title, rank: rankOf(e.Category), allDay: all, cont: key > startKey, start, end, total: span + 1, dayNo: Math.round((Date.parse(key + 'T00:00:00Z') - Date.parse(startKey + 'T00:00:00Z')) / 864e5) + 1 });
+    });
+    return out.sort((x, y) => (x.rank - y.rank) || ((y.allDay || y.cont) - (x.allDay || x.cont)) || x.start - y.start);
+  }
+  function renderToday() {
+    if (!cal) return;
+    const t = new Date(), day = new Date(); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() + selOff);
+    const key = fmt(day, true), today = selOff === 0; TL = occOn(key);
+    const st = window.STAT || [], c = s => st.filter(i => i.status === s).length, left = visTasks(key).filter(x => !isDone(x)).length;
+    const end = e => e.end || new Date(e.start.getTime() + 36e5), now = today && TL.find(e => !e.allDay && e.start <= t && end(e) > t), nxt = today && TL.find(e => !e.allDay && e.start > t), first = TL.find(e => !e.allDay && !e.cont);
+    const stat = (n, l, k) => '<span class="stat ' + (k || '') + '"><b>' + n + '</b>' + l + '</span>';
+    $('tRel').textContent = { '-1': 'YESTERDAY', 0: 'TODAY', 1: 'TOMORROW' }[selOff] || (selOff > 0 ? 'IN ' + selOff + ' DAYS' : -selOff + ' DAYS AGO');
+    $('tDate').textContent = day.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }); $('tBack').hidden = today;
+    const hs = holOn() ? HOL.filter(h => h.start <= key && key <= h.end) : [];
+    $('tHol').innerHTML = '';
+    $('tStats').innerHTML = stat(TL.length, 'events') + stat(left, 'tasks left') + (today && st.length ? stat(c('MISSING'), 'missing', c('MISSING') ? 'bad' : 'ok') : '');
+    $('tNext').innerHTML = today ? (now ? '<b>Now:</b> ' + esc(now.title) + ' <span class="mute">until ' + tm(end(now)) + '</span>' : nxt ? '<b>Up next</b> at ' + tm(nxt.start) + ': ' + esc(nxt.title) : 'Nothing else scheduled today.')
+      : (TL.length ? '<b>' + TL.length + ' scheduled.</b> ' + (first ? 'First at ' + tm(first.start) + '.' : 'All-day items only.') : 'Nothing scheduled.');
+    const cards = TL.map((e, i) => { const row = EV.find(x => x.ID === e.id) || {}, cat = row.Category || '', notes = row.Notes || '';
+      return '<div class="evc" style="--c:' + colorOf(cat) + '" onclick="viewEv(TL[' + i + '])" onmouseenter="showTip(tipFor(TL[' + i + ']), event)" onmouseleave="hideTip()"><div class="evt">' + (e.allDay ? 'All day' : e.cont ? 'Continues<br><small>until ' + tm(end(e)) + '</small>' : tm(e.start) + '<br><small>' + tm(end(e)) + '</small>') + '</div><div><b>' + esc(e.title) + '</b>' + (cat ? '<span class="chip">' + esc(cat) + '</span>' : '') + (row.From ? '<span class="from-tag">from ' + esc(row.From) + '</span>' : '') + (e.total > 1 ? '<div class="small mute">Day ' + e.dayNo + ' of ' + e.total + '</div>' : '') + (notes ? '<div class="small mute">' + esc(notes.slice(0, 90)) + '</div>' : '') + '</div></div>'; });
+    $('today').innerHTML = TL.map((e, i) => ({ r: e.rank, h: cards[i] })).concat(hs.map(h => ({ r: rankOf('Holiday'), h: '<div class="holbar" style="--hc:' + (hex(CFG.holidayColor) || '#b45309') + '"><b>Holiday</b> ' + esc(holName(h)) + '</div>' }))).sort((x, y) => x.r - y.r).map(x => x.h).join('');
+    const miss = st.filter(i => i.status === 'MISSING');
+    $('tAlerts').innerHTML = !today ? '<span class="mute">Campus status is live for today only.</span>' : !st.length ? '<span class="mute">Campus status loading...</span>' : miss.length
+      ? '<span class="text-danger"><b>' + miss.length + ' missing:</b> ' + esc(miss.slice(0, 3).map(i => i.campus + ' ' + i.monitor).join(', ')) + (miss.length > 3 ? '...' : '') + '</span>'
+      : '<span style="color:var(--ok)"><b>All campuses on track</b></span> <span class="mute">(' + c('PENDING') + ' pending, ' + c('OK') + ' submitted)</span>';
+  }
+
+  /* ----- event summary ----- */
+  function describe(r) {
+    if (!r) return 'Does not repeat';
+    const m = Object.fromEntries(r.split(';').filter(Boolean).map(x => x.split('='))), n = +m.INTERVAL || 1, F = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' }[m.FREQ] || '';
+    let t = 'Every ' + (n > 1 ? n + ' ' + F + 's' : F);
+    if (m.BYDAY) t += ' on ' + m.BYDAY.split(',').map(x => { const g = x.match(/^(-?\d+)?(\w\w)$/); return ({ 1: '1st ', 2: '2nd ', 3: '3rd ', 4: '4th ', '-1': 'last ' }[g[1]] || '') + (WD[g[2]] || g[2]); }).join(', ');
+    if (m.BYMONTHDAY) t += ' on ' + m.BYMONTHDAY.split(',').map(k => +k > 0 ? 'the ' + ordN(+k) : +k === -1 ? 'the last day' : (-k - 1) + ' days before the last day').join(', ');
+    if (m.COUNT) t += ', ' + m.COUNT + ' times'; if (m.UNTIL) t += ', until ' + m.UNTIL.slice(0, 4) + '-' + m.UNTIL.slice(4, 6) + '-' + m.UNTIL.slice(6, 8);
+    return t;
+  }
+  function viewEv(ev) {
+    const row = EV.find(x => x.ID === ev.id); if (!row) return; cur = { row, inst: ev };
+    const col = colorOf(row.Category), when = esc(whenText(ev)), isAnn = String(row.ID).indexOf('an_') === 0, look = !isAnn && (plPv() || plLocked(row)); $('sumEdit').hidden = isAnn || look || !PME.canEdit;
+    $('sumBody').innerHTML = '<div style="border-left:6px solid ' + col + ';padding-left:.9rem"><div class="eyebrow">' + esc(row.Category || 'No category') + '</div><h4 class="mb-1">' + esc(row.Title) + '</h4><div>' + (row.RRULE ? 'This occurrence: ' : '') + when + '</div></div>' +
+      '<div class="mt-3"><span class="eyebrow">REPEATS</span><div>' + esc(describe(row.RRULE)) + '</div></div>' +
+      (row.RRULE ? '<div class="mt-3"><span class="eyebrow">SERIES STARTED</span><div>' + new Date(row.Start.slice(0, 10) + 'T00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + '</div></div>' : '') +
+      (row.From ? '<div class="mt-3"><span class="eyebrow">SHARED BY</span><div>' + esc(row.From) + '</div></div>' : '') +
+      (isAnn && row.From ? '<div class="mt-3 small mute">An announcement, shown here from the Announcements tab.</div>' : '') +   // the poster's own carries the "edit it there" line in its notes
+      (look ? '<div class="mt-3 small mute">' + esc(plWhy(row)) + '</div>' : '') + (row.Notes ? '<div class="mt-3"><span class="eyebrow">NOTES</span><div style="white-space:pre-wrap">' + esc(row.Notes) + '</div></div>' : '');
+    sumModal.show();
+  }
+  function editFromSummary() { const ev = cur.inst; sumModal.hide(); setTimeout(() => openEv(ev), 250); }
+
+
+  /* ----- recurrence rule builder -----
+   * The simple choices write the same standard rules as before (FREQ=WEEKLY;BYDAY=MO,WE / FREQ=MONTHLY;BYMONTHDAY=1,15,-1),
+   * so every rule already saved keeps working and the server reads them unchanged (Planner.gs: dayHit_).
+   * Custom keeps the rarer ones: every 2 weeks, every 3 months, the first Friday, days before the month ends. */
+  const ordN = k => k + (k % 10 === 1 && k !== 11 ? 'st' : k % 10 === 2 && k !== 12 ? 'nd' : k % 10 === 3 && k !== 13 ? 'rd' : 'th');
+  let MD = new Set(), RP_NTH = '';                                         // the picked dates of the month (1-31), plus -1 for the last day
+  const startDay = () => new Date(($('eStart').value || fmt(new Date())).slice(0, 10) + 'T00:00');
+  function unitOf() { const t = $('rType').value; return t === 'CUSTOM' ? $('rUnit').value : t; }
+  function drawCal() {                                        // the start month as a small calendar, so a date reads like a date
+    const d = startDay(), y = d.getFullYear(), mo = d.getMonth(), dim = new Date(y, mo + 1, 0).getDate(), lead = new Date(y, mo, 1).getDay();
+    const top = Math.max(dim, ...[...MD].filter(k => k > 0));
+    $('rCalHead').textContent = d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) + ' is shown';
+    let h = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x, i) => '<div class="rp-wk" title="' + WD[DAYS[i]] + '">' + x + '</div>').join('');
+    for (let i = 0; i < lead; i++) h += '<div></div>';
+    for (let k = 1; k <= dim; k++) h += '<input type="checkbox" class="btn-check md" id="md_' + k + '" value="' + k + '" autocomplete="off"' + (MD.has(k) ? ' checked' : '') + '><label class="btn btn-outline-dark" for="md_' + k + '">' + k + '</label>';
+    if (top > dim) h += '<div class="rp-extra mute">Also picked: ' + [...MD].filter(k => k > dim).sort((p, q) => p - q)
+      .map(ordN).join(', ') + ' (not in this month, so it is skipped here) <a href="#" onclick="rpDropExtra(event)">Remove</a></div>';
+    $('rCal').innerHTML = h;
+    $('rFirst').checked = MD.has(1); $('rLast').checked = MD.has(-1);
+  }
+  window.rpDropExtra = function (ev) { ev.preventDefault(); const dim = new Date(startDay().getFullYear(), startDay().getMonth() + 1, 0).getDate(); [...MD].forEach(k => { if (k > dim) MD.delete(k); }); dirty = true; drawCal(); onRule(); };
+  function rpDefaults() {                                     // a fresh weekly or monthly choice starts on the start date's own day
+    const u = unitOf(), d = startDay();
+    if (u === 'WEEKLY' && !document.querySelector('.wd:checked')) $('wd_' + DAYS[d.getDay()]).checked = true;
+    if (u === 'MONTHLY' && (!MD.size)) MD.add(d.getDate());
+  }
+  window.rpChange = function (ev) {
+    const t = ev && ev.target;
+    if (t && t.classList.contains('md')) { if (t.checked) MD.add(+t.value); else MD.delete(+t.value); if (+t.value === 1) $('rFirst').checked = t.checked; }
+    else if (t && t.id === 'rFirst') { if (t.checked) MD.add(1); else MD.delete(1); const c = $('md_1'); if (c) c.checked = t.checked; }
+    else if (t && t.id === 'rLast') { if (t.checked) MD.add(-1); else MD.delete(-1); }
+    else if (t && (t.id === 'rType' || t.id === 'rUnit' || t.id === 'rMonth')) { if (t.id === 'rMonth') RP_NTH = ''; rpDefaults(); }
+    dirty = true; onRule();
+  };
+  window.rpStart = function () { RP_NTH = ''; drawCal(); if (dirty) onRule(); else preview(); };
+  function build() {
+    const t = $('rType').value; if (!t) return '';
+    const d = startDay(), wd = DAYS[d.getDay()], nth = Math.ceil(d.getDate() / 7);
+    const u = unitOf(), n = t === 'CUSTOM' ? Math.max(1, parseInt($('rInt').value, 10) || 1) : 1;
+    let r = 'FREQ=' + u + (n > 1 ? ';INTERVAL=' + n : '');
+    if (u === 'WEEKLY') { const w = [...document.querySelectorAll('.wd:checked')].map(x => x.value); r += ';BYDAY=' + (w.length ? w.join(',') : wd); }
+    if (u === 'MONTHLY') {
+      const mode = t === 'CUSTOM' ? $('rMonth').value : 'pick', md = [...MD].filter(k => k > 0).sort((p, q) => p - q).concat(MD.has(-1) ? [-1] : []);
+      r += { pick: ';BYMONTHDAY=' + (md.length ? md.join(',') : d.getDate()), nth: ';BYDAY=' + (RP_NTH && !/^-1/.test(RP_NTH) ? RP_NTH : nth + wd), last: ';BYDAY=' + (RP_NTH && /^-1/.test(RP_NTH) ? RP_NTH : '-1' + wd), eom: ';BYMONTHDAY=-' + ((+$('rN').value || 0) + 1) }[mode];
+    }
+    const v = $('rEndVal').value.trim();
+    if ($('rEnd').value === 'count' && parseInt(v, 10) > 0) r += ';COUNT=' + parseInt(v, 10);
+    if ($('rEnd').value === 'until' && /^\d{4}-\d{2}-\d{2}$/.test(v)) r += ';UNTIL=' + v.replace(/-/g, '') + 'T235959';
+    return r;
+  }
+  function onRule() { if (dirty) $('rRaw').value = build(); showRule(); preview(); }
+  function showRule() {
+    const t = $('rType').value, u = unitOf(), mode = t === 'CUSTOM' && u === 'MONTHLY' ? $('rMonth').value : 'pick', end = $('rEnd').value;
+    $('rCustom').hidden = t !== 'CUSTOM'; $('rWeek').hidden = u !== 'WEEKLY'; $('rMon').hidden = !(u === 'MONTHLY' && mode === 'pick');
+    $('rMonth').hidden = !(t === 'CUSTOM' && u === 'MONTHLY'); $('rNBox').hidden = !(t === 'CUSTOM' && u === 'MONTHLY' && mode === 'eom');
+    $('rEndBox').hidden = !t; $('rEndValBox').hidden = !t || end === 'never';
+    const ev = $('rEndVal'), ty = end === 'count' ? 'number' : 'date';
+    if (ev.type !== ty) { ev.value = ''; ev.type = ty; } if (ty === 'number') ev.min = '1';
+    $('rEndLbl').textContent = end === 'count' ? 'How many times' : 'Last date';
+    $('rMonCap').textContent = t === 'CUSTOM' ? 'On these dates of the month' : 'Repeat on these dates each month';
+    if (u === 'MONTHLY' && mode === 'pick') drawCal();
+  }
+  function parseRule(r) {                                     // an existing rule opens on the simplest choice that says the same thing
+    const m = Object.fromEntries((r || '').split(';').filter(Boolean).map(x => x.split('='))), n = +m.INTERVAL || 1;
+    const by = (m.BYDAY || '').split(',').filter(Boolean), bmd = (m.BYMONTHDAY || '').split(',').filter(Boolean).map(Number);
+    const plainBy = by.every(x => /^[A-Z]{2}$/.test(x)), pickable = bmd.length > 0 && bmd.every(k => k > 0 || k === -1);
+    const known = Object.keys(m).every(k => ['FREQ', 'INTERVAL', 'BYDAY', 'BYMONTHDAY', 'COUNT', 'UNTIL', 'WKST'].indexOf(k) > -1);
+    let t = '';
+    if (r && known && n === 1) {
+      if (m.FREQ === 'DAILY' && !by.length && !bmd.length) t = 'DAILY';
+      else if (m.FREQ === 'WEEKLY' && plainBy && !bmd.length) t = 'WEEKLY';
+      else if (m.FREQ === 'MONTHLY' && pickable && !by.length) t = 'MONTHLY';
+      else if (m.FREQ === 'YEARLY' && !by.length && !bmd.length && !m.BYMONTH) t = 'YEARLY';
+    }
+    if (r && !t) t = 'CUSTOM';
+    $('rType').value = t; $('rInt').value = t === 'CUSTOM' ? n : 2; $('rUnit').value = m.FREQ || 'WEEKLY';
+    document.querySelectorAll('.wd').forEach(c => c.checked = plainBy && by.includes(c.value));
+    MD = new Set(pickable ? bmd : []);
+    $('rMonth').value = !r || pickable || (m.FREQ === 'MONTHLY' && !by.length && !bmd.length) ? 'pick' : bmd.length && bmd[0] < 0 ? 'eom' : /^-1/.test(by[0] || '') ? 'last' : 'nth';
+    RP_NTH = m.FREQ === 'MONTHLY' && by.length && by.every(x => /^-?\d[A-Z]{2}$/.test(x)) ? by.join(',') : '';   // "1st and 3rd Friday" is kept as it is
+    if (m.FREQ === 'MONTHLY' && !by.length && !bmd.length) MD.add(startDay().getDate());
+    $('rN').value = bmd.length === 1 && bmd[0] < -1 ? -bmd[0] - 1 : 1;
+    $('rEnd').value = m.COUNT ? 'count' : m.UNTIL ? 'until' : 'never';
+    showRule();
+    $('rEndVal').value = m.COUNT || (m.UNTIL ? m.UNTIL.slice(0, 4) + '-' + m.UNTIL.slice(4, 6) + '-' + m.UNTIL.slice(6, 8) : '');
+    if (t === 'WEEKLY' && !by.length) $('wd_' + DAYS[startDay().getDay()]).checked = true;
+    $('rRaw').value = r || ''; dirty = false; preview();
+  }
+  function preview() {   // shows the next dates so a rule that skips this month is obvious
+    const r = $('rRaw').value.trim(), s = $('eStart').value, el = $('rPrev'); if (!r || !s) { el.textContent = ''; return; }
+    try {
+      const all = $('eAll').checked, ds = rrule.rrulestr('DTSTART:' + dtstart(s, all) + '\nRRULE:' + r).all((d, i) => i < 3).map(d => d.toISOString().slice(0, 10));
+      el.innerHTML = ds.length ? '<b>Next dates:</b> ' + ds.join(', ') + (ds[0].slice(0, 7) !== s.slice(0, 7) ? '<br><span class="text-warning">No matching date in the start month on or after the start date, so the first one is ' + ds[0] + '. Move the start date earlier to include this month.</span>' : '') : '<span class="text-warning">This rule has no dates.</span>';
+    } catch (e) { el.innerHTML = '<span class="text-danger">This repeat rule is not valid.</span>'; }
+  }
+  function allDay() {
+    const a = $('eAll').checked, s0 = $('eStart').value, e0 = $('eEnd').value;
+    $('eStart').type = a ? 'date' : 'datetime-local'; $('eEnd').type = a ? 'date' : 'datetime-local'; $('endLbl').textContent = a ? 'Last day' : 'Ends';
+    const ns = a ? s0.slice(0, 10) : (s0.length === 10 ? s0 + 'T09:00' : s0); $('eStart').value = ns;
+    $('eEnd').value = a ? (e0 || s0).slice(0, 10) : (e0.length === 10 ? (e0 === ns.slice(0, 10) ? fmt(new Date(ms(ns) + 36e5)) : e0 + 'T10:00') : (e0 || fmt(new Date(ms(ns) + 36e5))));
+    preview();
+  }
+
+  /* ----- create / edit / delete ----- */
+  function openEv(ev, sel) {
+    const row = ev ? EV.find(x => x.ID === ev.id) : null, all = ev ? ev.allDay : sel.allDay, rec = !!(row && row.RRULE);
+    cur = { row, inst: ev }; $('evHead').textContent = row ? 'Edit Event' : 'New Event'; $('eDel').hidden = !row;
+    $('eAll').checked = all; $('eStart').type = $('eEnd').type = all ? 'date' : 'datetime-local';
+    $('eTitle').value = row ? row.Title : ''; $('eNotes').value = row ? row.Notes : '';
+    fillCats(); $('eCat').value = row ? row.Category : Object.keys(CATS)[0];
+    showShareFor(row);
+    const long = d => d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+    $('scopeBox').hidden = !rec; $('scAll').checked = true; $('endLbl').textContent = all ? 'Last day' : 'Ends';
+    if (rec) $('scopeNote').textContent = 'You opened the occurrence on ' + long(ev.start) + '. This series started on ' + long(new Date(row.Start.slice(0, 10) + 'T00:00')) + '. Editing the entire series changes every occurrence.';
+    setTimes(rec ? 'all' : 'one', ev, sel, row, all);
+    parseRule(row ? row.RRULE : ''); $('rSect').hidden = false; modal.show();
+  }
+  function setTimes(mode, ev, sel, row, all) {   // series dates for "entire series", the clicked occurrence's dates otherwise
+    let s, e;
+    if (mode === 'all' && row) { s = row.Start; e = row.End; if (all) e = e ? addDays(e.slice(0, 10), -1) : s.slice(0, 10); }
+    else { const a = ev ? ev.start : sel.start, b = ev ? ev.end : sel.end; s = fmt(a, all); e = all ? (b ? addDays(fmt(b, true), -1) : fmt(a, true)) : fmt(b || new Date(a.getTime() + 36e5)); }
+    if (all) s = s.slice(0, 10);
+    $('eStart').value = s; $('eEnd').value = e || (all ? s : fmt(new Date(ms(s) + 36e5)));
+  }
+  function setScope() {
+    const one = $('scThis').checked; setTimes(one ? 'one' : 'all', cur.inst, null, cur.row, $('eAll').checked);
+    $('rSect').hidden = one; if (!one) preview();
+  }
+  function persist(row, ex) {
+    if (ex) { GS().withFailureHandler(plUndo).addException(ex.id, ex.key); const o = EV.find(x => x.ID === ex.id); o.Exceptions = (o.Exceptions ? o.Exceptions + ',' : '') + ex.key; }
+    touch(); GS().withFailureHandler(plUndo).saveEvent(row); EV = EV.filter(x => x.ID !== row.ID).concat(row); draw2(); modal.hide();
+  }
+  const scopeOf = () => cur.row && cur.row.RRULE ? document.querySelector('[name=scope]:checked').value : 'all';
+  /* ----- who sees a shared entry: one tick box per role within reach, with group buttons to flip a whole kind at once ----- */
+  function reach() { return (PME.reach || []).slice().sort((a, b) => a.level - b.level || String(a.campus).localeCompare(String(b.campus)) || a.role.localeCompare(b.role)); }
+  function roleLabel(r) { return r.role; }
+  function kindOf(r) { return String(r.kind || String(r.role).split('(')[0]).trim(); }
+  function buildAudience(checked) {                 // checked: null = everything ticked, or a list of role names to tick
+    const list = reach(), want = checked ? {} : null; if (checked) checked.forEach(x => { want[String(x).toLowerCase()] = 1; });
+    $('eAudList').innerHTML = list.map((r, i) => '<label><input type="checkbox" data-kind="' + esc(kindOf(r)) + '" value="' + esc(r.role) + '"' + (!want || want[r.role.toLowerCase()] ? ' checked' : '') + ' onchange="audChanged()"><span title="' + esc(r.role) + '">' + esc(roleLabel(r)) + '</span></label>').join('')
+      || '<div class="small mute">No roles are within your reach.</div>';
+    const kinds = []; list.forEach(r => { const k = kindOf(r); if (kinds.indexOf(k) < 0) kinds.push(k); });
+    $('eAudGroups').innerHTML = '<button type="button" class="gb" data-kind="*" onclick="audGroup(\'*\')">Everyone I reach</button>' +
+      kinds.filter(k => list.filter(r => kindOf(r) === k).length > 1 || kinds.length > 1).map(k => '<button type="button" class="gb" data-kind="' + esc(k) + '" onclick="audGroup(this.dataset.kind)">' + (list.filter(r => kindOf(r) === k).length > 1 ? 'All ' : '') + esc(k) + 's</button>').join('');
+    audChanged();
+  }
+  function audBoxes() { return [...$('eAudList').querySelectorAll('input[type=checkbox]')]; }
+  window.audGroup = function (kind) {
+    const bs = audBoxes().filter(b => kind === '*' || b.dataset.kind === kind), allOn = bs.length && bs.every(b => b.checked);
+    bs.forEach(b => { b.checked = !allOn; }); audChanged();
+  };
+  window.audChanged = function () {
+    const bs = audBoxes(), on = bs.filter(b => b.checked).length;
+    $('eAudGroups').querySelectorAll('.gb').forEach(g => {
+      const mine = g.dataset.kind === '*' ? bs : bs.filter(b => b.dataset.kind === g.dataset.kind), n = mine.filter(b => b.checked).length;
+      g.classList.toggle('on', mine.length > 0 && n === mine.length); g.classList.toggle('part', n > 0 && n < mine.length);
+    });
+    $('eAudNote').textContent = !bs.length ? '' : on === 0 ? 'Nobody is ticked - this will stay on your planner alone.' : on === bs.length ? 'Everyone within your reach will see this (' + on + ' roles).' : on + ' of ' + bs.length + ' roles will see this.';
+  };
+  window.shareToggle = function () { const on = $('eShareOn').checked; $('eAud').hidden = !on; if (on && !audBoxes().length) buildAudience(null); };
+  function showShareFor(o) {
+    if (!$('eShareOn')) return;
+    const shared = !!(o && String(o.Owner || '').toLowerCase() === 'all');
+    $('eShareOn').checked = shared; $('eAud').hidden = !shared;
+    let picked = null;                                // '' or no role: part means everyone it could reach
+    String(o && o.Audience || '').split('|').forEach(p => { const i = p.indexOf(':'); if (i > 0 && p.slice(0, i).trim().toLowerCase() === 'role') picked = p.slice(i + 1).split(',').map(x => x.trim()).filter(Boolean); });
+    buildAudience(picked);
+  }
+  function audienceSpec() {                          // '' when every reachable role is ticked, otherwise the list
+    const bs = audBoxes(), on = bs.filter(b => b.checked).map(b => b.value);
+    if (!bs.length || on.length === bs.length) return 'role:' + bs.map(b => b.value).join(',');
+    return 'role:' + on.join(',');
+  }
+  function saveEv() {
+    const all = $('eAll').checked, s = $('eStart').value; if (!$('eTitle').value.trim() || !s) return toast('Add a title and a start date.', true);
+    const o = cur.row, scope = scopeOf();
+    const row = { ID: 'e' + Date.now(), Title: $('eTitle').value.trim(), Category: $('eCat').value, Start: s, End: all ? ($('eEnd').value > s.slice(0, 10) ? addDays($('eEnd').value, 1) : '') : $('eEnd').value, AllDay: all,
+      RRULE: scope === 'this' ? '' : $('rRaw').value.trim(), Exceptions: '', Notes: $('eNotes').value,
+      Shared: !!($('eShareOn') && !$('eShareBox').hidden && $('eShareOn').checked && audBoxes().some(b => b.checked)) };
+    if (plRefuse(o)) return;
+    if (row.Shared) row.Audience = audienceSpec();
+    if (row.Shared) { row.Owner = 'ALL'; row.From = o ? o.From : ''; }
+    if (o && scope === 'this') return persist(row, { id: o.ID, key: fmt(cur.inst.start, cur.inst.allDay) });   // detach this one occurrence
+    if (o) { row.ID = o.ID; if (o.RRULE) row.Exceptions = o.Exceptions; }
+    persist(row);
+  }
+  async function delEv() {
+    const o = cur.row; if (!o) return; const scope = scopeOf();
+    if (plRefuse(o)) return;
+    if (!(await JTM.confirm(scope === 'this' ? 'Only this one day is removed. The rest of the series stays.' : o.RRULE ? 'Every day of this repeating entry is removed.' : 'This entry is removed from the planner.', { title: scope === 'this' ? 'Delete only this occurrence?' : o.RRULE ? 'Delete the whole series?' : 'Delete this entry?', ok: 'Delete', danger: true }))) return;
+    touch();
+    if (scope === 'this') { const key = fmt(cur.inst.start, cur.inst.allDay); GS().withFailureHandler(plUndo).addException(o.ID, key); o.Exceptions = (o.Exceptions ? o.Exceptions + ',' : '') + key; }
+    else { GS().withFailureHandler(plUndo).deleteEvent(o.ID); EV = EV.filter(x => x.ID !== o.ID); }
+    draw2(); modal.hide();
+  }
+  async function moved(i) {
+    const ev = i.event, o = EV.find(x => x.ID === ev.id), all = ev.allDay, st = fmt(ev.start, all), en = ev.end ? fmt(ev.end, all) : '';
+    if (plRefuse(o)) return i.revert();
+    if (!o.RRULE) { Object.assign(o, { Start: st, End: en, AllDay: all }); touch(); GS().withFailureHandler(plUndo).saveEvent(o); return renderToday(); }
+    if (!(await JTM.confirm('Only this one day moves. The rest of the series stays where it is.', { title: 'Move only this occurrence?', ok: 'Move' }))) return i.revert();
+    persist(Object.assign({}, o, { ID: 'e' + Date.now(), Start: st, End: en, AllDay: all, RRULE: '', Exceptions: '' }), { id: o.ID, key: fmt(i.oldEvent.start, all) });
+  }
+
+  /* ----- to-do list (drag to reorder) ----- */
+  const saveTd = () => { if (plPv()) { if (window.toast) window.toast(plWhy(null), true); lastWrite = 0; return refreshPlanner(true); } touch(); GS().withFailureHandler(plUndo).saveTodos(TD); };
+  function onTaskDrop(evt) {   // dragging into another group changes the task's category
+    const t = TD.find(x => x.ID === evt.item.dataset.id); if (t) t.Category = evt.to.dataset.cat;
+    const ids = [...document.querySelectorAll('#todos li')].map(l => l.dataset.id), rest = TD.filter(x => !ids.includes(x.ID));
+    TD = rest.concat(ids.map(id => TD.find(x => x.ID === id)).filter(Boolean)); saveTd(); renderTodos();
+  }
+  function renderTodos() {
+    const key = selKey(), vis = visTasks(key), done = vis.filter(isDone).length, short = k => new Date(k + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    $('tdCount').textContent = done + ' of ' + vis.length + ' done'; $('tdBar').style.width = (vis.length ? done / vis.length * 100 : 0) + '%';
+    const taskLi = t => { const d = isDone(t), late = tdKey(t) < key;
+      return '<li data-id="' + t.ID + '" class="d-flex gap-2 py-2 align-items-center"><span class="handle" title="Drag to reorder, or into another group to change its category">&#8942;&#8942;</span><input type="checkbox" class="form-check-input mt-0" ' + (d ? 'checked' : '') + ' onchange="tdDone(\'' + t.ID + '\',this.checked)"><span class="flex-grow-1 ' + (d ? 'done' : '') + '">' + esc(t.Text) + (late ? ' <span class="chip" style="--c:var(--wait)">from ' + short(tdKey(t)) + '</span>' : '') + '</span><button class="btn-close btn-sm" title="Delete" onclick="tdDel(\'' + t.ID + '\')"></button></li>'; };
+    tdSorts.forEach(x => x.destroy()); tdSorts = [];
+    const groups = {}; vis.forEach(t => { const k = catKey(t.Category); (groups[k] = groups[k] || { name: t.Category || '', items: [] }).items.push(t); });
+    const list = Object.values(groups).sort((a, b) => rankOf(a.name) - rankOf(b.name) || a.name.localeCompare(b.name));
+    $('todos').innerHTML = list.map(g => '<div class="tg-head"><span class="dot" style="background:' + (g.name ? colorOf(g.name) : 'var(--mute)') + '"></span>' + esc(g.name || 'General') + '<span> ' + g.items.length + '</span></div><ul class="tg" data-cat="' + esc(g.name) + '">' + g.items.map(taskLi).join('') + '</ul>').join('') || '<div class="mute small py-2">No tasks for this day.</div>';
+    document.querySelectorAll('#todos .tg').forEach(ul => tdSorts.push(Sortable.create(ul, { group: 'tasks', handle: '.handle', animation: 150, onEnd: onTaskDrop })));
+    renderToday();
+  }
+  const archTd = items => { if (items.length) GS().archiveTodos(items); };
+  function tdAdd() { const v = $('tdText').value.trim(); if (!v) return; TD.push({ ID: 't' + Date.now(), Text: v, Done: false, Date: selKey(), Category: $('tdCat').value }); $('tdText').value = ''; saveTd(); renderTodos(); }
+  function tdDone(id, c) { TD.find(t => t.ID === id).Done = c; saveTd(); renderTodos(); }
+  function tdDel(id) { archTd(TD.filter(t => t.ID === id && isDone(t))); TD = TD.filter(t => t.ID !== id); saveTd(); renderTodos(); }
+  window.addEventListener('load', () => go(2));
+  function tdClear() { archTd(TD.filter(isDone)); TD = TD.filter(t => !isDone(t)); saveTd(); renderTodos(); }
+</script>
+<script>
+/* The frame opens the planner: the first time it builds the calendar, after that it reads it again. */
+JTM.page(JTM.NUM['Planner'], {
+  open: function () { if (!started) { started = true; initPlanner(); } else if (cal) { cal.updateSize(); refreshPlanner(true); } },
+  warm: function () {}
+});
+</script>

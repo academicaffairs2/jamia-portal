@@ -25,7 +25,8 @@
   const NUM = { 'Campus Status': 1, 'Planner': 2, 'Settings': 3, 'Rosters': 4, 'Academic Coursework': 5, 'Behavior & Conduct': 6, 'Personal Development': 7, 'Islamic Studies': 8,
     'Progress Reports': 9, 'Announcements': 10, 'Resource Center': 11, 'Action Center': 12, 'Roles & Users': 13, 'Gradebook': 14, 'Help Center': 15, 'Alumni': 16, 'Admissions': 17, 'Database': 18 };
   /* The file under /views that holds each page. A page with no file yet shows the Under Maintenance card. */
-  const VIEW = { 4: 'rosters', 5: { lib: 'programs' }, 6: { lib: 'programs' }, 7: { lib: 'programs' }, 8: ['islamic', 'attendance'], 13: 'roles', 14: 'gradebook', 18: 'database' };   // { lib }: one file draws several pages
+  const VIEW = { 2: 'planner', 4: 'rosters', 10: 'announcements', 5: { lib: 'programs' }, 6: { lib: 'programs' }, 7: { lib: 'programs' }, 8: ['islamic', 'attendance'], 13: 'roles', 14: 'gradebook', 18: 'database' };   // { lib }: one file draws several pages
+  const SCRIPTS = { 2: ['/vendor/rrule.min.js', '/vendor/fullcalendar.min.js', '/vendor/fullcalendar-rrule.min.js'] };   // libraries a page needs, loaded in this order before it
   const NEEDS = { 8: [14] };                                            // Islamic Studies shows the Gradebook as one of its parts, so it brings that page's file too
   /* The Gradebook is a part of Islamic Studies for everyone who has that page; only someone without it gets the Gradebook as a page of its own. */
   const has = function (me, name) { const t = (me && me.tabs) || {}; return name in t && t[name] !== 'none'; };
@@ -82,7 +83,9 @@
       if (!LIBS[lib]) LIBS[lib] = get(lib).then(function (html) { const box = document.createElement('div'); box.id = 'lib_' + lib; document.body.appendChild(box); box.appendChild(frag(html)); }, function (e) { LIBS[lib] = null; throw e; });
       return (JTM.loaded[n] = LIBS[lib].then(function () { pg.innerHTML = ''; const h = JTM.pages[n]; if (h && h.mount) h.mount(pg); }).catch(function (e) { return broke(n, pg, e); }));
     }
-    return (JTM.loaded[n] = Promise.all([Promise.all(files.map(get)), Promise.all((NEEDS[n] || []).map(ensureView))]).then(function (got) {
+    const script = function (src) { return new Promise(function (ok, bad) { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = function () { bad(new Error('A file the page needs did not load (' + src + ').')); }; document.head.appendChild(el); }); };
+    const libs = (SCRIPTS[n] || []).reduce(function (p, src) { return p.then(function () { return script(src); }); }, Promise.resolve());
+    return (JTM.loaded[n] = Promise.all([Promise.all(files.map(get)), Promise.all((NEEDS[n] || []).map(ensureView)), libs]).then(function (got) {
       pg.innerHTML = '';
       got[0].forEach(function (html) { pg.appendChild(frag(html)); });
     }).catch(function (e) { return broke(n, pg, e); }));

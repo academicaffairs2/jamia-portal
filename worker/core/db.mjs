@@ -125,6 +125,21 @@ export const MIGRATIONS = [
        goals TEXT NOT NULL DEFAULT '', tutor TEXT NOT NULL DEFAULT '', signed TEXT NOT NULL DEFAULT '', by_email TEXT NOT NULL DEFAULT '', at TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT '',
        expected INTEGER NOT NULL DEFAULT 0, UNIQUE (student_id, month))`,
     `CREATE INDEX evaluations_where ON evaluations(campus, month)`
+  ] },
+  { v: 5, sql: [
+    // the Planner: everyone's own entries and to-dos, shared entries (owner_id 0) with who they are for, and the announcements that make some of them
+    `CREATE TABLE categories (name TEXT PRIMARY KEY COLLATE NOCASE, color TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0)`,
+    `INSERT INTO categories (name, color, sort) VALUES ('Urgent', '#dc3545', 1), ('Meeting', '#0d6efd', 2), ('Deadline', '#fd7e14', 3), ('Personal Development', '#198754', 4), ('Academic', '#6f42c1', 5), ('Admin', '#6c757d', 6)`,
+    `CREATE TABLE events (id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT '', start TEXT NOT NULL DEFAULT '', end TEXT NOT NULL DEFAULT '', all_day INTEGER NOT NULL DEFAULT 1,
+       rrule TEXT NOT NULL DEFAULT '', exceptions TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', owner_id INTEGER NOT NULL DEFAULT 0, audience TEXT NOT NULL DEFAULT '', by_id INTEGER NOT NULL DEFAULT 0,
+       created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX events_owner ON events(owner_id)`,
+    `CREATE TABLE todos (user_id INTEGER NOT NULL, id TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', done INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0, date TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT '',
+       PRIMARY KEY (user_id, id))`,
+    `CREATE TABLE todo_archive (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, text TEXT NOT NULL, date TEXT NOT NULL DEFAULT '', archived_at TEXT NOT NULL)`,
+    `CREATE INDEX todo_archive_user ON todo_archive(user_id)`,
+    `CREATE TABLE announcements (id TEXT PRIMARY KEY, title TEXT NOT NULL, message TEXT NOT NULL DEFAULT '', campuses TEXT NOT NULL DEFAULT 'ALL', grades TEXT NOT NULL DEFAULT 'ALL', deadline TEXT NOT NULL DEFAULT '',
+       dates TEXT NOT NULL DEFAULT '', posted TEXT NOT NULL, updated TEXT NOT NULL DEFAULT '', by_id INTEGER NOT NULL DEFAULT 0, also TEXT NOT NULL DEFAULT '', audience TEXT NOT NULL DEFAULT '')`
   ] }
 ];
 
@@ -172,6 +187,11 @@ export const TABLE_NOTES = {
   conduct: { about: 'Behavior & Conduct: each student\'s six scores out of 10 for one half of a month (period 2026-12a is the 1st to the 14th, 2026-12b the 15th on).' },
   conduct_changes: { about: 'Behavior & Conduct: every score that was changed after it was first saved.', guard: 'log' },
   evaluations: { about: 'Academic Coursework: a tutor\'s monthly evaluation of a student, with the overall score out of 36.' },
+  categories: { about: 'Planner: the shared list of categories and their colours. A person\'s own colours and extra categories are in user_settings.' },
+  events: { about: 'Planner: every entry. owner_id is whose planner it is on; 0 means shared, and audience says who sees it. An id starting an_ belongs to an announcement.' },
+  todos: { about: 'Planner: each person\'s to-do list.' },
+  todo_archive: { about: 'Planner: to-dos a person cleared away after finishing them.', guard: 'log' },
+  announcements: { about: 'Announcements. Each one also has its own Planner entries (events whose id starts an_ and then its id).' },
   gb_log: { about: 'Gradebook: every mark that was changed after it was first entered, and every column removed.', guard: 'log' },
   gb_history: { about: 'Gradebook: each student\'s overall result week by week, for the trend line.', guard: 'system' }
 };

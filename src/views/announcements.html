@@ -1,0 +1,221 @@
+<!-- ANNOUNCEMENTS. Carried over from the old portal by tools/port_announcements.py. -->
+<style>
+  .an-post { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1rem 1.15rem; margin-bottom:.8rem; border-left:5px solid var(--accent); }
+  .an-post.ended { opacity:.65; border-left-color:var(--line); }
+  .an-post h5 { font-family:Newsreader,Georgia,serif; font-weight:700; margin:0; }
+  .an-badge { display:inline-block; font-size:.7rem; font-weight:700; padding:.12rem .55rem; border-radius:99px; background:var(--soft); margin-right:.3rem; }
+  .an-badge.run { background:color-mix(in srgb,var(--ok) 18%,transparent); color:var(--ok); }
+  .an-badge.soon { background:color-mix(in srgb,var(--wait) 18%,transparent); color:var(--wait); }
+  .an-chip { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; padding:.3rem .8rem; font-weight:600; font-size:.85rem; cursor:pointer; }
+  .an-chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .an-empty { text-align:center; padding:3rem 1rem; background:var(--card); border:1px dashed var(--line); border-radius:14px; }
+  .an-pick { display:flex; flex-wrap:wrap; gap:.35rem .9rem; border:1px solid var(--line); border-radius:10px; padding:.55rem .7rem; }
+  .an-dchip { display:inline-flex; align-items:center; gap:.35rem; background:var(--soft); border-radius:99px; padding:.15rem .3rem .15rem .7rem; font-size:.8rem; margin:0 .3rem .3rem 0; }
+  .an-dchip button { border:0; background:none; font-weight:700; color:var(--mute); cursor:pointer; }
+  .an-who { background:var(--soft); border-radius:10px; padding:.55rem .75rem; font-size:.86rem; }
+  .an-people { border:1px solid var(--line); border-radius:10px; max-height:210px; overflow:auto; padding:.35rem .6rem; }
+  .an-people label { display:flex; align-items:center; gap:.5rem; padding:.2rem 0; cursor:pointer; } .an-people .r { color:var(--mute); font-size:.78rem; margin-left:auto; text-align:right; }
+</style>
+<div id="an_root">
+  <div class="mb-3">
+    <div class="d-flex flex-wrap gap-2 align-items-center"><h2 class="mb-0 me-auto" style="font-size:1.5rem">Announcements</h2>
+      <button class="btn btn-outline-dark btn-sm" onclick="ANN.reload()">Refresh</button>
+      <button class="btn btn-dark btn-sm" onclick="ANN.newPost()">+ New announcement</button></div></div>
+  <div id="an_chips" class="d-flex flex-wrap gap-2 mb-3"></div>
+  <div id="an_body"><div class="skel"><i></i><i></i><i></i></div></div>
+</div>
+
+<div class="modal fade" id="an_m" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h5 id="an_head" class="modal-title">New Announcement</h5></div>
+  <div class="modal-body">
+    <div id="an_err" class="alert alert-danger py-2 small" hidden></div>
+    <div><label class="small fw-semibold">Title</label><input id="an_title" class="form-control" maxlength="200"></div>
+    <div class="mt-2"><label class="small fw-semibold">Message</label><textarea id="an_msg" class="form-control" rows="5"></textarea></div>
+    <div class="mt-3"><label class="small fw-semibold">Campuses</label><div id="an_c" class="an-pick" onchange="ANN.who()"></div></div>
+    <div class="mt-3"><label class="small fw-semibold">Grades</label><div id="an_g" class="an-pick" onchange="ANN.who()"></div></div>
+    <div class="mt-3" id="an_alsow"><label class="small fw-semibold">Also show to <span class="mute fw-normal">(optional)</span></label>
+      <input id="an_q" class="form-control form-control-sm mb-1" placeholder="Search staff by name or role" oninput="ANN.people()">
+      <div id="an_people" class="an-people" onchange="ANN.pick()"></div></div>
+    <div id="an_who" class="an-who mt-3"></div>
+    <div class="row g-3 mt-1">
+      <div class="col-md-5"><label class="small fw-semibold">Deadline <span class="mute fw-normal">(optional)</span></label><input id="an_dl" type="datetime-local" class="form-control" onchange="ANN.hint()"></div>
+      <div class="col-md-7"><label class="small fw-semibold">Run on these days <span class="mute fw-normal">(optional)</span></label>
+        <div class="d-flex flex-wrap gap-2 align-items-center"><input id="an_d1" type="date" min="2020-01-01" max="2100-12-31" class="form-control form-control-sm" style="width:auto" onchange="ANN.limits()"><span class="mute small">to</span><input id="an_d2" type="date" min="2020-01-01" max="2100-12-31" class="form-control form-control-sm" style="width:auto" onchange="ANN.limits()"><button type="button" class="btn btn-outline-dark btn-sm" onclick="ANN.addDays()">Add</button></div>
+        <div class="small mute mt-1">One day: fill the first box only. A range: fill both. The end day cannot be before the start day.</div></div>
+    </div>
+    <div id="an_dchips" class="mt-2"></div>
+    <div id="an_hint" class="small mute mt-2"></div>
+    <div id="an_note" class="small mt-2"></div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-dark" onclick="ANN.cancel()">Cancel</button><button type="button" id="an_go" class="btn btn-dark" onclick="ANN.submit()">Post announcement</button></div>
+</div></div></div>
+
+<script>
+(function () {
+  var S = { D: null, f: 'all', editId: '', newId: '', dates: [], modal: null, loaded: false, busy: false };
+  function g(id) { return document.getElementById('an_' + id); }
+  function e2(s) { return String(s == null ? '' : s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;'); }
+  function ms(k) { var p = String(k).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
+  function ymd(t) { var d = new Date(t); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
+  function nice(k) { if (!k) return ''; var d = new Date(String(k).length > 10 ? String(k) : k + 'T00:00'); return isNaN(d) ? k : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
+  function niceT(k) { k = String(k || ''); if (k.length <= 10) return nice(k); var d = new Date(k); return isNaN(d) ? k : d.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  function rangeText(r) { return r[0] === r[1] ? nice(r[0]) : nice(r[0]) + ' to ' + nice(r[1]); }
+  function modalOpen() { var m = g('m'); return !!(m && m.classList.contains('show')); }
+  function showErr(m) { var b = g('err'); if (b) { b.textContent = m; b.hidden = false; } if (window.toast) toast(m, true); }
+  function clearErr() { var b = g('err'); if (b) b.hidden = true; }
+
+  /* ---- loading and drawing the list (this part only ever reads from the server) ---- */
+  function loadList(after) {
+    GS().withSuccessHandler(function (d) { S.D = d; S.loaded = true; if (after) after(); })
+      .withFailureHandler(function (e) { g('body').innerHTML = '<div class="text-danger">' + e2(e.message) + '</div>'; }).getAnnouncements();
+  }
+  function openPage() { if (S.loaded) drawList(); loadList(drawList); }
+  function warmPage() { if (!S.loaded) loadList(function () {}); }
+  function reloadList() { loadList(drawList); }
+  function drawList() {
+    try { drawListInner(); } catch (e) { g('body').innerHTML = '<div class="text-danger">The list could not be drawn: ' + e2(e.message) + '</div>'; }
+  }
+  function drawListInner() {
+    var D = S.D; if (!D) return;
+    var cnt = { all: D.items.length, running: 0, upcoming: 0, ended: 0 };
+    D.items.forEach(function (x) { cnt[x.status] = (cnt[x.status] || 0) + 1; });
+    g('chips').innerHTML = [['all', 'All'], ['running', 'Running Now'], ['upcoming', 'Upcoming'], ['ended', 'Ended']].map(function (c) {
+      return '<button class="an-chip' + (S.f === c[0] ? ' on' : '') + '" data-f="' + c[0] + '" onclick="ANN.filter(this.dataset.f)">' + c[1] + ' (' + (cnt[c[0]] || 0) + ')</button>';
+    }).join('');
+    var order = { running: 0, upcoming: 1, ended: 2 };
+    var list = D.items.filter(function (x) { return S.f === 'all' || x.status === S.f; }).sort(function (a, b) { return (order[a.status] - order[b.status]) || (b.posted > a.posted ? 1 : -1); });
+    var warn = D.bad && D.bad.length ? '<div class="text-danger small mb-2">Some rows in the Announcements tab could not be read: ' + e2(D.bad.join('; ')) + '</div>' : '';
+    var cards = list.map(function (a) { return cardHtml(a); }).join('');
+    g('body').innerHTML = warn + (cards || '<div class="an-empty"><h5 class="serif">' + (D.items.length ? 'Nothing in this view' : 'No announcements yet') + '</h5><div class="mute mb-3">Post one and it also appears on the Planner for the days it runs.</div><button class="btn btn-dark btn-sm" onclick="ANN.newPost()">+ New announcement</button></div>');
+  }
+  function cardHtml(a) {
+    var who = a.campuses[0] === 'ALL' ? 'All campuses' : a.campuses.join(', ');
+    var gr = a.grades[0] === 'ALL' ? 'All grades' : a.grades.join(', ');
+    var st = a.status === 'running' ? '<span class="an-badge run">Running now</span>' : a.status === 'upcoming' ? '<span class="an-badge soon">Upcoming</span>' : '<span class="an-badge">Ended</span>';
+    return '<div class="an-post ' + a.status + '"><div class="d-flex align-items-start gap-2"><h5 class="me-auto">' + e2(a.title) + '</h5>' +
+      (a.locked ? '<span class="small mute text-nowrap" title="Only the person who posted it, or someone in a higher role, can change it">' + (a.postedBy ? 'Posted by ' + e2(a.postedBy) : 'Posted by someone else') + '</span>'
+        : '<button class="btn btn-outline-dark btn-sm" data-id="' + e2(a.id) + '" onclick="ANN.edit(this.dataset.id)">Edit</button>' +
+          '<button class="btn btn-outline-danger btn-sm" data-id="' + e2(a.id) + '" onclick="ANN.del(this.dataset.id)">Delete</button>') + '</div>' +
+      '<div class="my-1">' + st + '<span class="an-badge">' + e2(who) + '</span><span class="an-badge">' + e2(a.grades[0] === 'ALL' ? gr : gr + ' students only') + '</span>' +
+        ((a.alsoNames || []).length ? '<span class="an-badge" title="' + e2(a.alsoNames.join(', ')) + '">Also: ' + e2(a.alsoNames.length > 3 ? a.alsoNames.slice(0, 3).join(', ') + ' +' + (a.alsoNames.length - 3) : a.alsoNames.join(', ')) + '</span>' : '') + '</div>' +
+      '<div class="small"><b>Runs:</b> ' + a.ranges.map(function (r) { return e2(rangeText(r)); }).join(' &middot; ') + (a.deadline ? ' &nbsp;<b>Deadline:</b> ' + e2(niceT(a.deadline)) : '') + '</div>' +
+      '<div class="mt-2" style="white-space:pre-wrap">' + e2(a.message) + '</div>' +
+      '<div class="small mute mt-2">Posted ' + e2(a.posted) + (a.updated ? ' &middot; Updated ' + e2(a.updated) : '') + ' &middot; Shown on the Planner</div></div>';
+  }
+  function setFilter(f) { S.f = f; drawList(); }
+
+  /* ---- the card (form) ---- */
+  function drawBoxes(host, names, allLabel, chosen, cls, noAll) {
+    // noAll: a campus role gets its own campus(es) only - no "All campuses" box; a single campus comes pre-ticked.
+    var all = !noAll && chosen.length === 1 && chosen[0] === 'ALL';
+    if (noAll && names.length === 1 && !chosen.length) chosen = names.slice();
+    g(host).innerHTML = (noAll ? '' : '<label class="form-check"><input type="checkbox" class="form-check-input an-all-' + cls + '" ' + (all ? 'checked' : '') + ' data-k="' + cls + '" onchange="ANN.allToggle(this.dataset.k)"> <b>' + allLabel + '</b></label>') +
+      names.map(function (n) {
+        return '<label class="form-check"><input type="checkbox" class="form-check-input an-' + cls + '" value="' + e2(n) + '" ' + (all || chosen.indexOf(n) >= 0 ? 'checked' : '') + ' ' + (all ? 'disabled' : '') + '> ' + e2(n) + '</label>';
+      }).join('');
+  }
+  function toggleAll(cls) {
+    var a = document.querySelector('.an-all-' + cls); if (!a) return;
+    var on = a.checked;
+    document.querySelectorAll('.an-' + cls).forEach(function (b) { b.disabled = on; b.checked = on; });
+    drawWho();
+  }
+  /* "Also show to": staff the poster names. Ticked people stay ticked while the list is searched. */
+  function drawPeople() {
+    var q = String(g('q').value || '').toLowerCase().trim(), list = (S.D.people || []).filter(function (p) { return !q || (p.name + ' ' + p.role).toLowerCase().indexOf(q) > -1 || S.also.indexOf(p.email) > -1; });
+    g('people').innerHTML = list.length ? list.map(function (p) {
+      return '<label><input type="checkbox" class="form-check-input an-pp" value="' + e2(p.email) + '"' + (S.also.indexOf(p.email) > -1 ? ' checked' : '') + '><span>' + e2(p.name) + '</span><span class="r">' + e2(p.role) + '</span></label>';
+    }).join('') : '<div class="small mute py-1">Nobody matches.</div>';
+  }
+  function pickPeople() {
+    document.querySelectorAll('.an-pp').forEach(function (b) { var i = S.also.indexOf(b.value); if (b.checked && i < 0) S.also.push(b.value); if (!b.checked && i > -1) S.also.splice(i, 1); });
+    drawWho();
+  }
+  /* Says in one line who will see it, as the server works it out (Announcements.gs: annAudience_). */
+  function drawWho() {
+    var c = readBoxes('c'), gr = readBoxes('g'), names = {}; (S.D.people || []).forEach(function (p) { names[p.email] = p.name; });
+    var where = !c.length ? 'no campus yet' : c[0] === 'ALL' ? 'every campus' : c.join(', ');
+    var base = !gr.length ? 'Choose the grades.' : gr[0] === 'ALL' ? 'Everyone at ' + where + ' in your role and below: staff and students.' : 'Only ' + gr.join(', ') + ' students at ' + where + '. Staff do not see it unless you add them below.';
+    var add = S.also.length ? ' Also: ' + S.also.map(function (e) { return names[e] || e; }).join(', ') + '.' : '';
+    g('who').innerHTML = '<b>Who sees it:</b> ' + e2(base + add) + ' <span class="mute">You always see your own.</span>';
+  }
+  function readBoxes(cls) {
+    var a = document.querySelector('.an-all-' + cls);
+    if (a && a.checked) return ['ALL'];
+    return Array.prototype.slice.call(document.querySelectorAll('.an-' + cls)).filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+  }
+  function drawDayChips() {
+    var rs = [];
+    S.dates.slice().sort().forEach(function (k) { var l = rs[rs.length - 1]; if (l && ms(k) - ms(l[1]) === 864e5) l[1] = k; else rs.push([k, k]); });
+    g('dchips').innerHTML = rs.map(function (r) {
+      return '<span class="an-dchip">' + e2(rangeText(r)) + '<button type="button" title="Remove" data-a="' + r[0] + '" data-b="' + r[1] + '" onclick="ANN.dropDays(this.dataset.a,this.dataset.b)">&times;</button></span>';
+    }).join('');
+    showHint();
+  }
+  function showHint() {
+    var dl = g('dl').value;
+    g('hint').textContent = S.dates.length ? 'It will appear on the Planner on each of these days' + (dl ? ', with a Due entry on the deadline day.' : '.')
+      : dl ? 'No days chosen: it will show on the Planner from today until the deadline day.' : 'No days or deadline chosen: it will show on the Planner today only.';
+  }
+  function dateLimits() {   // the end day can never be picked before the start day
+    var a = g('d1').value, b = g('d2').value;
+    g('d2').min = a || '2020-01-01'; g('d1').max = b || '2100-12-31';
+    if (a && b && b < a) { g('d2').value = ''; g('d2').min = a; showErr('The end day cannot be before the start day.'); } else clearErr();
+  }
+  function addDays() {
+    var a = g('d1').value, b = g('d2').value || a;
+    if (!a) return showErr('Pick the first day.');
+    if (a.length !== 10 || b.length !== 10 || a < '2020-01-01' || b > '2100-12-31') return showErr('Choose real dates between 2020 and 2100.');
+    if (b < a) { g('d2').value = ''; return showErr('The end day cannot be before the start day.'); }
+    if ((ms(b) - ms(a)) / 864e5 > 365) return showErr('That range is longer than a year.');
+    clearErr();
+    for (var t = ms(a); t <= ms(b); t += 864e5) { var k = ymd(t); if (S.dates.indexOf(k) < 0) S.dates.push(k); }
+    g('d1').value = ''; g('d2').value = ''; dateLimits(); drawDayChips();
+  }
+  function dropDays(a, b) { S.dates = S.dates.filter(function (k) { return ms(k) < ms(a) || ms(k) > ms(b); }); drawDayChips(); }
+  function openForm(e) {
+    var D = S.D; S.editId = e.id || '';
+    S.newId = e.id ? '' : 'n' + Date.now() + String(Math.floor(Math.random() * 1e6)).padStart(6, '0');   // made once per card, so a second press of Post cannot add a second copy
+    S.busy = false; g('go').disabled = false; S.dates = (e.dates || []).slice();
+    g('head').textContent = e.id ? 'Edit Announcement' : 'New Announcement'; g('go').textContent = e.id ? 'Post the update' : 'Post announcement';
+    g('title').value = e.title || ''; g('msg').value = e.message || '';
+    g('dl').value = e.deadline && e.deadline.length === 10 ? e.deadline + 'T23:59' : (e.deadline || '');
+    drawBoxes('c', D.campuses, 'All campuses', e.campuses || [], 'c', !!D.scoped); drawBoxes('g', D.grades, 'All grades', e.grades || [], 'g');
+    S.also = (e.also || []).slice(); g('q').value = ''; g('alsow').hidden = !(D.people || []).length; drawPeople(); drawWho();
+    g('d1').value = ''; g('d2').value = ''; dateLimits(); clearErr();
+    g('note').textContent = e.id ? 'The update replaces the old post and its Planner entries right away. Its original posted time is kept.' : '';
+    drawDayChips();
+    if (!S.modal) S.modal = new bootstrap.Modal(g('m'), { backdrop: 'static', keyboard: false });
+    S.modal.show(); setTimeout(function () { g('title').focus(); }, 250);
+  }
+  function newPost() { if (!S.D) return loadList(function () { openForm({}); }); openForm({}); }
+  function editPost(id) { var a = S.D && S.D.items.find(function (x) { return x.id === id; }); if (a && a.locked) return toast('Only the person who posted it, or someone in a higher role, can change it.', true); if (a) openForm(a); }
+  function cancelForm() { if (S.modal) S.modal.hide(); S.editId = ''; }
+  function submitForm() {   // only the Post button calls this
+    if (S.busy) return;
+    var a = { v: 3, id: S.editId || S.newId, title: g('title').value.trim(), message: g('msg').value.trim(), campuses: readBoxes('c'), grades: readBoxes('g'), deadline: g('dl').value, dates: S.dates.slice(), also: (S.also || []).slice() };
+    if (!a.title) { showErr('Give the announcement a title.'); return g('title').focus(); }
+    if (!a.message) { showErr('Write the announcement message.'); return g('msg').focus(); }
+    if (!a.campuses.length) return showErr(S.D && S.D.scoped ? 'Choose the campus.' : 'Choose at least one campus, or All campuses.');
+    if (!a.grades.length) return showErr('Choose at least one grade, or All grades.');
+    clearErr(); S.busy = true; g('go').disabled = true;
+    var wasEdit = !!S.editId;
+    GS().withSuccessHandler(function (res) {
+      S.busy = false; g('go').disabled = false;
+      toast(wasEdit ? 'Update posted. Planner updated.' : 'Posted. Added to the Planner.');
+      S.modal.hide(); S.editId = ''; S.newId = ''; S.f = 'all';
+      if (res && res.all) { S.D = res.all; drawList(); } else loadList(drawList);
+      if (window.refreshPlanner) refreshPlanner(true);
+    }).withFailureHandler(function (e) { S.busy = false; g('go').disabled = false; showErr(e.message); }).saveAnnouncement(a);
+  }
+  async function deletePost(id) {
+    if (!(await JTM.confirm('It is also removed from the Planner of everyone it reached.', { title: 'Delete this announcement?', ok: 'Delete', danger: true }))) return;
+    GS().withSuccessHandler(function () { toast('Deleted. Removed from the Planner.'); loadList(drawList); if (window.refreshPlanner) refreshPlanner(true); })
+      .withFailureHandler(function (e) { toast(e.message, true); }).deleteAnnouncement(id);
+  }
+  window.ANN = { open: openPage, warm: warmPage, reload: reloadList, filter: setFilter, newPost: newPost, edit: editPost, cancel: cancelForm, submit: submitForm, del: deletePost,
+    allToggle: toggleAll, addDays: addDays, dropDays: dropDays, limits: dateLimits, hint: showHint, who: drawWho, people: drawPeople, pick: pickPeople };
+  setInterval(function () { var pg = document.getElementById('pg10'); if (pg && !pg.hidden && !document.hidden && !modalOpen()) loadList(drawList); }, 60000);
+})();
+</script>
+<script>JTM.page(JTM.NUM['Announcements'], { open: ANN.open, warm: ANN.warm });</script>
