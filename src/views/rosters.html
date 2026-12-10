@@ -81,7 +81,7 @@
     });
     const act = p.students.filter(s => s.active).length;
     return '<div class="prog"><div class="phead"><b>' + esc(p.program) + ' roster</b><span class="mute small">' + act + ' active</span>' + 
-      (ed ? '<span class="ms-auto d-flex gap-1"><button class="btn btn-outline-dark btn-sm" onclick="rbOpen(' + ci + ',' + pi + ')"' + (p.error ? ' disabled' : '') + '>Add A Batch</button><button class="btn btn-dark btn-sm" onclick="rAdd(' + ci + ',' + pi + ')"' + (p.error ? ' disabled' : '') + '>Add Student</button></span>' : '') + '</div>' +
+      (ed ? '<span class="ms-auto d-flex flex-wrap gap-1 justify-content-end">' + (p.program === 'Jamia' ? '<button class="btn btn-outline-dark btn-sm" onclick="rCards(' + ci + ', this)" title="Makes the engraving files for a student\'s ID card, and lists who still needs one.">ID Cards</button>' : '') + '<button class="btn btn-outline-dark btn-sm" onclick="rbOpen(' + ci + ',' + pi + ')"' + (p.error ? ' disabled' : '') + '>Add A Batch</button><button class="btn btn-dark btn-sm" onclick="rAdd(' + ci + ',' + pi + ')"' + (p.error ? ' disabled' : '') + '>Add Student</button></span>' : '') + '</div>' +
       (p.error ? '<div class="rerr">' + esc(p.error) + '</div>' : '') +
       '<table class="rt">' + (rows || '<tr><td class="mute small">' + (p.students.length ? 'No matches.' : 'No students yet.') + '</td></tr>') + '</table></div>';
   }
@@ -95,6 +95,10 @@
       '<div class="stu-card"><div class="stu-kv"><div><span>Campus</span><span>' + esc(hit.campus) + '</span></div><div><span>Programme</span><span>' + esc(hit.program) + '</span></div>' + (hit.s.id ? '<div><span>Student ID</span><span>' + esc(hit.s.id) + '</span></div>' : '') + '<div><span>Grade</span><span>' + esc(hit.s.grade || '-') + '</span></div>' +
       '<div><span>Status</span><span>' + (hit.s.active ? '<span class="stu-pill Present">Active</span>' : '<span class="stu-pill Absent">Inactive</span>') + '</span></div></div>' +
       '<div class="small mute mt-2">If your name or grade is wrong here, tell your teacher - the roster is corrected by the campus, and your account follows it.</div></div></div>';
+  }
+  function rCards(ci, btn) {
+    const campus = RD.campuses[ci].campus; btn.disabled = true;
+    JTM.lib('idcard').then(function () { btn.disabled = false; IDC.open(campus); }, function (e) { btn.disabled = false; toast((e && e.message) || 'The card maker could not be loaded.', true); });
   }
   function rGrades(p, cur) { const l = p.grades.slice(); if (cur && l.indexOf(cur) < 0) l.push(cur); $('rGrade').innerHTML = l.map(g => '<option' + (g === cur ? ' selected' : '') + '>' + esc(g) + '</option>').join(''); }
   function rEdit(ci, pi, i) {

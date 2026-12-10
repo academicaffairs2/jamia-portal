@@ -12,7 +12,7 @@
 import { fail, clean, nowIso } from '../core/util.mjs';
 import { register, audit } from '../core/api.mjs';
 import { whoIs, can, myCampuses, myPrograms, roleData, isStudentRole, bumpRoles, PROGRAMS } from '../core/roles.mjs';
-import { gradesOf, gradeOrd, yearNow, dayYear, today, idMake, nm, slug } from '../core/school.mjs';
+import { gradesOf, gradeOrd, yearNow, dayYear, today, idMake, idParse, nm, slug, gradeLevel, yearName } from '../core/school.mjs';
 
 export const BATCH_MAX = 150;
 export const STU_NOTE = 'From the roster';
@@ -247,7 +247,50 @@ export async function syncAccounts(c) {
   return res;
 }
 
+/* ------------------------------------------------------------------ ID cards (engraved: white blanks, black for Dora Tul Hadith)
+ * The card shows the name, the Student ID (also as a QR code), the campus, the year he started and the year he graduates
+ * (six years after he started). It never shows his year level, so it is not made again every year. */
+const CARD_YEARS = 6;
+/** A student in year N of the academic year the portal is in started N-1 years before it. A student added for the coming year starts in it. */
+function cardYears(c, s) {
+  const y = yearNow(c), level = gradeLevel(s.grade), base = Math.max(y.a, Number(s.starts) || 0), started = base - (level ? level - 1 : 0);
+  return { level: level, started: started, graduating: started + CARD_YEARS, open: y.open };
+}
+const cardNeed = (level, cards, last) => (!cards ? (level === 6 ? 'First card (black)' : 'First card (white)') : level === 6 && last !== 'Black' ? 'Black card for Dora Tul Hadith' : '');
+/** Every active Jamia student of one campus with his ID and the cards made for it, those who need a card first. */
+async function idCards(c, campus) {
+  await mine(c, campus, 'Jamia'); const r = await needRoster(c, campus, 'Jamia');
+  const rows = await c.db.all(`SELECT s.id, s.name, s.grade, s.student_no, s.starts, i.cards_made, i.last_card, i.last_card_on FROM students s LEFT JOIN student_ids i ON i.student_no = s.student_no
+    WHERE s.campus = ?1 AND s.program = 'Jamia' AND s.status = 'enrolled' AND s.active = 1 AND s.student_no <> '' ORDER BY s.name COLLATE NOCASE`, r.campus);
+  const list = rows.map((s) => { const level = gradeLevel(s.grade), cards = Number(s.cards_made) || 0;
+    return { sid: s.id, name: s.name, id: s.student_no, year: yearName(s.grade), level: level, cards: cards, last: s.last_card || '', lastOn: s.last_card_on || '', need: cardNeed(level, cards, s.last_card || '') }; });
+  list.sort((a, b) => (a.need ? 0 : 1) - (b.need ? 0 : 1) || b.level - a.level || a.name.localeCompare(b.name));
+  return { campus: r.campus, list: list, toMake: list.filter((x) => x.need).length };
+}
+/** What the card maker needs for one student. */
+async function idCardData(c, studentId) {
+  const s = await c.db.one(`SELECT s.id, s.name, s.grade, s.campus, s.program, s.student_no, s.starts, s.status, i.cards_made, i.last_card, i.last_card_on FROM students s LEFT JOIN student_ids i ON i.student_no = s.student_no WHERE s.id = ?1`, Number(studentId) || 0);
+  if (!s || s.status !== 'enrolled') fail('That student is no longer on the roster.');
+  await mine(c, s.campus, s.program);
+  if (s.program !== 'Jamia' || !idParse(s.student_no)) fail(s.name + ' has no Student ID. ID cards are made for students of the Jamia.');
+  const y = cardYears(c, s);
+  return { sid: s.id, name: s.name, id: s.student_no, campus: s.campus, years: CARD_YEARS, level: y.level, started: y.started, graduating: y.graduating, black: y.level === 6, july: y.open,
+    cards: Number(s.cards_made) || 0, last: s.last_card || '', lastOn: s.last_card_on || '' };
+}
+/** Called by the card maker when the front file is downloaded: the card is counted against the ID. */
+async function idCardMade(c, studentNo, colour) {
+  const p = idParse(studentNo); if (!p) return null;
+  const s = await c.db.one('SELECT campus, program FROM students WHERE student_no = ?1', p.id); if (!s) return null;
+  await mine(c, s.campus, s.program);
+  const col = colour === 'Black' ? 'Black' : 'White', t = today(c);
+  const r = await c.db.one('UPDATE student_ids SET cards_made = cards_made + 1, last_card_on = ?1, last_card = ?2 WHERE student_no = ?3 RETURNING cards_made', t, col, p.id);
+  return r ? { cards: r.cards_made, lastOn: t, last: col } : null;
+}
+
 register({
+  idCards: { rule: ['Rosters', 'edit'], run: idCards },
+  idCardData: { rule: ['Rosters', 'edit'], run: idCardData },
+  idCardMade: { rule: ['Rosters', 'edit'], run: idCardMade },
   getRosters: { rule: ['Rosters', 'view'], run: getRosters },
   saveStudent: { rule: ['Rosters', 'edit'], run: saveStudent },
   addStudent: { rule: ['Rosters', 'edit'], run: addStudent },

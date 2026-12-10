@@ -29,6 +29,14 @@ rep("    const q = { campus: RE.c, program: RE.p, row: s.row, oldName: s.name, n
 rep("    const s = RE.s, changed = name !== s.name || grade !== s.grade;\n", "    const s = RE.s;\n")
 rep("(p.url ? '<a class=\"small\" href=\"' + esc(p.url) + '\" target=\"_blank\" rel=\"noopener\">Open sheet</a>' : '') +\n", "\n")
 rep("  .rt .act { width:3.2rem; } .rt .ed { width:4.5rem; text-align:right; }", "  .rt .act { width:3.2rem; } .rt .ed { width:4.5rem; text-align:right; } .rt .sid { white-space:nowrap; font-variant-numeric:tabular-nums; }")
+# ID cards for the engraver, from the Jamia roster of a campus
+rep("""(ed ? '<span class="ms-auto d-flex gap-1"><button class="btn btn-outline-dark btn-sm" onclick="rbOpen(' + ci + ',' + pi + ')"' + (p.error ? ' disabled' : '') + '>Add A Batch</button>""",
+    """(ed ? '<span class="ms-auto d-flex flex-wrap gap-1 justify-content-end">' + (p.program === 'Jamia' ? '<button class="btn btn-outline-dark btn-sm" onclick="rCards(' + ci + ', this)" title="Makes the engraving files for a student\\'s ID card, and lists who still needs one.">ID Cards</button>' : '') + '<button class="btn btn-outline-dark btn-sm" onclick="rbOpen(' + ci + ',' + pi + ')"' + (p.error ? ' disabled' : '') + '>Add A Batch</button>""")
+rep("  function rGrades(p, cur) {", """  function rCards(ci, btn) {
+    const campus = RD.campuses[ci].campus; btn.disabled = true;
+    JTM.lib('idcard').then(function () { btn.disabled = false; IDC.open(campus); }, function (e) { btn.disabled = false; toast((e && e.message) || 'The card maker could not be loaded.', true); });
+  }
+  function rGrades(p, cur) {""")
 rep("</script>", "  JTM.page(JTM.NUM['Rosters'], { open: function () { loadRosters(); }, warm: function () { loadRosters(false, true); } });\n</script>")
 s = "<!-- THE ROSTERS PAGE: every campus's students by programme and year. Edit one, add one, or add a whole batch. -->\n" + s
 io.open('src/views/rosters.html', 'w', encoding='utf-8').write(s)

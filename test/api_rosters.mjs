@@ -111,4 +111,13 @@ r = await dev.call('importStudents');
 ok('Roles & Users can make the missing accounts later', r.added === 1 && r.campuses.filter((x) => x.campus === 'Baltimore')[0].added === 1 && (await dev.call('dbRows', 'users', { find: 'no.role.yet' })).total === 1, r);
 ok('and finds nothing to do the second time', (await dev.call('importStudents')).added === 0);
 ok('every change to a roster is in the record', (await dev.call('dbQuery', "SELECT COUNT(*) AS n FROM audit WHERE action LIKE 'roster.%'")).rows[0].n >= 12);
+// ID cards
+let cards = await dev.call('idCards', 'Houston'), first = cards.list[0];
+ok('the cards to make are listed for those who may change the roster', cards.list.length > 0 && cards.toMake === cards.list.filter((x) => x.need).length && /^JTM-101-/.test(first.id) && /only view|not change|do not have access/i.test(await th.why('idCards', 'Houston')) && /no Jamia roster/.test(await dev.why('idCards', 'Chicago')), [cards.toMake, cards.list.length]);
+let cd = await dev.call('idCardData', first.sid);
+ok('the card has the name, ID, campus, the year he started and six years on', cd.id === first.id && cd.campus === 'Houston' && cd.graduating === cd.started + 6 && cd.cards === 0 && cd.black === (cd.level === 6), cd);
+r = await dev.call('idCardMade', first.id, cd.black ? 'Black' : 'White');
+ok('a made card is counted against the ID, and the list no longer asks for it', r.cards === 1 && (await dev.call('idCards', 'Houston')).list.filter((x) => x.id === first.id)[0].need === '' && (await dev.call('idCardMade', 'JTM-101-9999-9', 'White')) === null);
+const hz = (await dev.call('dbQuery', "SELECT id FROM students WHERE program = 'Hifz' LIMIT 1")).rows[0];
+ok('cards are for students of the Jamia', !hz || /has no Student ID/.test(await dev.why('idCardData', hz.id)));
 done('rosters');
