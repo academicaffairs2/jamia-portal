@@ -27,6 +27,8 @@ import { classRows, myTeachingKeys } from './classes.mjs';
 import { classDays, alertTime } from './attendance.mjs';
 import { badgeCounters } from './session.mjs';
 import { viewedId } from './planner.mjs';
+import { absencesOf, absNotice } from './absences.mjs';
+import { selfStudent } from './programs.mjs';
 
 export const BACK_DAYS = 30, LOG_DAYS = 4;
 const hhmm = (v, dflt) => { const m = /^\s*(\d{1,2}):(\d{2})\s*(am|pm)?\s*$/i.exec(String(v || '')); if (!m) return dflt; let h = +m[1]; if (m[3]) { h = h % 12 + (/pm/i.test(m[3]) ? 12 : 0); } return h > 23 || +m[2] > 59 ? dflt : String(h).padStart(2, '0') + ':' + m[2]; };
@@ -178,6 +180,11 @@ export async function noticesFor(c, me) {
       });
     }
   }
+  if (me.rowScope === 'own' && !(me.isOwner && !me.previewing)) {         // a student: the days he was marked absent (absences.mjs)
+    const s = await selfStudent(c, me);
+    if (s) ((await absencesOf(c, [s]))[s.id] || []).forEach((a) => { const n = absNotice({ id: s.id, name: 'You', campus: s.campus }, a);
+      out.push({ key: n.key, kind: 'status', title: 'You were marked absent, ' + n.title.replace(/^You was marked absent, /, ''), body: n.body, when: a.day, priority: 'Normal', source: 'Attendance', overdue: false, campus: s.campus }); });
+  }
   return out;
 }
 /** The Developer's card: the switches, and every monitor and campus that can be switched off on its own. */
@@ -186,12 +193,22 @@ async function getAutoNotify(c) {
   all.forEach((campus) => { monitorsOf(c).forEach((m) => { if (!m.jamiaOnly || jam.indexOf(campus) > -1) monitors.push({ id: 'mon:' + campus + '|' + m.name, campus: campus, name: m.name, active: true }); });
     if (jam.indexOf(campus) > -1) monitors.push({ id: 'mon:' + campus + '|' + BC_NAME, campus: campus, name: BC_NAME, active: true }); });
   const pc = []; (await classRows(c)).forEach((r) => { if (pc.indexOf(r.campus) < 0) pc.push(r.campus); });
-  return { on: cfg.on, campus: cfg.campus, islamic: cfg.islamic, off: cfg.off, monitors: monitors, periodCampuses: pc.map((k) => ({ id: 'isl:' + k, campus: k })) };
+  const s = c.set || {}, absences = /^(on|yes|true)$/i.test(String(s['Auto Notify Absences'] === undefined || s['Auto Notify Absences'] === '' ? 'On' : s['Auto Notify Absences']).trim());
+  return { on: cfg.on, campus: cfg.campus, islamic: cfg.islamic, absences: absences, off: cfg.off, monitors: monitors, periodCampuses: pc.map((k) => ({ id: 'isl:' + k, campus: k })), absCampuses: all.map((k) => ({ id: 'abs:' + k, campus: k })) };
+}
+/** Switches a campus's automatic notifications off: used when a campus or a roster is added, so a campus that has not begun
+ *  taking attendance does not tell its Principal every day that attendance is missing. The Developer switches them on. */
+export async function notifyOffFor(c, campus) {
+  c.progCamps = null; c.classRows = null;
+  const ids = (await getAutoNotify(c)).monitors.filter((m) => m.campus.toLowerCase() === String(campus).toLowerCase()).map((m) => m.id).concat(['isl:' + campus, 'abs:' + campus]);
+  const cur = notifyCfg(c).off, add = ids.filter((k) => cur.indexOf(k) < 0); if (!add.length) return 0;
+  await saveSettings(c, { 'Auto Notify Off': cur.concat(add).map((k) => k.replace(/;/g, ',')).slice(0, 400).join(';') });
+  return add.length;
 }
 async function saveAutoNotify(c, o) {
   const x = o || {}, yes = (v) => (v === true ? 'On' : 'Off');
-  const off = (Array.isArray(x.off) ? x.off : []).map((k) => clean(k, 160).replace(/;/g, ',')).filter((k) => /^(mon|isl):/.test(k)).slice(0, 200);
-  await saveSettings(c, { 'Auto Notifications': yes(x.on), 'Auto Notify Campus Status': yes(x.campus), 'Auto Notify Islamic Studies': yes(x.islamic), 'Auto Notify Off': off.join(';') });
+  const off = (Array.isArray(x.off) ? x.off : []).map((k) => clean(k, 160).replace(/;/g, ',')).filter((k) => /^(mon|isl|abs):/.test(k)).slice(0, 400);
+  await saveSettings(c, { 'Auto Notifications': yes(x.on), 'Auto Notify Campus Status': yes(x.campus), 'Auto Notify Islamic Studies': yes(x.islamic), 'Auto Notify Absences': x.absences === undefined ? (c.set || {})['Auto Notify Absences'] || 'On' : yes(x.absences), 'Auto Notify Off': off.join(';') });
   return getAutoNotify(c);
 }
 /* ------------------------------------------------------------------ the Developer's card: which days each kind is expected on, and the deadlines */

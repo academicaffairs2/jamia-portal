@@ -8,12 +8,14 @@
 //   - its rosters: Jamia, Hifz, or both;
 //   - its own set of roles (Principal, Teacher, Staff, Tutor, Student, Alumni), copied from a campus already in use, pages
 //     and switches included, so a change made to the roles over time carries over to the new campus;
-//   - its classes (each Jamia year, six periods, switched off until they start), ready for the teaching grid.
+//   - its classes (each Jamia year, six periods, switched off until they start), ready for the teaching grid;
+//   - its automatic notifications, listed on the Developer's card but switched off until its attendance begins.
 // A campus's name cannot be changed later (it is written on every record of it), so it is checked with care when added.
 import { fail, clean, validTz, randomHex } from '../core/util.mjs';
 import { register, audit } from '../core/api.mjs';
 import { whoIs, isDev, roleData, bumpRoles, ROLE_SEED, PARENT_ROLE } from '../core/roles.mjs';
 import { yearGrades } from './classes.mjs';
+import { notifyOffFor } from './status.mjs';
 
 const PROGS = ['Jamia', 'Hifz'];
 const nth = (n) => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th') + ' Period';
@@ -91,9 +93,9 @@ async function cpAdd(c, q) {
   await c.db.batch([c.db.st('INSERT INTO campuses (name, tz, sort, active, number, id_next) VALUES (?1, ?2, ?3, 1, ?4, 1)', [name, tz, sort, number])].concat(
     progs.map((p, i) => c.db.st('INSERT OR IGNORE INTO rosters (campus, program, sort) VALUES (?1, ?2, ?3)', [name, p, sort * 10 + i]))));
   const roles = await addRoles(c, name), classes = progs.indexOf('Jamia') > -1 ? await addClasses(c, name) : 0;
-  c.progCamps = null; c.campusTz = null;
+  c.progCamps = null; c.campusTz = null; const quiet = await notifyOffFor(c, name);
   await audit(c, 'campus.add', 'campuses', name, null, null, 'by ' + (me.name || me.email) + ': ' + progs.join(', ') + ', ' + roles + ' roles, ' + classes + ' classes');
-  return { ok: true, name: name, roles: roles, classes: classes, rosters: progs };
+  return { ok: true, name: name, roles: roles, classes: classes, rosters: progs, notifications: quiet };
 }
 /** q: { name, tz?, addRoster?: 'Jamia' | 'Hifz', addRoles?: true } */
 async function cpUpdate(c, q) {
@@ -105,6 +107,7 @@ async function cpUpdate(c, q) {
     const p = PROGS.filter((x) => x === q.addRoster)[0]; if (!p) fail('Choose Jamia or Hifz.');
     await c.db.run(`INSERT INTO rosters (campus, program, sort) VALUES (?1, ?2, ?3) ON CONFLICT(campus, program) DO UPDATE SET active = 1`, k.name, p, k.sort * 10 + PROGS.indexOf(p));
     if (p === 'Jamia') out.classes = await addClasses(c, k.name);
+    c.progCamps = null; out.notifications = await notifyOffFor(c, k.name);
   }
   if (q.addRoles) out.roles = await addRoles(c, k.name);
   c.progCamps = null; c.campusTz = null;

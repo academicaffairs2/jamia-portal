@@ -65,7 +65,7 @@
   .pc-t .wait, .pc-tcs em { color:#8a6a1c; font-size:10.5px; font-style:normal; } .pc-t .low { background:#fff1c2; } .pc-t .bad { background:#e25b5b; color:#fff; } .pc-t .bad i { color:#fff; }
   .pc-t tfoot td { background:#d9ead3; font-weight:700; height:23px; } .pc-t .big { font-size:14px; }
   .pc-t td[data-card-score] { cursor:pointer; } .pc-t td[data-card-score]:hover, .pc-t td[data-card-score]:focus { box-shadow:inset 0 0 0 2px #1f7a5c; outline:none; } .pc-t td input { width:64px; height:18px; padding:0 4px; border:1px solid #1f7a5c; border-radius:4px; font:inherit; text-align:center; }
-  .rv-gaps a { color:inherit; font-weight:600; } .rv-rel { display:flex; flex-wrap:wrap; gap:.4rem .6rem; align-items:center; margin-top:.5rem; } .rv-rel span { flex:1 1 260px; } .rv-kept.rv-rel { margin-top:0; }
+  .rv-gaps a { color:inherit; font-weight:600; } .rv-adjform { margin-top:.5rem; padding:.55rem .6rem; background:var(--card); border:1px solid var(--line); border-radius:10px; color:var(--ink); } .rv-rel { display:flex; flex-wrap:wrap; gap:.4rem .6rem; align-items:center; margin-top:.5rem; } .rv-rel span { flex:1 1 260px; } .rv-kept.rv-rel { margin-top:0; }
   .pc-t.roomy td { height:26px; font-size:12.5px; } .pc-t.tight td { height:18px; font-size:11px; } .pc-t.tighter td { height:14px; font-size:10px; }
   .pc-tcs { border:1px solid #b9d8c8; border-radius:8px; overflow:hidden; background:#fff; } .pc-tcs .lh { background:#1f7a5c; color:#fff; font-weight:700; padding:4px 10px; font-size:11px; }
   .pc-tcs .ln { display:flex; align-items:baseline; gap:3px; padding:4px 10px; border-bottom:1px solid #dcebe2; } .pc-tcs .ln span { flex:1; } .pc-tcs .ln b { font-size:13px; }
@@ -351,6 +351,9 @@
       h += '<div class="rv-rel"><span id="rv_relsay">' + (r ? 'Released to students and parents as ' + e(doc.data.label) + ' on ' + e(when(r.at)) + ' by ' + e(r.by) + (r.n < cards.length ? ' (' + r.n + ' of ' + cards.length + ' cards)' : '') + '. They see the cards as they stood then, not later changes.' : 'Students and parents do not see ' + (many ? 'these cards' : 'this card') + ' until ' + (many ? 'they are' : 'it is') + ' released.') + '</span>' +
         '<button class="btn btn-dark btn-sm" id="rv_release" onclick="RPT.release(this)">' + (r ? 'Release Again' : 'Release To Students And Parents') + '</button>' + (r ? '<button class="btn btn-outline-dark btn-sm" id="rv_unrelease" onclick="RPT.releaseBack(this)">Take Back</button>' : '') + '</div>';
     }
+    var adjs = cards.filter(function (b) { return b.canAdjust; });
+    if (adjs.length) h += '<div class="rv-rel" id="rv_adjbar"><span>To change a student\'s points or tier on the card, adjust them here. The worked-out figures stay on record beside the change.</span>' +
+      '<select class="form-select form-select-sm" style="width:auto" id="rv_adjwho" onchange="RPT.cardAdj(this.value)"><option value="">Adjust a student</option>' + adjs.map(function (b) { return '<option value="' + e(b.id) + '"' + (String(S.cardAdj) === String(b.id) ? ' selected' : '') + '>' + e(b.name) + (b.adj ? ' (adjusted)' : '') + '</option>'; }).join('') + '</select></div>' + cardAdjForm(adjs);
     g.id = 'rv_cardnote'; g.className = 'rv-kept rv-gaps'; g.innerHTML = h; el('rv_scroll').insertBefore(g, el('rv_scroll').firstChild);
   }
   /* Releasing asks twice: the first press says what will happen, the second does it. */
@@ -374,6 +377,24 @@
     var d = document.createElement('div'); d.id = 'rv_relstrip'; d.className = 'rv-kept rv-rel';
     d.innerHTML = '<span>Your report cards:</span>' + S.released.map(function (r, i) { return '<button class="btn btn-dark btn-sm" onclick="RPT.myCard(' + i + ')">' + e(r.label + ', ' + r.year) + '</button>'; }).join('');
     el('rv_scroll').insertBefore(d, el('rv_scroll').firstChild);
+  }
+  /* The adjustment form for one card in the preview: the same as on the Tiers list, and it saves the same way. */
+  function cardAdjForm(adjs) {
+    var b = adjs.filter(function (x) { return String(x.id) === String(S.cardAdj); })[0]; if (!b) return '';
+    var a = b.adj || {}, c = b.calc || {}, has = function (k) { return a[k] !== null && a[k] !== undefined; }, v = function (k) { return has(k) ? a[k] : ''; };
+    return '<div class="rv-adjform" data-adj-for="' + e(b.id) + '"><div class="d-flex flex-wrap gap-2 align-items-end">' +
+      '<label class="small">Tier <span class="mute">(worked out: ' + e(c.label || 'pending') + ')</span><select id="rv_ca_tier" class="form-select form-select-sm"><option value="">As worked out</option>' + [4, 3, 2, 1, 0].map(function (n) { return '<option value="' + n + '"' + (a.tier === n ? ' selected' : '') + '>' + (n ? 'Tier ' + n + ', ' + TN[n] : 'No tier') + '</option>'; }).join('') + '</select></label>' +
+      [['ic', 'Islamic Curriculum', 600], ['ac', 'Academic Studies', 360], ['pd', 'Personal Development', 180], ['bc', 'Behavior & Conduct', 60]].map(function (k) { var w = c[k[0]]; return '<label class="small">' + k[1] + ', of ' + k[2] + ' <span class="mute">(worked out: ' + (w === null || w === undefined ? 'not entered' : num(w)) + ')</span><input id="rv_ca_' + k[0] + '" type="number" min="0" max="' + k[2] + '" step="any" class="form-control form-control-sm" style="width:7rem" value="' + e(v(k[0])) + '"></label>'; }).join('') +
+      '<label class="small flex-grow-1">Why (kept with the adjustment, not printed)<input id="rv_ca_note" class="form-control form-control-sm" maxlength="400" value="' + e(a.note || '') + '"></label>' +
+      '<button class="btn btn-dark btn-sm" onclick="RPT.cardAdjSave(false)">Save Adjustment</button>' + (b.adj ? '<button class="btn btn-outline-danger btn-sm" onclick="RPT.cardAdjSave(true)">Remove Adjustment</button>' : '') + '<button class="btn btn-outline-dark btn-sm" onclick="RPT.cardAdj(\'\')">Close</button></div>' +
+      '<div class="small mute mt-1">Leave a box empty to keep what the portal works out. While an adjustment stands, this student\'s exam scores are locked.' + (b.adj ? ' Last changed by ' + e(a.by) + (a.at ? ', ' + e(a.at) : '') + '.' : '') + '</div></div>';
+  }
+  function cardAdj(id) { S.cardAdj = id || ''; cardNote(); var f = el('rv_ca_ic'); if (f) f.focus(); }
+  function cardAdjSave(remove) {
+    var id = S.cardAdj, g = function (k) { return remove ? '' : el('rv_ca_' + k).value; }, q = { id: id, tier: g('tier'), ic: g('ic'), ac: g('ac'), pd: g('pd'), bc: g('bc'), note: g('note') };
+    if (!remove && !q.note.trim() && (q.tier !== '' || q.ic !== '' || q.ac !== '' || q.pd !== '' || q.bc !== '')) { say('Add a short note saying why.', true); return; }
+    [].forEach.call(document.querySelectorAll('#rv_cardnote .rv-adjform button'), function (x) { x.disabled = true; });
+    call('rpAdjustSave', [q], function (res) { S.cardAdj = ''; say(res.removed ? 'Adjustment removed' : 'Adjusted. The card shows it now'); cardFresh(id); }, function (er) { say(er.message, true); cardNote(); });
   }
   /* After a score changes, that one card is worked out again and put back in its place. */
   function cardFresh(id) {
@@ -671,7 +692,7 @@
     warm: function () { if (!S.opt) api('rpOptions').then(function (o) { if (!S.opt) { S.opt = o; S.ci = 0; pastTab(); } }, function () {}); }
   });
   function source(x) { if (S.opt.source === x) return; api('rpSourceSave', x).then(function (r) { S.opt.source = r.source; draw(); say('Islamic Curriculum scores now come from ' + (r.source === 'Gradebook' ? 'the Gradebook' : 'the final examinations')); }, function (er) { say(er.message, true); }); }
-  window.RPT = { showDoc: function (doc) { S.last = null; paper(doc, false); }, release: release, releaseBack: releaseBack, showCard: showCard, myCard: function (i) { var r = (S.released || [])[i]; if (r) showCard(r.label + ' Report Card', r); }, source: source, open: open, gen: gen, pdf: pdf, close: close, setRange: setRange, setDate: function (k, v) { S[k] = v; }, pick: pick, keep: keep, tab: tab, past: function (y) { pastOpen(y); }, pastCampus: function (k) { S.pastCampus = k; pastDraw(); }, archSet: function (k, v) { S.af[k] = v; archOpen(true); }, archFind: archFind, archView: archView, archDrop: archDrop, campus: function (i) { S.ci = i; draw(); }, hifz: function (on) { S.hifz = !!on; draw(); },
+  window.RPT = { cardAdj: cardAdj, cardAdjSave: cardAdjSave, showDoc: function (doc) { S.last = null; paper(doc, false); }, release: release, releaseBack: releaseBack, showCard: showCard, myCard: function (i) { var r = (S.released || [])[i]; if (r) showCard(r.label + ' Report Card', r); }, source: source, open: open, gen: gen, pdf: pdf, close: close, setRange: setRange, setDate: function (k, v) { S[k] = v; }, pick: pick, keep: keep, tab: tab, past: function (y) { pastOpen(y); }, pastCampus: function (k) { S.pastCampus = k; pastDraw(); }, archSet: function (k, v) { S.af[k] = v; archOpen(true); }, archFind: archFind, archView: archView, archDrop: archDrop, campus: function (i) { S.ci = i; draw(); }, hifz: function (on) { S.hifz = !!on; draw(); },
     c: function (i) { return S.opt.campuses[i === undefined ? (S.ci || 0) : i]; }, exam: exam, examSave: examSave, examGrade: function () { return S.exam.d.grade; }, tiers: tiers, adjOpen: adjOpen, adjSave: adjSave, badge: badge, mine: mine, center: center,
     stale: function () { S.opt = null; },                                              // the excused days changed in Settings: the page asks again when it is next opened
     excused: function () {                                                             // the list lives in Settings, beside the holidays

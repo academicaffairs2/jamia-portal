@@ -46,6 +46,8 @@
   .pp-req { border-top:1px solid var(--line); padding:.75rem 0 .2rem; } .pp-req header { display:flex; flex-wrap:wrap; gap:.3rem .6rem; align-items:baseline; } .pp-req header b { flex:1 1 200px; } .pp-req header span { font-size:.78rem; color:var(--mute); }
   .pp-req p { white-space:pre-wrap; margin:.3rem 0; font-size:.9rem; overflow-wrap:anywhere; } .pp-req .ans { background:var(--soft); border-radius:10px; padding:.5rem .7rem; margin:.4rem 0; } .pp-req .ans span { display:block; font-size:.76rem; color:var(--mute); margin-bottom:.15rem; }
   .pp-req.fresh { border-left:3px solid #1f7a5c; padding-left:.7rem; }
+  .pp-abs { border:1px solid #f0d48a; background:#fff8e6; color:#4d3700; border-radius:12px; padding:.6rem .8rem; margin-bottom:.4rem; font-size:.88rem; } .pp-abs > b { display:block; margin-bottom:.25rem; } .pp-abs small { display:block; margin-top:.3rem; color:#6b4a05; }
+  .pp-absd { display:flex; flex-wrap:wrap; gap:.1rem .7rem; padding:.2rem 0; border-top:1px dashed #f0d48a; } .pp-absd span { font-weight:600; min-width:11rem; } .pp-absd em { font-style:normal; font-size:.7rem; background:#c23a3a; color:#fff; border-radius:99px; padding:0 .4rem; margin-left:.2rem; }
   .pp-tabs { display:flex; flex-wrap:wrap; gap:.4rem; margin:.2rem 0 .4rem; } .pp-tabs .pp-pill b { display:inline-grid; place-items:center; min-width:1.2rem; height:1.2rem; margin-left:.35rem; border-radius:99px; background:#c23a3a; color:#fff; font-size:.7rem; padding:0 .3rem; }
   .pp-checks { display:flex; flex-wrap:wrap; gap:.25rem .9rem; flex:1 1 100%; font-size:.84rem; align-items:center; } .pp-checks label { display:flex; gap:.3rem; align-items:center; white-space:nowrap; } .pp-form .pp-checks input, .pp-form input[type=date] { flex:none; }
   .pp-until { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; font-size:.84rem; color:var(--mute); } .pp-until input { width:auto; }
@@ -171,6 +173,12 @@
     if (b.comment) out += '<details class="pp-det" open><summary>Comments From The Principal</summary><div style="white-space:pre-wrap;padding-bottom:.6rem">' + h(b.comment) + '</div></details>';
     return out;
   }
+  /* Days the child was marked absent in the last week (never a sitting nobody took, never late or excused). */
+  function absences(k) {
+    var a = k.absences || []; if (!a.length) return '';
+    return '<div class="pp-abs"><b>Marked absent in the last week</b>' + a.map(function (x) { return '<div class="pp-absd' + (x.fresh ? ' fresh' : '') + '"><span>' + h(day(x.day)) + (x.fresh ? ' <em>New</em>' : '') + '</span>' + h(x.items.join('; ')) + '</div>'; }).join('') +
+      '<small>If this is a mistake, write to the Principal under Requests And Messages.</small></div>';
+  }
   /* The child as of this moment: the same overview the student has of himself, and his full report for a stretch of dates. */
   function live(k, i) {
     var d = L[k.id], ri = F.range[k.id] === undefined ? 3 : F.range[k.id], out = '<h4 class="pp-h4">Progress So Far<small>' + (d && d.as ? 'as of ' + h(day(d.as) + ', ' + String(d.as).slice(11, 16)) : 'every program, up to this moment') + '</small></h4>';
@@ -259,7 +267,7 @@
   }
   function kid(k, i) {
     var out = '<div class="pp-kid" data-kid="' + k.id + '"><div class="pp-khead"><h3>' + h(k.name) + '</h3><span>' + h(k.year) + ', Jamia tul Madinah ' + h(k.campus) + (k.no ? ', Student ID ' + h(k.no) : '') + '</span></div><div class="pp-kbody">';
-    out += live(k, i) + '<h4 class="pp-h4">Report Cards<small>released by the Principal</small></h4>';
+    out += absences(k) + live(k, i) + '<h4 class="pp-h4">Report Cards<small>released by the Principal</small></h4>';
     if (!k.cards.length) return out + '<div class="pp-empty">No report card has been released yet. It will appear here as soon as the Principal releases it.</div></div></div>';
     var si = Math.min(F.sel[k.id] || 0, k.cards.length - 1), r = k.cards[si], b = r.card, mine = b.tier === null || b.tier === undefined ? -1 : b.tier, pend = b.programs.some(function (p) { return p.pts === null || p.pts === undefined; }) || (!b.hifz && (b.ic === null || b.ic === undefined));
     if (k.cards.length > 1) out += '<div class="pp-rel">' + k.cards.map(function (c, j) { return '<button class="pp-pill' + (j === si ? ' on' : '') + '" data-pk="pick" data-i="' + i + '" data-j="' + j + '">' + h(c.label + ', ' + c.year) + '</button>'; }).join('') + '</div>';
@@ -270,6 +278,7 @@
       '<div class="pp-acts"><button class="btn btn-dark btn-sm" data-pk="card" data-i="' + i + '" data-j="' + si + '">Open The Report Card</button><small>The same card the student is handed. It can be saved as a PDF.</small></div>' + details(b);
     return out + '</div></div>';
   }
+  function absSeen() { if (!D || !D.parent || (window.ME && ME.previewing) || D._absSeen || !D.children.some(function (k) { return (k.absences || []).some(function (a) { return a.fresh; }); })) return; D._absSeen = true; api('ppAbsSeen').then(badges, function () {}); }
   function drawParent() {
     var ks = D.children, out = '<div class="pp-top"><div><h2>' + (ks.length === 1 ? 'Your Child\'s Progress' : 'Your Children\'s Progress') + '</h2><p>Each child\'s progress in every program as it stands now, the report cards the Principal has released, the school\'s announcements, and your requests to the Principal.</p></div></div>';
     if (!ks.length) out += '<div class="pp-kid"><div class="pp-empty">No student on the roster is linked to this account. Ask the Principal of your child\'s campus.</div></div>';
@@ -277,6 +286,7 @@
     var fresh = (R || []).filter(function (q) { return q.fresh; }).length, newN = NW && !NW.seen ? NW.items.filter(function (n) { return n.fresh; }).length : 0;
     out += '<div class="pp-tabs">' + [['main', ks.length === 1 ? 'My Child' : 'My Children', 0], ['news', 'Announcements', newN], ['reqs', 'Requests And Messages', fresh]].map(function (t) { return '<button class="pp-pill' + (F.tab === t[0] ? ' on' : '') + '" data-pk="tab" data-t="' + t[0] + '">' + t[1] + (t[2] ? '<b>' + t[2] + '</b>' : '') + '</button>'; }).join('') + '</div>';
     host.innerHTML = out + (F.tab === 'news' ? news() : F.tab === 'reqs' ? reqs() : ks.map(kid).join(''));
+    if (F.tab === 'main') absSeen();
   }
   function actParent(b) {
     var k = b.getAttribute('data-pk'), kd = D.children[+b.getAttribute('data-i')], j = +b.getAttribute('data-j'), qid = b.getAttribute('data-q');

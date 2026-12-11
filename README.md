@@ -240,3 +240,21 @@ the code names a campus, so the new one appears everywhere campuses do; Jamia st
 (JTM-<number>-...) and accounts with its Student role at once. Per campus the card can also change the time zone, add a
 missing roster (Jamia brings its classes) and Add The Missing Roles (Chicago had none). No schema change.
 Not done on purpose: renaming or removing a campus. Checks: `test/api_campuses.mjs`, `test/ui_campuses.py`.
+
+## Absence notices, a new campus's notifications, adjusting on the report card (11 December, night)
+
+**Absence notices** (`worker/mod/absences.mjs`). A student marked Absent (stored as A; never a sitting nobody took, never
+Tardy or Excused) in a class period, Academic Coursework, Personal Development or Other Attendance is told in his Action
+Center, and his parent on the Parent Portal (a box at the top of the child, a count on the menu until seen). One notice per
+student per day listing what was missed, shown from 8 PM at the campus (`NOTICE_AT`) and kept for 7 days. Nothing is
+stored: a mark corrected later takes its line away. Switches on the Developer's notifications card: the master switch,
+Absences (`Auto Notify Absences`, on unless switched off) and one `abs:<campus>` per campus. Email to parents is not sent.
+
+**A new campus's notifications.** The notifications card always listed every campus from its rosters; now adding a campus,
+or a roster to a campus, puts that campus's notifications on the list switched off (`notifyOffFor` in status.mjs), so a
+campus that has not begun taking attendance does not tell its Principal every day that it is missing.
+
+**Adjusting on the report card.** The card preview has Adjust A Student: the same adjustment as the Tiers list (tier and the
+four parts, a note required, worked-out figures kept beside it), and the card is worked out again at once. A released card
+carries the adjusted points, never the note or the worked-out figures.
+Checks: `test/api_absences.mjs`, `test/ui_absences.py`.

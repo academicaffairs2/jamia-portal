@@ -32,6 +32,7 @@ import { yrOf, overviewOf } from './reports.mjs';
 import { overviewDoc } from './reportdocs.mjs';
 import { badgeCounters } from './session.mjs';
 import { stamp } from './gradebook.mjs';
+import { absencesOf, absNotice } from './absences.mjs';
 
 const MAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const MAX_GUARDIANS = 2;
@@ -89,6 +90,9 @@ async function family(c, me) {
     const k = by[r.student_id]; if (!k || k.cards.length >= 12) return; let card = null; try { card = JSON.parse(r.card); } catch (e) {}
     if (card) k.cards.push({ year: r.year, label: r.label, at: r.released_at, card: card });
   });
+  const abs = await absencesOf(c, kids), seen = {};
+  (await c.db.all(`SELECT key FROM notice_read WHERE user_id = ?1 AND key LIKE 'abs|%'`, uid)).forEach((r) => { seen[r.key] = 1; });
+  kids.forEach((s) => { by[s.id].absences = (abs[s.id] || []).map((a) => { const n = absNotice(s, a); return { key: n.key, day: a.day, items: a.items, fresh: !seen[n.key] }; }); });
   return { parent: true, name: me.name || '', children: out };
 }
 
@@ -127,6 +131,13 @@ async function ppRequests(c) {
     FROM requests q LEFT JOIN users fu ON fu.id = q.from_id LEFT JOIN users cu ON cu.id = q.closed_by WHERE (q.from_id = ?1 OR q.to_id = ?1) AND (q.status IN ('Open', 'Acknowledged') OR q.updated >= ?2) ORDER BY q.created DESC LIMIT 60`, uid, addDays(stamp(c).slice(0, 10), -180));
   return rows.map((q) => { const mine = q.from_id === uid, open = OPEN.indexOf(q.status) > -1; return { id: q.id, mine: mine, title: q.title, body: q.body, status: q.status, open: open, response: q.response || '', created: q.created, updated: q.updated,
     from: mine ? '' : (q.from_name || 'The Principal'), to: mine ? (q.to_role || '') : '', answeredBy: mine && !open ? (q.closed_name || '') : '', fresh: mine ? (!open && q.status !== 'Cancelled' && !seen['req|' + q.id]) : open }; });
+}
+/** The absence notices the parent has now seen. */
+async function ppAbsSeen(c) {
+  const me = await asParent(c), uid = await myId(c, me), kids = await c.db.all(`SELECT s.id, s.name, s.campus FROM guardians g JOIN students s ON s.id = g.student_id WHERE g.user_id = ?1 AND s.status = 'enrolled'`, uid);
+  const abs = await absencesOf(c, kids), keys = []; kids.forEach((s) => (abs[s.id] || []).forEach((a) => keys.push(absNotice(s, a).key)));
+  if (keys.length) await c.db.run(`INSERT OR IGNORE INTO notice_read (user_id, key, read_at) SELECT ?1, value, ?3 FROM json_each(?2)`, uid, JSON.stringify(keys), stamp(c));
+  return true;
 }
 /** Marks the answers the parent has now seen, so the circle on the menu clears. */
 async function ppSeen(c) {
@@ -183,7 +194,10 @@ badgeCounters.push(async (c, me) => {
   const kids = await kidsOf(c, uid), t = stamp(c).slice(0, 10), seen = {};
   (await c.db.all(`SELECT key FROM notice_read WHERE user_id = ?1 AND key LIKE 'pn|%'`, uid)).forEach((x) => { seen[x.key] = 1; });
   const news = (await c.db.all('SELECT id, campus, grades, until FROM parent_news ORDER BY posted DESC LIMIT 200')).filter((x) => !seen['pn|' + x.id] && reaches(x, kids, t)).length;
-  const n = ((r && r.n) || 0) + news;
+  const ks = await c.db.all(`SELECT s.id, s.name, s.campus FROM guardians g JOIN students s ON s.id = g.student_id WHERE g.user_id = ?1 AND s.status = 'enrolled'`, uid), ab = await absencesOf(c, ks), sa = {};
+  (await c.db.all(`SELECT key FROM notice_read WHERE user_id = ?1 AND key LIKE 'abs|%'`, uid)).forEach((x) => { sa[x.key] = 1; });
+  let absent = 0; ks.forEach((s0) => (ab[s0.id] || []).forEach((a) => { if (!sa[absNotice(s0, a).key]) absent++; }));
+  const n = ((r && r.n) || 0) + news + absent;
   return n ? { 'Parent Portal': n } : {};
 });
 
@@ -359,6 +373,7 @@ register({
   ppChildReport: { rule: ['Parent Portal', 'view'], run: ppChildReport },
   ppRequests: { rule: ['Parent Portal', 'view'], run: ppRequests },
   ppSeen: { rule: ['Parent Portal', 'view'], write: true, run: ppSeen },
+  ppAbsSeen: { rule: ['Parent Portal', 'view'], write: true, run: ppAbsSeen },
   ppRequestSend: { rule: ['Parent Portal', 'view'], write: true, run: ppRequestSend },
   ppRequestCancel: { rule: ['Parent Portal', 'view'], write: true, run: ppRequestCancel },
   ppRequestAnswer: { rule: ['Parent Portal', 'view'], write: true, run: ppRequestAnswer },

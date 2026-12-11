@@ -190,7 +190,7 @@
       if (!t._sure) { t._sure = true; t.textContent = 'Add ' + name + '? Click Again'; setTimeout(function () { t._sure = false; t.textContent = 'Add Campus'; }, 6000); return; }
       t.disabled = true;
       api('cpAdd', { name: name, tz: $('cp_tz').value, number: $('cp_no').value, jamia: $('cp_j').checked, hifz: $('cp_h').checked }).then(function (r) {
-        toast(r.name + ' added: ' + r.rosters.join(' and ') + ' roster' + (r.rosters.length > 1 ? 's' : '') + ', ' + r.roles + ' roles' + (r.classes ? ', ' + r.classes + ' classes (switched off until they start)' : '') + '. Reload the portal to see it everywhere.'); cpLoad();
+        toast(r.name + ' added: ' + r.rosters.join(' and ') + ' roster' + (r.rosters.length > 1 ? 's' : '') + ', ' + r.roles + ' roles' + (r.classes ? ', ' + r.classes + ' classes (switched off until they start)' : '') + '. Its automatic notifications are listed below, switched off: tick them when its attendance begins. Reload the portal to see it everywhere.'); cpLoad(); anLoad();
       }, function (er) { t.disabled = false; t._sure = false; t.textContent = 'Add Campus'; toast(er.message, true); });
       return;
     }
@@ -253,15 +253,17 @@
       sw('an_campus', d.campus, 'Campus Status: missing attendance', 'Goes only to the Principal of that campus, once the deadline has passed. One notice for each kind, naming the days still not entered in the last 30 days. Older than that, a day is taken off the notice and kept in the list of missed attendance.') +
       '<div id="an_mons" class="ps-3 mb-3 small">' + order.map(function (c) { return '<div class="mb-1"><b>' + h(c) + ':</b> ' + by[c].map(function (m) { return box(m.id, m.name); }).join('') + '</div>'; }).join('') + '</div>' +
       sw('an_isl', d.islamic, 'Islamic Studies: missing class period attendance', 'Goes to the Principal of that campus, and to the teacher of that period only, once the time class periods are due by has passed.') +
-      '<div id="an_isls" class="ps-3 mb-2 small">' + ((d.periodCampuses || []).map(function (c) { return box(c.id, c.campus); }).join('') || '<span class="mute">No class periods yet.</span>') + '</div></div>' +
+      '<div id="an_isls" class="ps-3 mb-2 small">' + ((d.periodCampuses || []).map(function (c) { return box(c.id, c.campus); }).join('') || '<span class="mute">No class periods yet.</span>') + '</div>' +
+      sw('an_abs', d.absences, 'Absences: to the student and the parent', 'When a student is marked Absent (never when nothing was taken, never Tardy or Excused), the student is told in his Action Center and his parent on the Parent Portal. One notice a day listing what was missed, after 8 PM at the campus, so a mistake fixed during the day reaches nobody. A mark corrected later takes its line away.') +
+      '<div id="an_abss" class="ps-3 mb-2 small">' + (d.absCampuses || []).map(function (c) { return box(c.id, c.campus); }).join('') + '</div></div>' +
       '<div class="d-flex gap-2 align-items-center mt-2"><button type="button" class="btn btn-dark btn-sm" onclick="STG.anSave()">Save Notifications</button><span id="an_msg" class="small">' + (note ? h(note) : '') + '</span></div>';
     anGrey();
   }
-  function anGrey() { var on = $('an_on').checked; $('an_parts').style.opacity = on ? '' : '.45'; $('an_mons').style.opacity = on && $('an_campus').checked ? '' : '.45'; $('an_isls').style.opacity = on && $('an_isl').checked ? '' : '.45'; }
+  function anGrey() { var on = $('an_on').checked; $('an_parts').style.opacity = on ? '' : '.45'; $('an_mons').style.opacity = on && $('an_campus').checked ? '' : '.45'; $('an_isls').style.opacity = on && $('an_isl').checked ? '' : '.45'; $('an_abss').style.opacity = on && $('an_abs').checked ? '' : '.45'; }
   function anSave() {
     var off = [].filter.call(document.querySelectorAll('.an-item'), function (x) { return !x.checked; }).map(function (x) { return x.dataset.id; });
     msg('an_msg', 'Saving...');
-    api('saveAutoNotify', { on: $('an_on').checked, campus: $('an_campus').checked, islamic: $('an_isl').checked, off: off }).then(function (d) { AN = d; anDraw('Saved.'); if (window.navBadges) navBadges(); }).catch(function (e) { msg('an_msg', e.message, true); });
+    api('saveAutoNotify', { on: $('an_on').checked, campus: $('an_campus').checked, islamic: $('an_isl').checked, absences: $('an_abs').checked, off: off }).then(function (d) { AN = d; anDraw('Saved.'); if (window.navBadges) navBadges(); }).catch(function (e) { msg('an_msg', e.message, true); });
   }
   /* ---- what the page listens for ---- */
   $('sGrid').addEventListener('change', function (e) {

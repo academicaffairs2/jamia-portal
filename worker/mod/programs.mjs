@@ -56,7 +56,7 @@ export function otherKinds(set, campus) {
   });
 }
 /** c and campus matter only for the page whose kinds are the Developer's own: the kinds in use, and those of that campus. */
-const prog = (p, c, campus) => { const P = PROGS[String(p || '')] || fail('That programme is not known.'); return P.custom ? Object.assign({}, P, { types: otherKinds(c && c.set, campus) }) : P; };
+export const prog = (p, c, campus) => { const P = PROGS[String(p || '')] || fail('That programme is not known.'); return P.custom ? Object.assign({}, P, { types: otherKinds(c && c.set, campus) }) : P; };
 const whoOf = (who, list) => (who === 'jamia' ? list.filter((s) => s.program !== 'Hifz') : who === 'hifz' ? list.filter((s) => s.program === 'Hifz') : list);
 const typeOf = (P, kind) => P.types.filter((t) => t.key === String(kind || ''))[0] || fail('That kind of attendance is not known.');
 const DAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];

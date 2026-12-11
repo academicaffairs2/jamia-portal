@@ -363,7 +363,9 @@ function cardBlock(st, ctx, w, no, note, full) {
     subjects: subjects, totals: tot, ic: sc.ic, icSem: per('ic'), pct: sc.ic === null ? null : Math.round(sc.ic / RP_MAX.ic * 10000) / 100, programs: programs,
     legend: [['Tier 4', '1100 to 1200', 4], ['Tier 3', '900 to 1099', 3], ['Tier 2', '600 to 899', 2], ['Tier 1', '240 to 599', 1]], tcs: sc.tcs,
     score: st.hifz || sc.ic === null ? null : Math.round(sc.tcs * 100) / 100, tier: t.n, tierKind: t.kind, tierLabel: t.label, why: t.why || '', adjusted: !!sc.adj,
-    comment: note ? note.text : '', commentBy: note ? note.by_name : '', canComment: w.level <= 4 && w.edit, canScore: w.level <= 4 && w.edit && !ctx.gradebook && !st.hifz && !sc.adj, semKeys: names.map((n, i) => String(n).replace(/\D/g, '') || String(i + 1)), missing: missing.slice(0, 12), more: Math.max(0, missing.length - 12),
+    comment: note ? note.text : '', commentBy: note ? note.by_name : '', canAdjust: w.level <= 4 && w.edit && !st.hifz, calc: (() => { let b0 = sc; if (sc.adj) { ctx.noAdjust = true; try { b0 = rpScore(st, ctx); } finally { ctx.noAdjust = false; } } return { ic: b0.ic, ac: b0.ac, pd: b0.pd, bc: b0.bc, label: b0.tier.label }; })(),
+    adj: (() => { const a = ctx.adj[st.sid]; return a ? { tier: a.tier, ic: a.ic, ac: a.ac, pd: a.pd, bc: a.bc, note: a.note, by: a.by, at: a.at } : null; })(),
+    canComment: w.level <= 4 && w.edit, canScore: w.level <= 4 && w.edit && !ctx.gradebook && !st.hifz && !sc.adj, semKeys: names.map((n, i) => String(n).replace(/\D/g, '') || String(i + 1)), missing: missing.slice(0, 12), more: Math.max(0, missing.length - 12),
     /* What stands behind the points, kept with a released card so a parent can read it: the evaluations month by month, the six
        areas of Personal Development, the six lines of the conduct rubric, and the rules that bind the tier. */
     detail: !full ? null : { evals: sc.evals.months.filter((m) => m.v !== null).map((m) => ({ m: m.m, v: r1(m.v) })),
@@ -403,7 +405,7 @@ async function cardDoc(c, w, q, full) {
 async function rpRelease(c, q) {
   const w = await rpWho(c); q = q || {}; if (w.level > 4 || !w.edit) fail('Report cards are released by the Principal and above.', 403);
   const doc = await cardDoc(c, w, q, true), at = stamp(c), d = doc.data;
-  const rows = doc.blocks.filter((b) => b.t === 'card').map((b) => { const k = Object.assign({}, b, { canComment: false, canScore: false, missing: [], more: 0, commentBy: '' }); return { sid: Number(b.id), card: JSON.stringify(k) }; });
+  const rows = doc.blocks.filter((b) => b.t === 'card').map((b) => { const k = Object.assign({}, b, { canComment: false, canScore: false, canAdjust: false, adj: null, calc: null, missing: [], more: 0, commentBy: '' }); return { sid: Number(b.id), card: JSON.stringify(k) }; });
   const js = JSON.stringify(rows); if (js.length > 900000) fail('That is too many cards to release at once. Release one year at a time.');
   await c.db.run(`INSERT INTO report_releases (year, campus, student_id, label, card, released_by, released_at) SELECT ?2, ?3, value->>'sid', ?4, value->>'card', ?5, ?6 FROM json_each(?1) WHERE true
     ON CONFLICT(year, student_id, label) DO UPDATE SET card = excluded.card, campus = excluded.campus, released_by = excluded.released_by, released_at = excluded.released_at`, js, d.year, d.campus, d.label, w.name, at);
