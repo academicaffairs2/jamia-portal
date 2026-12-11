@@ -12,7 +12,9 @@ import { fail, lower } from './util.mjs';
 
 export const TABS = ['Action Center', 'Planner', 'Campus Status', 'Rosters', 'Islamic Studies', 'Academic Coursework',
   'Personal Development', 'Behavior & Conduct', 'Announcements', 'Progress Reports', 'Resource Center',
-  'Roles & Users', 'Settings', 'Admissions', 'Alumni', 'Gradebook', 'Help Center', 'Other Attendance'];
+  'Roles & Users', 'Settings', 'Admissions', 'Alumni', 'Gradebook', 'Help Center', 'Other Attendance', 'Parent Portal'];
+/** A parent's account: one role for the whole school. What it reaches is decided by the students linked to it (mod/parents.mjs), never by a campus. */
+export const PARENT_ROLE = 'Parent', PARENT_LEVEL = 10;
 export const SCOPES = ['all', 'campus', 'own'];
 export const PROGRAMS = ['Jamia', 'Hifz'];
 /** What a role may see or do INSIDE a page it already has access to. */
@@ -58,6 +60,7 @@ export const ROLE_SEED = (() => {
     out.push(['Student (Jamia tul Madinah ' + c + ')', 8, c, 'own', 'Jamia', false]);
     out.push(['Alumni (Jamia tul Madinah ' + c + ')', 9, c, 'campus', 'Jamia', false]);
   });
+  out.push(['Parent', 10, '', 'own', '', true]);                                // one role for every parent; see mod/parents.mjs
   return out;
 })();
 
@@ -67,9 +70,10 @@ export function defaultAccess(level) {
   const m = {}, set = (list, v) => { list.forEach((t) => { if (TABS.indexOf(t) > -1) m[t] = v; }); };
   TABS.forEach((t) => { m[t] = 'none'; });
   const programs = ['Islamic Studies', 'Academic Coursework', 'Personal Development', 'Behavior & Conduct', 'Other Attendance'];
-  const everything = ['Campus Status', 'Rosters', 'Announcements', 'Progress Reports', 'Resource Center', 'Admissions', 'Alumni', 'Gradebook', 'Help Center'].concat(programs);
+  const everything = ['Campus Status', 'Rosters', 'Announcements', 'Progress Reports', 'Resource Center', 'Admissions', 'Alumni', 'Gradebook', 'Help Center', 'Parent Portal'].concat(programs);
   set(['Action Center', 'Planner'], 'edit');                                   // everyone: their own planner and inbox
   set(['Settings', 'Announcements', 'Resource Center', 'Help Center'], 'view');
+  if (level >= PARENT_LEVEL) { TABS.forEach((t) => { m[t] = 'none'; }); set(['Parent Portal', 'Settings', 'Help Center'], 'view'); return m; }   // Parent: their own children's released cards, nothing else
   if (level <= 1) { set(TABS, 'edit'); return m; }                             // Developer: everything, everywhere
   if (level === 2) { set(everything, 'edit'); set(['Roles & Users'], 'view'); set(['Settings'], 'view'); return m; }   // USA Supervisor
   if (level === 3) { set(everything, 'view'); set(['Announcements'], 'edit'); set(['Roles & Users'], 'none'); return m; }   // watches everything, changes only announcements

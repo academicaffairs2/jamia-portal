@@ -176,3 +176,30 @@ still have something missing. A card with a part still pending says "Your score 
   account has to be opened with the inbox the reports should reach.
 - This is the one outside request the server makes. The email carries the sender's name, email, role, campus and what they wrote.
 - `test/api_mail.mjs` checks it against a stand-in on this machine; real delivery can only be checked once the key exists.
+
+## Parent Portal and released report cards (11 December, night)
+
+**Decisions (the Director's).** Parents see the points and the details behind them. Accounts are set up by the administration.
+A student has one parent account, and a second only when asked for by name; never more than two. An account whose students
+have all left the roster is closed and kept as a record. Parents and students see a report card only after it is released.
+
+**Releasing.** In the report card preview the Principal and above press Release To Students And Parents (it asks twice, and
+says how many cards still say pending). Each card is copied as it stands, with the details behind its points, into
+`report_releases` under a name: the first semester's name until the second semester begins, then Full Year. Releasing again
+replaces the copy of the same name; Take Back removes it. Later changes in the portal are not seen until the next release.
+A student finds his released cards at the top of My Overview. (A student's live overview of his own points is as it was.)
+
+**Accounts.** Page 20, Parent Portal (`worker/mod/parents.mjs`, `src/views/parents.html`). Staff face, for the Principal and
+above: every student of their campuses with the account linked to him; Add Account (name and email; the same email for a
+brother adds him to the family's one account), Add A Second Account, Set Password (handed over once, changed at first
+sign-in), Edit, Remove. One role for every parent, `Parent` (level 10, read only): its pages are Parent Portal, Settings and
+Help Center, and what it sees is decided by `guardians`, never by a campus. A member of staff who is also a parent keeps
+his one account and gains the Parent role; his password stays with Roles & Users.
+
+**Closing.** Every five minutes `closeParents` switches off parent accounts with no enrolled student left (the line and its
+links stay), signs them out, and takes the Parent role off staff in the same position. Linking a student again reopens it.
+
+**What a parent sees.** Each child on the roster; for each released card the score, tier and four parts, then the details:
+subjects by semester, the monthly evaluations, the six areas of Personal Development with how many were attended, the six
+lines of conduct, the three tier rules, and the Principal's comments; and the card itself, which can be saved as a PDF.
+Nothing live, no other student, no rosters, reports or programs. Schema v15. Checks: `test/api_parents.mjs`, `test/ui_parents.py`.

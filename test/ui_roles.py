@@ -8,7 +8,7 @@ async def main():
         pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
         await fresh_site(pg)
         await pg.click('#b13'); await pg.wait_for_selector('#rl_rows tr')
-        ok('the hierarchy lists the 21 roles', await pg.locator('#rl_rows tr').count() == 21)
+        ok('the hierarchy lists the 22 roles', await pg.locator('#rl_rows tr').count() == 22)
         ok('and the people', '1 staff' in await pg.inner_text('#rl_body'))
         await shot(pg, '20-roles')
         # test people, a new person, a password

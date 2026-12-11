@@ -1,0 +1,182 @@
+<style>
+  /* PARENT PORTAL: two faces of one page. Staff issue the accounts; a parent reads their children's released report cards. */
+  .pp-top { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:flex-end; justify-content:space-between; margin-bottom:.8rem; }
+  .pp-top h2 { font-family:Newsreader,Georgia,serif; font-size:1.55rem; margin:0; } .pp-top p { margin:.2rem 0 0; color:var(--mute); font-size:.9rem; max-width:62ch; }
+  .pp-tools { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; } .pp-tools input { width:220px; }
+  .pp-pill { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:99px; padding:.3rem .85rem; font-weight:600; font-size:.84rem; cursor:pointer; }
+  .pp-pill.on { background:linear-gradient(135deg,#23907f,#115f54); color:#fff; border-color:transparent; }
+  .pp-box { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); margin-top:.9rem; overflow:hidden; }
+  .pp-box > h3 { font-family:Newsreader,Georgia,serif; font-size:1.1rem; margin:0; padding:.7rem 1rem; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:.6rem; align-items:baseline; }
+  .pp-box > h3 small { font:500 .8rem Inter,system-ui,sans-serif; color:var(--mute); }
+  .pp-st { display:grid; grid-template-columns:minmax(150px,1fr) 2.4fr; gap:.4rem 1rem; padding:.6rem 1rem; border-bottom:1px solid var(--line); align-items:start; } .pp-st:last-child { border-bottom:0; }
+  .pp-st > b { font-size:.93rem; padding-top:.15rem; }
+  .pp-acc { display:flex; flex-wrap:wrap; gap:.3rem .7rem; align-items:center; padding:.15rem 0; } .pp-acc + .pp-acc { border-top:1px dashed var(--line); margin-top:.3rem; padding-top:.45rem; }
+  .pp-who { min-width:0; flex:1 1 220px; } .pp-who b { display:block; font-size:.9rem; } .pp-who span { display:block; font-size:.8rem; color:var(--mute); overflow-wrap:anywhere; }
+  .pp-flag { font-size:.74rem; font-weight:700; border-radius:99px; padding:.12rem .55rem; background:var(--soft); color:var(--mute); white-space:nowrap; }
+  .pp-flag.ok { background:#dff3e8; color:#116246; } .pp-flag.wait { background:#fff1c9; color:#6b4a05; }
+  .pp-btns { display:flex; flex-wrap:wrap; gap:.3rem; } .pp-btns .btn { padding:.18rem .6rem; font-size:.78rem; }
+  .pp-form { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; background:var(--soft); border-radius:10px; padding:.55rem .6rem; margin-top:.3rem; }
+  .pp-form input { flex:1 1 170px; min-width:0; } .pp-form small { flex:1 1 100%; color:var(--mute); font-size:.78rem; }
+  .pp-none { color:var(--mute); font-size:.86rem; padding:.2rem 0; display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+  .pp-empty { padding:1.4rem 1rem; color:var(--mute); text-align:center; }
+  /* a parent's side */
+  .pp-kid { background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); margin-top:1rem; overflow:hidden; }
+  .pp-khead { padding:.9rem 1.1rem; background:linear-gradient(135deg,#1f7a5c,#115f54); color:#fff; display:flex; flex-wrap:wrap; gap:.3rem 1.2rem; align-items:baseline; justify-content:space-between; }
+  .pp-khead h3 { font-family:Newsreader,Georgia,serif; font-size:1.45rem; margin:0; } .pp-khead span { font-size:.86rem; opacity:.92; }
+  .pp-kbody { padding:1rem 1.1rem 1.2rem; }
+  .pp-rel { display:flex; flex-wrap:wrap; gap:.4rem; margin-bottom:.9rem; }
+  .pp-sum { display:grid; grid-template-columns:repeat(auto-fit,minmax(138px,1fr)); gap:.6rem; }
+  .pp-tile { border:1px solid var(--line); border-radius:12px; padding:.6rem .75rem; background:var(--soft); } .pp-tile span { display:block; font-size:.78rem; color:var(--mute); } .pp-tile b { font-size:1.35rem; line-height:1.15; } .pp-tile i { font-style:normal; color:var(--mute); font-size:.82rem; }
+  .pp-tile.main { background:#1f7a5c; border-color:#1f7a5c; color:#fff; } .pp-tile.main span, .pp-tile.main i { color:#fff; opacity:.9; }
+  .pp-why { margin-top:.6rem; padding:.5rem .75rem; border-radius:10px; background:#fff4dc; color:#6b4a05; border:1px solid #f0d48a; font-size:.86rem; }
+  .pp-acts { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:.9rem 0 .2rem; } .pp-acts small { color:var(--mute); }
+  .pp-det { border-top:1px solid var(--line); margin-top:.9rem; } .pp-det summary { cursor:pointer; padding:.7rem 0; font-weight:700; display:flex; justify-content:space-between; gap:.6rem; list-style:none; } .pp-det summary::-webkit-details-marker { display:none; }
+  .pp-det summary:after { content:'Show'; font-weight:600; font-size:.8rem; color:var(--mute); } .pp-det[open] summary:after { content:'Hide'; } .pp-det summary span { font-weight:600; color:var(--mute); margin-left:auto; }
+  .pp-dt { width:100%; border-collapse:collapse; font-size:.88rem; margin-bottom:.7rem; } .pp-dt th { text-align:left; font-size:.76rem; color:var(--mute); font-weight:700; padding:.3rem .5rem; border-bottom:1px solid var(--line); }
+  .pp-dt td { padding:.36rem .5rem; border-bottom:1px solid var(--line); } .pp-dt .n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; } .pp-dt tr:last-child td { border-bottom:0; } .pp-dt tfoot td { font-weight:700; border-top:1px solid var(--line); }
+  .pp-dt .low { color:#9a6b00; font-weight:700; } .pp-dt .bad { color:#c23a3a; font-weight:700; }
+  .pp-rule { display:flex; gap:.55rem; padding:.35rem 0; font-size:.88rem; } .pp-rule i { flex:0 0 1.2rem; height:1.2rem; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:.72rem; font-weight:700; background:var(--soft); color:var(--mute); }
+  .pp-rule i.y { background:#dff3e8; color:#116246; } .pp-rule i.x { background:#fde2e2; color:#a12d2d; } .pp-rule b { display:block; }
+  .pp-note { color:var(--mute); font-size:.84rem; margin:.2rem 0 .6rem; }
+  @media (max-width:640px) { .pp-st { grid-template-columns:1fr; } .pp-tools input { width:100%; } .pp-khead h3 { font-size:1.25rem; } }
+</style>
+<script>
+(function () {
+  var N = JTM.NUM['Parent Portal'], D = null, host = null, F = { campus: '', q: '', open: '', sel: {} };
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function say(m, bad) { if (window.toast) window.toast(m, bad); }
+  function day(d) { var p = String(d || '').slice(0, 10).split('-'); return p.length === 3 ? (+p[2]) + ' ' + MONTHS[+p[1] - 1] + ' ' + p[0] : ''; }
+  function num(v) { return String(Math.round(v * 10) / 10); }
+  function load() { return api('ppHome').then(function (d) { D = d; draw(); }, function (er) { if (host) host.innerHTML = '<div class="soon-card"><h3 class="serif">This page did not load</h3><div class="mute">' + h(er.message) + '</div></div>'; }); }
+
+  /* ---------------------------------------------------------------- staff: the accounts */
+  function flag(g) {
+    if (!g.active) return '<span class="pp-flag">Closed</span>';
+    if (!g.password) return '<span class="pp-flag wait">No password yet</span>';
+    if (g.mustChange) return '<span class="pp-flag wait">Has not signed in yet</span>';
+    return '<span class="pp-flag ok">In use</span>';
+  }
+  function form(kind, st, g) {
+    var id = kind + ':' + st.id + ':' + (g ? g.id : '');
+    if (F.open !== id) return '';
+    if (kind === 'pw') return '<div class="pp-form"><input class="form-control form-control-sm" id="pp_pw" value="' + h(F.pw || '') + '" aria-label="Password for ' + h(g.name) + '" autocomplete="off" spellcheck="false">' +
+      '<button class="btn btn-dark btn-sm" data-pp="pw-save" data-u="' + g.id + '">Save Password</button><button class="btn btn-outline-dark btn-sm" data-pp="shut">Cancel</button>' +
+      '<small>Give this password to the parent with the username <b>' + h(g.username) + '</b>. They choose their own the first time they sign in. It cannot be read back after you save.</small></div>';
+    var name = g && kind === 'edit' ? g.name : '', mail = g && kind === 'edit' ? g.email : '';
+    return '<div class="pp-form"><input class="form-control form-control-sm" id="pp_name" placeholder="Parent\'s name" value="' + h(name) + '" aria-label="Parent\'s name">' +
+      '<input class="form-control form-control-sm" id="pp_mail" type="email" placeholder="Parent\'s email" value="' + h(mail) + '" aria-label="Parent\'s email">' +
+      '<button class="btn btn-dark btn-sm" data-pp="' + (kind === 'edit' ? 'edit-save' : 'add-save') + '" data-s="' + st.id + '" data-u="' + (g ? g.id : '') + '" data-second="' + (kind === 'second' ? 1 : 0) + '">Save</button><button class="btn btn-outline-dark btn-sm" data-pp="shut">Cancel</button>' +
+      (kind === 'edit' ? '' : '<small>If this parent already has an account for another child, type the same email: ' + h(st.name) + ' is added to that account, and the name is not needed.</small>') + '</div>';
+  }
+  function student(st) {
+    var gs = st.guardians, out = '<div class="pp-st" data-student="' + st.id + '"><b>' + h(st.name) + '</b><div>';
+    if (!gs.length) out += '<div class="pp-none">No parent account.' + (D.canEdit ? ' <button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="add" data-s="' + st.id + '">Add Account</button>' : '') + '</div>' + form('add', st, null);
+    gs.forEach(function (g) {
+      out += '<div class="pp-acc"><div class="pp-who"><b>' + h(g.name) + '</b><span>' + h(g.email) + ', username ' + h(g.username) + '</span></div>' + flag(g) +
+        (D.canEdit ? '<div class="pp-btns"><button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="pw" data-s="' + st.id + '" data-u="' + g.id + '">' + (g.password ? 'New Password' : 'Set Password') + '</button>' +
+          '<button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="edit" data-s="' + st.id + '" data-u="' + g.id + '">Edit</button>' +
+          '<button class="btn btn-outline-dark btn-sm" data-pp="remove" data-s="' + st.id + '" data-u="' + g.id + '">Remove</button></div>' : '') +
+        form('pw', st, g) + form('edit', st, g) + '</div>';
+    });
+    if (gs.length && gs.length < D.max && D.canEdit) out += '<div class="pp-none"><button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="second" data-s="' + st.id + '">Add A Second Account</button></div>' + form('second', st, null);
+    return out + '</div></div>';
+  }
+  function drawStaff() {
+    var cs = D.campuses, ci = Math.max(0, cs.map(function (c) { return c.campus; }).indexOf(F.campus)), c = cs[ci], q = F.q.trim().toLowerCase();
+    var out = '<div class="pp-top"><div><h2>Parent Portal</h2><p>A parent account sees only the report cards released for the students linked to it. One account serves a whole family. An account closes by itself once all of its students have left the roster.</p></div>' +
+      '<div class="pp-tools">' + (cs.length > 1 ? cs.map(function (x) { return '<button class="pp-pill' + (x === c ? ' on' : '') + '" data-pp="campus" data-c="' + h(x.campus) + '">' + h(x.campus) + '</button>'; }).join('') : '') +
+      '<input class="form-control form-control-sm" id="pp_q" type="search" placeholder="Find a student or parent" value="' + h(F.q) + '" aria-label="Find a student or parent"></div></div>';
+    if (!c) { host.innerHTML = out + '<div class="pp-box"><div class="pp-empty">No students are on the roster yet.</div></div>'; return; }
+    var list = c.students.filter(function (s) { return !q || (s.name + ' ' + s.guardians.map(function (g) { return g.name + ' ' + g.email + ' ' + g.username; }).join(' ')).toLowerCase().indexOf(q) > -1; }), years = [];
+    list.forEach(function (s) { if (years.indexOf(s.year) < 0) years.push(s.year); });
+    var have = c.students.filter(function (s) { return s.guardians.length; }).length;
+    out += '<div class="pp-note" id="pp_count">' + have + ' of ' + c.students.length + ' students at ' + h(c.campus) + ' have a parent account.' + (D.closed ? ' ' + D.closed + ' closed account' + (D.closed === 1 ? ' is' : 's are') + ' kept as a record.' : '') + '</div>';
+    if (!list.length) out += '<div class="pp-box"><div class="pp-empty">Nobody matches that search.</div></div>';
+    years.forEach(function (y) { var ss = list.filter(function (s) { return s.year === y; }); out += '<div class="pp-box"><h3>' + h(y) + '<small>' + ss.length + ' student' + (ss.length === 1 ? '' : 's') + '</small></h3>' + ss.map(student).join('') + '</div>'; });
+    host.innerHTML = out;
+  }
+  function find(sid) { var r = null; D.campuses.forEach(function (c) { c.students.forEach(function (s) { if (String(s.id) === String(sid)) r = s; }); }); return r; }
+  function act(b) {
+    var k = b.getAttribute('data-pp'), sid = b.getAttribute('data-s'), uid = b.getAttribute('data-u');
+    if (k === 'campus') { F.campus = b.getAttribute('data-c'); F.open = ''; return drawStaff(); }
+    if (k === 'shut') { F.open = ''; return drawStaff(); }
+    if (k === 'open') { var kind = b.getAttribute('data-k'); F.open = kind + ':' + sid + ':' + (uid || ''); F.pw = kind === 'pw' ? JTM.pw.make() : ''; drawStaff(); var f = document.querySelector('#pg' + N + ' .pp-form input'); if (f) f.focus(); return; }
+    if (k === 'add-save' || k === 'edit-save') {
+      var name = document.getElementById('pp_name').value.trim(), mail = document.getElementById('pp_mail').value.trim(); b.disabled = true;
+      var p = k === 'edit-save' ? api('ppGuardianEdit', { userId: uid, name: name, email: mail }) : api('ppGuardianSave', { studentId: sid, name: name, email: mail, second: b.getAttribute('data-second') === '1' });
+      return p.then(function (r) { F.open = ''; say(k === 'edit-save' ? 'Saved' : r.made ? 'Account made. Set a password for it next.' : 'Added to ' + r.name + '\'s account'); return load(); }, function (er) { b.disabled = false; say(er.message, true); });
+    }
+    if (k === 'pw-save') {
+      var st = find(F.open.split(':')[1]), g = st && st.guardians.filter(function (x) { return String(x.id) === String(uid); })[0], pw = document.getElementById('pp_pw').value;
+      var why = JTM.pw.check(pw, g && g.username, g && g.name); if (why) return say(why, true);
+      b.disabled = true;
+      return JTM.pw.seal(pw).then(function (sealed) { return api('ppPassword', uid, sealed); }).then(function () { F.open = ''; say('Saved. Give the parent the password now: it cannot be read back.'); return load(); }, function (er) { b.disabled = false; say(er.message, true); });
+    }
+    if (k === 'remove') {
+      if (!b._sure) { b._sure = true; b.textContent = 'Click Again To Remove'; setTimeout(function () { b._sure = false; b.textContent = 'Remove'; }, 5000); return; }
+      b.disabled = true;
+      return api('ppGuardianRemove', { studentId: sid, userId: uid }).then(function (r) { say(r.closed ? 'Removed. The account had no other student, so it is closed.' : 'Removed'); return load(); }, function (er) { b.disabled = false; say(er.message, true); });
+    }
+  }
+
+  /* ---------------------------------------------------------------- a parent: their children */
+  function pts(v, max) { return v === null || v === undefined ? '<td class="n">pending</td>' : '<td class="n"><b>' + num(v) + '</b> / ' + max + '</td>'; }
+  function details(b) {
+    var d = b.detail || {}, out = '', part = function (name) { return b.programs.filter(function (p) { return p.name === name; })[0] || {}; };
+    var sc = function (v, max) { if (max === null || max === undefined) return '<td class="n"></td>'; if (v === null || v === undefined) return '<td class="n">pending</td>'; var p = max ? v / max : 1; return '<td class="n' + (p < 0.4 ? ' bad' : p < 0.6 ? ' low' : '') + '">' + num(v) + ' / ' + num(max) + '</td>'; };
+    if (!b.hifz) out += '<details class="pp-det" open><summary>Islamic Curriculum<span>' + (b.ic === null || b.ic === undefined ? 'pending' : num(b.ic) + ' / 600') + '</span></summary>' +
+      '<div class="pp-note">The scores come from the ' + h(String(b.source || '').toLowerCase()) + '. Each semester is worked out as a percentage, the semesters are averaged, and that percentage of 600 is the points.</div>' +
+      '<table class="pp-dt"><thead><tr><th>Subject</th><th class="n">' + h(b.sems[0]) + '</th><th class="n">' + h(b.sems[1]) + '</th></tr></thead><tbody>' + b.subjects.map(function (r) { return '<tr><td>' + h(r.name) + '</td>' + sc(r.got[0], r.max[0]) + sc(r.got[1], r.max[1]) + '</tr>'; }).join('') +
+      '</tbody><tfoot><tr><td>Final percentage</td><td class="n" colspan="2">' + (b.pct === null || b.pct === undefined ? 'pending' : b.pct.toFixed(2) + '%') + '</td></tr></tfoot></table></details>';
+    var ac = part('Academic Studies'), ev = d.evals || [];
+    out += '<details class="pp-det"><summary>Academic Studies<span>' + (ac.pts === null || ac.pts === undefined ? 'pending' : num(ac.pts) + ' / 360') + '</span></summary>' +
+      '<div class="pp-note">The tutor evaluates the student\'s academic coursework each month out of 36. The average of those evaluations, as a share of 36, is the share of 360 points.</div>' +
+      (ev.length ? '<table class="pp-dt"><thead><tr><th>Month</th><th class="n">Evaluation</th></tr></thead><tbody>' + ev.map(function (m) { return '<tr><td>' + h(m.m) + '</td><td class="n">' + num(m.v) + ' / 36</td></tr>'; }).join('') + '</tbody></table>' : '<div class="pp-note">No evaluation was entered before this card was released.</div>') + '</details>';
+    var pd = part('Personal Development'), ar = d.areas || [];
+    if (ar.length) out += '<details class="pp-det"><summary>Personal Development<span>' + (pd.pts === null || pd.pts === undefined ? 'pending' : num(pd.pts) + ' / 180') + '</span></summary>' +
+      '<div class="pp-note">Six areas, 30 points each, from the student\'s attendance and participation in each. An area with nothing recorded yet counts in full.</div>' +
+      '<table class="pp-dt"><thead><tr><th>Area</th><th class="n">Attended</th><th class="n">Points</th></tr></thead><tbody>' + ar.map(function (a) { var tot = a.P + a.T + a.A + a.E; return '<tr><td>' + h(a.name) + '</td><td class="n">' + (tot ? (a.P + a.T) + ' of ' + tot + (a.E ? ', ' + a.E + ' excused' : '') : 'nothing recorded') + '</td><td class="n">' + num(a.pts) + ' / 30</td></tr>'; }).join('') + '</tbody></table></details>';
+    var bc = part('Behavior & Conduct'), cs = d.conduct || [];
+    out += '<details class="pp-det"><summary>Behavior &amp; Conduct<span>' + (bc.pts === null || bc.pts === undefined ? 'pending' : num(bc.pts) + ' / 60') + '</span></summary>' +
+      '<div class="pp-note">The staff score six areas of conduct twice a month. The average in each area earns its share of the 60 points.</div>' +
+      (cs.some(function (k) { return k.pts !== null; }) ? '<table class="pp-dt"><thead><tr><th>Area</th><th class="n">Points</th></tr></thead><tbody>' + cs.map(function (k) { return '<tr><td>' + h(k.name) + '</td><td class="n">' + (k.pts === null ? 'pending' : num(k.pts) + ' / ' + num(k.weight)) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="pp-note">No conduct score was entered before this card was released.</div>') + '</details>';
+    if (!b.hifz && d.rules && d.rules.length) out += '<details class="pp-det"><summary>How The Tier Is Decided</summary><div class="pp-note">The score places a student in a tier: 1100 and above Tier 4, 900 and above Tier 3, 600 and above Tier 2, 240 and above Tier 1. Three rules can hold a student lower than the score alone would.</div>' +
+      d.rules.map(function (r) { return '<div class="pp-rule"><i class="' + (r.ok === true ? 'y' : r.ok === false ? 'x' : '') + '">' + (r.ok === true ? '&#10003;' : r.ok === false ? '!' : '') + '</i><div><b>' + h(r.title) + '</b>' + h(r.text) + '</div></div>'; }).join('') + '</details>';
+    if (b.comment) out += '<details class="pp-det" open><summary>Comments From The Principal</summary><div style="white-space:pre-wrap;padding-bottom:.6rem">' + h(b.comment) + '</div></details>';
+    return out;
+  }
+  function kid(k, i) {
+    var out = '<div class="pp-kid" data-kid="' + k.id + '"><div class="pp-khead"><h3>' + h(k.name) + '</h3><span>' + h(k.year) + ', Jamia tul Madinah ' + h(k.campus) + (k.no ? ', Student ID ' + h(k.no) : '') + '</span></div><div class="pp-kbody">';
+    if (!k.cards.length) return out + '<div class="pp-empty">No report card has been released yet. It will appear here as soon as the Principal releases it.</div></div></div>';
+    var si = Math.min(F.sel[k.id] || 0, k.cards.length - 1), r = k.cards[si], b = r.card, mine = b.tier === null || b.tier === undefined ? -1 : b.tier, pend = b.programs.some(function (p) { return p.pts === null || p.pts === undefined; }) || (!b.hifz && (b.ic === null || b.ic === undefined));
+    if (k.cards.length > 1) out += '<div class="pp-rel">' + k.cards.map(function (c, j) { return '<button class="pp-pill' + (j === si ? ' on' : '') + '" data-pk="pick" data-i="' + i + '" data-j="' + j + '">' + h(c.label + ', ' + c.year) + '</button>'; }).join('') + '</div>';
+    out += '<div class="pp-note">' + h(r.label) + ', ' + h(r.year) + '. Released on ' + h(day(r.at)) + '. The figures are as they stood that day.</div><div class="pp-sum">' +
+      (b.hifz ? '' : '<div class="pp-tile main"><span>' + (pend ? 'Score so far' : 'Tier Composite Score') + '</span>' + (b.score === null || b.score === undefined ? '<b>pending</b>' : '<b>' + num(b.score) + '</b><i> / 1200</i>') + '</div><div class="pp-tile main"><span>Tier</span><b>' + (mine < 0 ? 'pending' : mine === 0 ? 'No tier' : 'Tier ' + mine) + '</b></div>') +
+      (b.hifz ? [] : [{ name: 'Islamic Curriculum', max: 600, pts: b.ic }]).concat(b.programs).map(function (p) { return '<div class="pp-tile"><span>' + h(p.name) + '</span>' + (p.pts === null || p.pts === undefined ? '<b>pending</b><i> of ' + p.max + '</i>' : '<b>' + num(p.pts) + '</b><i> / ' + p.max + '</i>') + '</div>'; }).join('') + '</div>' +
+      (b.why ? '<div class="pp-why">' + h(b.why) + '</div>' : '') +
+      '<div class="pp-acts"><button class="btn btn-dark btn-sm" data-pk="card" data-i="' + i + '" data-j="' + si + '">Open The Report Card</button><small>The same card the student is handed. It can be saved as a PDF.</small></div>' + details(b);
+    return out + '</div></div>';
+  }
+  function drawParent() {
+    var ks = D.children, out = '<div class="pp-top"><div><h2>' + (ks.length === 1 ? 'Your Child\'s Progress' : 'Your Children\'s Progress') + '</h2><p>Report cards appear here when the Principal releases them. Each shows the points earned and what they were worked out from.</p></div></div>';
+    if (!ks.length) out += '<div class="pp-kid"><div class="pp-empty">No student on the roster is linked to this account. Ask the Principal of your child\'s campus.</div></div>';
+    host.innerHTML = out + ks.map(kid).join('');
+  }
+  function actParent(b) {
+    var k = b.getAttribute('data-pk'), kd = D.children[+b.getAttribute('data-i')], j = +b.getAttribute('data-j'); if (!kd) return;
+    if (k === 'pick') { F.sel[kd.id] = j; return drawParent(); }
+    if (k === 'card') { var r = kd.cards[j]; b.disabled = true; JTM.lib('reports').then(function () { b.disabled = false; window.RPT.showCard(kd.name + ', ' + r.label + ' Report Card', r); }, function (er) { b.disabled = false; say(er.message, true); }); }
+  }
+
+  function draw() { if (!host || !D) return; if (D.parent) drawParent(); else drawStaff(); }
+  function mount(pg) {
+    host = pg; pg.innerHTML = '<div class="skel" aria-label="Loading"><i></i><i></i><i></i></div>';
+    pg.addEventListener('click', function (ev) { var t = ev.target.closest ? ev.target.closest('[data-pp],[data-pk]') : null; if (!t) return; if (t.hasAttribute('data-pp')) act(t); else actParent(t); });
+    pg.addEventListener('input', function (ev) { if (ev.target.id !== 'pp_q') return; F.q = ev.target.value; var at = ev.target.selectionStart; drawStaff(); var q = document.getElementById('pp_q'); if (q) { q.focus(); try { q.setSelectionRange(at, at); } catch (x) {} } });
+    pg.addEventListener('keydown', function (ev) { if (ev.key !== 'Enter' || !ev.target.closest || !ev.target.closest('.pp-form')) return; var go = ev.target.closest('.pp-form').querySelector('[data-pp$="-save"]'); if (go) { ev.preventDefault(); go.click(); } });
+    if (D) draw();
+  }
+  JTM.page(N, { mount: mount, open: function () { load(); } });
+})();
+</script>

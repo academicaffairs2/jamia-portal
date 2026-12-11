@@ -24,6 +24,7 @@ import './mod/alumni.mjs';
 import './mod/yearend.mjs';
 import './mod/resources.mjs';
 import './mod/help.mjs';
+import './mod/parents.mjs';
 import './mod/importer.mjs';
 
 export default {

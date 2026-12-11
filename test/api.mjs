@@ -33,7 +33,7 @@ r = await dev.open('state'); ok('state: signed in', r.body.v.signedIn === true &
 // ---------- who am I
 const b = await dev.call('boot');
 ok('boot: the first account is the Developer', b.me.dev === true && b.me.level === 1 && b.me.isOwner === true && b.me.realOwner === true && b.me.roles.join() === 'Developer' && b.me.email === 'dev@example.test', b.me);
-ok('boot: every page is open to the Developer', b.tabs.length === 18 && b.tabs.every((t) => b.me.tabs[t] === 'edit'));
+ok('boot: every page is open to the Developer', b.tabs.length === 19 && b.tabs.every((t) => b.me.tabs[t] === 'edit'));
 ok('boot: every switch is on for the Developer', Object.keys(b.me.features).length === 21 && Object.values(b.me.features).every(Boolean));
 ok('boot: the menu, the campuses with their time zones, the site', b.menu.length === 4 && b.menu[0].items[0] === 'Planner' && b.campuses.map((x) => x.name).join() === 'Houston,Baltimore,Sacramento,Chicago' && b.campuses[1].tz === 'America/New_York' && b.site.name === 'Jamia tul Madinah Portal', [b.menu, b.campuses]);
 ok('a call that is not registered cannot be made', /does not know that request/.test(await dev.why('dropEverything')));
@@ -43,10 +43,10 @@ ok('nor can a built-in name be used as one', /does not know that request/.test(a
 const t = await dev.call('dbTables');
 const names = t.tables.map((x) => x.name);
 ok('the Database page lists every table with what it is for', ['audit', 'auth_log', 'campuses', 'creds', 'meta', 'role_access', 'role_features', 'roles', 'sessions', 'settings', 'throttle', 'user_roles', 'users'].every((n) => names.indexOf(n) > -1) && t.tables.every((x) => x.about), names);
-ok('22 roles were seeded, in rank order', t.tables.find((x) => x.name === 'roles').rows === 21 && t.tables.find((x) => x.name === 'users').rows === 1, t.tables.find((x) => x.name === 'roles'));
+ok('22 roles were seeded, in rank order', t.tables.find((x) => x.name === 'roles').rows === 22 && t.tables.find((x) => x.name === 'users').rows === 1, t.tables.find((x) => x.name === 'roles'));
 ok('sealed tables show no secret columns', t.tables.find((x) => x.name === 'creds').cols.map((x) => x.name).join() === 'user_id,must_change,failed,locked_until,updated_at' && t.tables.find((x) => x.name === 'sessions').cols.every((x) => x.name !== 'id_hash'));
 let rows = await dev.call('dbRows', 'roles', {});
-ok('a table opens a page at a time', rows.rows.length === 21 && rows.total === 21 && rows.rows[0].name === 'Developer' && rows.rows[0]._id > 0 && rows.cols.some((x) => x.name === 'level'));
+ok('a table opens a page at a time', rows.rows.length === 22 && rows.total === 22 && rows.rows[0].name === 'Developer' && rows.rows[0]._id > 0 && rows.cols.some((x) => x.name === 'level'));
 rows = await dev.call('dbRows', 'roles', { find: 'houston' }); ok('find looks in every column', rows.total === 6 && rows.rows.every((x) => /Houston/.test(x.name)), rows.total);
 rows = await dev.call('dbRows', 'roles', { col: 'level', is: '4', sort: 'name', dir: 'desc' }); ok('one column can be narrowed to a value, and sorted', rows.total === 3 && rows.rows[0].name === 'Principal (Jamia tul Madinah Sacramento)', rows.rows.map((x) => x.name));
 rows = await dev.call('dbRows', 'roles', { find: '100%_' }); ok('a find with % or _ in it is taken as text', rows.total === 0);
@@ -83,7 +83,7 @@ ok('a sealed table cannot be added to or changed', /sealed/.test(await dev.why('
 
 // ---------- the database page: questions and changes written as SQL
 let q = await dev.call('dbQuery', 'SELECT level, COUNT(*) AS n FROM roles GROUP BY level ORDER BY level;');
-ok('a question is answered', q.cols.join() === 'level,n' && q.rows.length === 9 && q.rows[3].n === 3 && q.more === false, q);
+ok('a question is answered', q.cols.join() === 'level,n' && q.rows.length === 10 && q.rows[3].n === 3 && q.more === false, q);
 q = await dev.call('dbQuery', 'WITH x AS (SELECT name FROM campuses) SELECT * FROM x -- a note'); ok('WITH works, a note is ignored', q.rows.length === 4);
 ok('a question may not change anything', /only read/.test(await dev.why('dbQuery', 'SELECT 1; DELETE FROM users')) || /One statement/.test(await dev.why('dbQuery', 'SELECT 1; DELETE FROM users')));
 ok('nor hide a change inside itself', /starts with SELECT/.test(await dev.why('dbQuery', 'DELETE FROM users')) && /only read/.test(await dev.why('dbQuery', 'WITH x AS (SELECT 1) DELETE FROM users')) && /only read/.test(await dev.why('dbQuery', 'SELECT * FROM pragma_table_info(\'users\'); PRAGMA x')) === false);

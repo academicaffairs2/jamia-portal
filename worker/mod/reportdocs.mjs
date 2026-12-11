@@ -344,7 +344,7 @@ async function rpOptions(c) {
  *  Every figure is the one the tiers are worked out from (rpScore): nothing is typed in here but the comments.
  *  What is not entered yet is sent along for the person making the card; it is shown beside the card, never printed on it. */
 const CARD_NOTE = 280;                                                     // what fits the comments box of a half sheet
-function cardBlock(st, ctx, w, no, note) {
+function cardBlock(st, ctx, w, no, note, full) {
   const sc = rpScore(st, ctx), t = sc.tier, sems = semesters(ctx), names = (ctx.terms || []).length >= 2 ? ctx.terms.slice(0, 2).map((x) => x.name) : sems.map((x) => x.name);
   const cur = ctx.end.slice(0, 7), begun = sems.map((x) => x.a <= cur), grade = {}, rows = {}, order = [], missing = [];
   ctx.per.forEach((p) => { grade[p.key] = p.grade; });
@@ -363,10 +363,18 @@ function cardBlock(st, ctx, w, no, note) {
     subjects: subjects, totals: tot, ic: sc.ic, icSem: per('ic'), pct: sc.ic === null ? null : Math.round(sc.ic / RP_MAX.ic * 10000) / 100, programs: programs,
     legend: [['Tier 4', '1100 to 1200', 4], ['Tier 3', '900 to 1099', 3], ['Tier 2', '600 to 899', 2], ['Tier 1', '240 to 599', 1]], tcs: sc.tcs,
     score: st.hifz || sc.ic === null ? null : Math.round(sc.tcs * 100) / 100, tier: t.n, tierKind: t.kind, tierLabel: t.label, why: t.why || '', adjusted: !!sc.adj,
-    comment: note ? note.text : '', commentBy: note ? note.by_name : '', canComment: w.level <= 4 && w.edit, canScore: w.level <= 4 && w.edit && !ctx.gradebook && !st.hifz && !sc.adj, semKeys: names.map((n, i) => String(n).replace(/\D/g, '') || String(i + 1)), missing: missing.slice(0, 12), more: Math.max(0, missing.length - 12) };
+    comment: note ? note.text : '', commentBy: note ? note.by_name : '', canComment: w.level <= 4 && w.edit, canScore: w.level <= 4 && w.edit && !ctx.gradebook && !st.hifz && !sc.adj, semKeys: names.map((n, i) => String(n).replace(/\D/g, '') || String(i + 1)), missing: missing.slice(0, 12), more: Math.max(0, missing.length - 12),
+    /* What stands behind the points, kept with a released card so a parent can read it: the evaluations month by month, the six
+       areas of Personal Development, the six lines of the conduct rubric, and the rules that bind the tier. */
+    detail: !full ? null : { evals: sc.evals.months.filter((m) => m.v !== null).map((m) => ({ m: m.m, v: r1(m.v) })),
+      areas: st.hifz ? [] : sc.areas.map((a) => ({ name: a.name, pts: r1(a.pts), P: a.P, T: a.T, A: a.A, E: a.E })),
+      conduct: sc.conduct.cats.map((k) => ({ name: k.name, weight: k.weight, pts: k.pts === null || k.pts === undefined ? null : r1(k.pts) })),
+      rules: (t.rules || []).map((x) => ({ ok: x.ok, title: x.title, text: x.text })) } };
 }
+/** What a release made now would be called: the first semester's name until the second begins, then the full year. */
+function releaseLabel(ctx) { const sems = semesters(ctx); return sems[1].a <= ctx.end.slice(0, 7) ? 'Full Year' : sems[0].name; }
 /** q.id: one student's card. q.campus and q.grade: a card for everyone in that year, in the order of the roster. */
-async function cardDoc(c, w, q) {
+async function cardDoc(c, w, q, full) {
   if (w.level > 4) fail('The report card is made by the Principal and above.', 403);
   const yr = yearSpan(c).name, notes = {}, nos = {};
   let campus = String(q.campus || ''), list, title, name, one = 0;
@@ -383,8 +391,37 @@ async function cardDoc(c, w, q) {
   const ctx = await rpCtx(c, campus, one ? { student: one } : undefined); await ctx.setRange(presets(ctx)[3]); await rpGradebook(ctx);
   (await c.db.all(`SELECT id, student_no FROM students WHERE campus = ?1 AND status = 'enrolled'`, campus)).forEach((r) => { nos[r.id] = r.student_no; });
   (await c.db.all('SELECT student_id, text, by_name FROM report_comments WHERE year = ?1', yr)).forEach((r) => { notes[r.student_id] = r; });
-  const blocks = list.map((st) => cardBlock(st, ctx, w, nos[st.sid], notes[st.sid]));
-  return { title: title, blocks: blocks.concat([{ t: 'foot', text: foot(ctx, w), name: name }]), data: { id: one ? String(one) : '', name: name, card: true, count: blocks.length, tcs: one ? blocks[0].tcs : null } };
+  const blocks = list.map((st) => cardBlock(st, ctx, w, nos[st.sid], notes[st.sid], full)), label = releaseLabel(ctx);
+  const rel = await c.db.one(`SELECT COUNT(*) AS n, MAX(released_at) AS at, MAX(released_by) AS by_name FROM report_releases WHERE year = ?1 AND label = ?2 AND student_id IN (SELECT value FROM json_each(?3))`, yr, label, JSON.stringify(list.map((st) => st.sid)));
+  return { title: title, blocks: blocks.concat([{ t: 'foot', text: foot(ctx, w), name: name }]),
+    data: { id: one ? String(one) : '', name: name, card: true, count: blocks.length, tcs: one ? blocks[0].tcs : null, campus: campus, year: yr, label: label, canRelease: w.level <= 4 && w.edit,
+      release: rel && rel.n ? { n: rel.n, at: rel.at, by: rel.by_name } : null } };
+}
+/** RELEASES the cards to the students and their parents: each card is kept as it stands now, with the details behind its points,
+ *  and that copy is what they see. Releasing again replaces the copy of the same name (the semester, or the full year).
+ *  q: { id } one student, or { campus, grade } everyone in a year. */
+async function rpRelease(c, q) {
+  const w = await rpWho(c); q = q || {}; if (w.level > 4 || !w.edit) fail('Report cards are released by the Principal and above.', 403);
+  const doc = await cardDoc(c, w, q, true), at = stamp(c), d = doc.data;
+  const rows = doc.blocks.filter((b) => b.t === 'card').map((b) => { const k = Object.assign({}, b, { canComment: false, canScore: false, missing: [], more: 0, commentBy: '' }); return { sid: Number(b.id), card: JSON.stringify(k) }; });
+  const js = JSON.stringify(rows); if (js.length > 900000) fail('That is too many cards to release at once. Release one year at a time.');
+  await c.db.run(`INSERT INTO report_releases (year, campus, student_id, label, card, released_by, released_at) SELECT ?2, ?3, value->>'sid', ?4, value->>'card', ?5, ?6 FROM json_each(?1) WHERE true
+    ON CONFLICT(year, student_id, label) DO UPDATE SET card = excluded.card, campus = excluded.campus, released_by = excluded.released_by, released_at = excluded.released_at`, js, d.year, d.campus, d.label, w.name, at);
+  return { ok: true, released: rows.length, label: d.label, at: at, by: w.name, pending: doc.blocks.filter((b) => b.t === 'card' && b.missing && b.missing.length).length };
+}
+/** Takes a release back: the students and parents no longer see those cards. Same q as rpRelease. */
+async function rpReleaseBack(c, q) {
+  const w = await rpWho(c); q = q || {}; if (w.level > 4 || !w.edit) fail('Report cards are released by the Principal and above.', 403);
+  const doc = await cardDoc(c, w, q, false), d = doc.data;
+  const r = await c.db.run(`DELETE FROM report_releases WHERE year = ?1 AND label = ?2 AND student_id IN (SELECT value FROM json_each(?3))`, d.year, d.label, JSON.stringify(doc.blocks.filter((b) => b.t === 'card').map((b) => Number(b.id))));
+  return { ok: true, removed: r.changes, label: d.label };
+}
+/** A student's own released cards, newest first. Anyone else gets an empty list. */
+async function rpReleased(c) {
+  const me = await whoIs(c); if ((me.isOwner && !me.previewing) || me.rowScope !== 'own' || !me.email) return [];
+  const st = await selfStudent(c, me); if (!st) return [];
+  return (await c.db.all('SELECT year, label, card, released_at FROM report_releases WHERE student_id = ?1 ORDER BY released_at DESC, id DESC LIMIT 12', st.id))
+    .map((r) => { let card = null; try { card = JSON.parse(r.card); } catch (e) {} return { year: r.year, label: r.label, at: r.released_at, card: card }; }).filter((r) => r.card);
 }
 /** The comments on a student's report card for this academic year. A Principal and above. */
 async function rpCommentSave(c, id, text) {
@@ -493,6 +530,9 @@ register({
   rpReport: { rule: ['Progress Reports', 'view'], run: rpReport },
   rpSourceSave: { rule: ['Progress Reports', 'edit'], write: true, run: rpSourceSave },
   rpCommentSave: { rule: ['Progress Reports', 'edit'], write: true, run: rpCommentSave },
+  rpRelease: { rule: ['Progress Reports', 'edit'], write: true, run: rpRelease },
+  rpReleaseBack: { rule: ['Progress Reports', 'edit'], write: true, run: rpReleaseBack },
+  rpReleased: { rule: 'session', run: rpReleased },
   rpMineDoc: { rule: 'session', run: rpMineDoc },
   rpArchiveSave: { rule: ['Progress Reports', 'edit'], run: rpArchiveSave },
   rpArchiveList: { rule: ['Progress Reports', 'view'], run: rpArchiveList },

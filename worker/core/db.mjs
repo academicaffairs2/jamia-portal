@@ -221,6 +221,15 @@ export const MIGRATIONS = [
   ] },
   { v: 14, name: 'comments on a report card', sql: [
     `CREATE TABLE report_comments (year TEXT NOT NULL, student_id INTEGER NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, text TEXT NOT NULL DEFAULT '', by_name TEXT NOT NULL DEFAULT '', at TEXT NOT NULL DEFAULT '', PRIMARY KEY (year, student_id))`
+  ] },
+  { v: 15, name: 'parent accounts and released report cards', sql: [
+    `CREATE TABLE guardians (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, student_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT '', by_name TEXT NOT NULL DEFAULT '', UNIQUE (user_id, student_id))`,
+    `CREATE INDEX guardians_student ON guardians(student_id)`,
+    `CREATE TABLE report_releases (id INTEGER PRIMARY KEY, year TEXT NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, student_id INTEGER NOT NULL, label TEXT NOT NULL, card TEXT NOT NULL,
+       released_by TEXT NOT NULL DEFAULT '', released_at TEXT NOT NULL DEFAULT '', UNIQUE (year, student_id, label))`,
+    `CREATE INDEX report_releases_student ON report_releases(student_id)`,
+    `INSERT INTO roles (name, level, campus, scope, programs, read_only, active, sort) SELECT 'Parent', 10, '', 'own', '', 1, 1, 9000 WHERE NOT EXISTS (SELECT 1 FROM roles WHERE name = 'Parent') AND EXISTS (SELECT 1 FROM roles)`,   // a site already in use; a new site gets it with the standard roles
+    `INSERT INTO meta (k, v) VALUES ('role_ver', 'v15') ON CONFLICT(k) DO UPDATE SET v = 'v15'`
   ] }
 ];
 
@@ -287,6 +296,8 @@ export const TABLE_NOTES = {
   res_folders: { about: 'Resource Center: the folders. parent_id 0 is the top.' },
   res_items: { about: 'Resource Center: each file or link, and who added it. The bytes of a file are in res_parts.' },
   res_parts: { about: 'Resource Center: the bytes of each file, in parts. Sealed: it is read only through the Resource Center.', guard: 'secret' },
+  guardians: { about: 'Parent Portal: which parent account is linked to which student. A student has one, or two when the family needs it.' },
+  report_releases: { about: 'Reports: report cards released to students and parents, kept as they stood on the day of release.' },
   report_comments: { about: 'Reports: the comments a Principal wrote on a student\'s report card, one for each academic year.' },
   report_archive: { about: 'Reports: a report saved to the archive, kept exactly as it stood on the day it was saved. doc holds the whole report.' },
   tier_adjust: { about: 'Reports: a tier or a score set by the administration for one student for one academic year, with the note saying why.' },
@@ -309,7 +320,7 @@ export const TABLE_PLACE = {
   gb_terms: ['Gradebook', 'Semesters'], gb_types: ['Gradebook', 'Grade Types'], gb_weights: ['Gradebook', 'A Subject\'s Own Percentages'], gb_log: ['Gradebook', 'Changes Made'], gb_history: ['Gradebook', 'Week By Week Trend'],
   pg_marks: ['Programs', 'Attendance Marks'], pg_days: ['Programs', 'Attendance Sittings'], evaluations: ['Programs', 'Monthly Evaluations'], conduct: ['Programs', 'Conduct Scores'],
   pg_changes: ['Programs', 'Attendance Changes Made'], conduct_changes: ['Programs', 'Conduct Changes Made'],
-  tier_adjust: ['Reports And Year End', 'Tier Adjustments'], year_records: ['Reports And Year End', 'Results Of Past Years'], report_archive: ['Reports And Year End', 'Saved Reports'], report_comments: ['Reports And Year End', 'Report Card Comments'],
+  tier_adjust: ['Reports And Year End', 'Tier Adjustments'], year_records: ['Reports And Year End', 'Results Of Past Years'], report_archive: ['Reports And Year End', 'Saved Reports'], report_releases: ['Reports And Year End', 'Released Report Cards'], guardians: ['People', 'Parent Accounts'], report_comments: ['Reports And Year End', 'Report Card Comments'],
   year_roster_before: ['Reports And Year End', 'Rosters Before Each Close'], year_close: ['Reports And Year End', 'Year Closes'], att_roll: ['Reports And Year End', 'Attendance Counted By Month'],
   events: ['Planner And Notices', 'Planner Entries'], todos: ['Planner And Notices', 'To-Do Lists'], categories: ['Planner And Notices', 'Planner Categories'], announcements: ['Planner And Notices', 'Announcements'],
   requests: ['Planner And Notices', 'Action Center Requests'], todo_archive: ['Planner And Notices', 'Cleared To-Dos'], notice_read: ['Planner And Notices', 'Dismissed Notices'], missed_log: ['Planner And Notices', 'Old Missed Attendance'],

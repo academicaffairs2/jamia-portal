@@ -54,7 +54,7 @@ async def main():
         seen = {}
         for who, user, pw in [('Developer', 'dev', 'Developer-Pass-1'), ('Supervisor', 'sup', 'Test-Pass-1'), ('Principal', 'ph', 'Test-Pass-1'), ('Teacher', 'th', 'Test-Pass-1'), ('Staff', 'sh', 'Test-Pass-1'), ('Tutor', 'tu', 'Test-Pass-1'), ('Student', 'ali.khan', 'Student-Pass-1'), ('Alumnus', 'sohaib.khan', 'Alumni-Pass-1')]:
             seen[who] = await walk(b, who, user, pw, 1366, 820); await walk(b, who, user, pw, 390, 800)
-        ok('the Developer has every page, the Database among them', len(seen['Developer']) == 18 and 'Database' in seen['Developer'], seen['Developer'])
+        ok('the Developer has every page, the Database among them', len(seen['Developer']) == 19 and 'Database' in seen['Developer'], seen['Developer'])
         ok('only the Developer has the Database page', all('Database' not in seen[w] for w in seen if w != 'Developer'))
         ok('a student has no staff pages', all(x not in seen['Student'] for x in ['Roles & Users', 'Campus Status', 'Announcements', 'Progress Reports', 'Alumni', 'Database']), seen['Student'])
         ok('an alumnus has the six alumni pages', sorted(seen['Alumnus']) == sorted(['Planner', 'Action Center', 'Alumni', 'Settings', 'Resource Center', 'Help Center']), seen['Alumnus'])

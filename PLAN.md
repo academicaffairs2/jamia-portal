@@ -227,4 +227,5 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
   (Weekly Risala-Neik Amaal 2026-09-25, Dars-Tilawat Attendance 2026-09-23).
 - Standalone check: the server makes no outside requests, the pages load nothing from outside, no setting or resource points at Google.
 - Report card (half a letter sheet, one student or a whole year) and the help email were added on 11 December; schema v14. Real email delivery is untested until the key is set.
+- Parent Portal and released report cards were added on 11 December (schema v15, page 20, role Parent). Not done: telling parents by email that a card was released, announcements for parents, a load test with parents signed in.
 - Still outside the portal: morning attendance, class-period and gradebook history, evaluation answers. The whole-workbook upload is still untested on a real Google download.

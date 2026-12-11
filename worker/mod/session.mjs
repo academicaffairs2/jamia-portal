@@ -7,7 +7,7 @@ import { schemaVersion } from '../core/db.mjs';
 /** The menu, in the groups and order the portal shows them. A page a role cannot open is left out by the page itself. */
 export const MENU = [
   { label: 'Overview', items: ['Planner', 'Action Center', 'Campus Status'] },
-  { label: 'Students & Staff', items: ['Rosters', 'Admissions', 'Alumni', 'Roles & Users'] },
+  { label: 'Students & Staff', items: ['Rosters', 'Admissions', 'Alumni', 'Parent Portal', 'Roles & Users'] },
   { label: 'Programs', items: ['Islamic Studies', 'Academic Coursework', 'Personal Development', 'Behavior & Conduct', 'Other Attendance'] },
   { label: 'General', items: ['Announcements', 'Progress Reports', 'Gradebook', 'Settings', 'Resource Center', 'Help Center'] }
 ];

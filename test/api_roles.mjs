@@ -2,7 +2,7 @@
 import { ok, done, client, sealed, setupSite, person, ROLE } from './lib.mjs';
 const dev = await setupSite();
 let d = await dev.call('getRolesPage');
-ok('the page has the 21 roles, their grids and the lists it needs', d.roles.length === 21 && d.roles[0].role === 'Developer' && d.roles[0].access['Roles & Users'] === 'edit' && d.tabsList.length === 18 && d.scopes.join() === 'all,campus,own' &&
+ok('the page has the 22 roles, their grids and the lists it needs', d.roles.length === 22 && d.roles[0].role === 'Developer' && d.roles[0].access['Roles & Users'] === 'edit' && d.tabsList.length === 19 && d.scopes.join() === 'all,campus,own' &&
   d.campuses.join() === 'Houston,Baltimore,Sacramento,Chicago' && d.featureList.length === 21 && d.grades.length === 6 && d.canHierarchy === true && d.studentRoles.length === 3 && d.alumniRoles.length === 3, [d.roles.length, d.campuses]);
 ok('the first person is listed as the owner', d.users.length === 1 && d.users[0].isOwner === true && d.owner === 'dev@example.test' && d.rosterPrograms.Houston.join() === 'Jamia,Hifz');
 
@@ -31,9 +31,9 @@ await dev.call('reorderRoles', names);
 ok('the Developer role cannot be deleted, renamed or switched off', /cannot be deleted/.test(await dev.why('deleteRole', 'Developer')) && /keeps its name/.test(await dev.why('saveRole', { oldRole: 'Developer', role: 'Boss', level: 1 })) && /keeps its name/.test(await dev.why('saveRole', { oldRole: 'Developer', role: 'Developer', level: 1, active: false })));
 ok('nor lose Roles & Users', /always keeps Roles & Users/.test(await dev.why('saveAccess', 'Developer', { 'Roles & Users': 'view' })));
 await dev.call('deleteRole', 'Library Keeper (Jamia tul Madinah Houston)');
-ok('a deleted role is taken off the people who held it', (await lu.call('boot')).me.roles.length === 0 && (await dev.call('getRolesPage')).roles.length === 21);
+ok('a deleted role is taken off the people who held it', (await lu.call('boot')).me.roles.length === 0 && (await dev.call('getRolesPage')).roles.length === 22);
 await dev.call('deleteRole', ROLE.TU('Sacramento'));
-let s = await dev.call('seedRoles', false); ok('Add The Standard Roles puts back what is missing', s.rolesAdded === 1 && (await dev.call('getRolesPage')).roles.length === 21, s);
+let s = await dev.call('seedRoles', false); ok('Add The Standard Roles puts back what is missing', s.rolesAdded === 1 && (await dev.call('getRolesPage')).roles.length === 22, s);
 s = await dev.call('seedRoles', true); ok('Add Test People makes one per rank and campus', s.testUsers === 17, s);
 ok('and adds nobody the second time', (await dev.call('seedRoles', true)).testUsers === 0);
 
@@ -99,7 +99,7 @@ ok('he removes someone below him', (await sup.call('deleteUser', 'new.teacher@ex
 
 // ---------- looking without opening
 let pk = await dev.call('peekUser', 'ph@example.test');
-ok('what a person can see: their menu, limits, switches and reach', pk.name === 'Principal H' && pk.level === 4 && pk.campuses.join() === 'Houston' && pk.tabs['Roles & Users'] === 'none' && pk.tabOrder.length === 18 && pk.featureLabels['planner.tools'].tab === 'Planner' && pk.reach.indexOf(ROLE.T('Houston')) > -1 && pk.reach.indexOf(ROLE.T('Baltimore')) < 0 && pk.reach.indexOf(ROLE.SUP) < 0, pk.reach);
+ok('what a person can see: their menu, limits, switches and reach', pk.name === 'Principal H' && pk.level === 4 && pk.campuses.join() === 'Houston' && pk.tabs['Roles & Users'] === 'none' && pk.tabOrder.length === 19 && pk.featureLabels['planner.tools'].tab === 'Planner' && pk.reach.indexOf(ROLE.T('Houston')) > -1 && pk.reach.indexOf(ROLE.T('Baltimore')) < 0 && pk.reach.indexOf(ROLE.SUP) < 0, pk.reach);
 pk = await dev.call('peekRole', ROLE.S('Houston')); ok('and a role in general', pk.email === '' && pk.rowScope === 'own' && pk.level === 8 && pk.tabs['Announcements'] === 'none');
 ok('a person may only be looked at from above', /roles you oversee/.test(await ph.why('peekUser', 'sup@example.test')) && (await ph.call('peekUser', 'amina.shah@example.test')).name === 'Amina Shah' && /roles you oversee/.test(await sup.why('peekRole', 'Developer')));
 ok('a role, only with Roles & Users', /do not have access/.test(await ph.why('peekRole', ROLE.T('Houston'))));

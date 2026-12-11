@@ -65,7 +65,7 @@
   .pc-t .wait, .pc-tcs em { color:#8a6a1c; font-size:10.5px; font-style:normal; } .pc-t .low { background:#fff1c2; } .pc-t .bad { background:#e25b5b; color:#fff; } .pc-t .bad i { color:#fff; }
   .pc-t tfoot td { background:#d9ead3; font-weight:700; height:23px; } .pc-t .big { font-size:14px; }
   .pc-t td[data-card-score] { cursor:pointer; } .pc-t td[data-card-score]:hover, .pc-t td[data-card-score]:focus { box-shadow:inset 0 0 0 2px #1f7a5c; outline:none; } .pc-t td input { width:64px; height:18px; padding:0 4px; border:1px solid #1f7a5c; border-radius:4px; font:inherit; text-align:center; }
-  .rv-gaps a { color:inherit; font-weight:600; }
+  .rv-gaps a { color:inherit; font-weight:600; } .rv-rel { display:flex; flex-wrap:wrap; gap:.4rem .6rem; align-items:center; margin-top:.5rem; } .rv-rel span { flex:1 1 260px; } .rv-kept.rv-rel { margin-top:0; }
   .pc-t.roomy td { height:26px; font-size:12.5px; } .pc-t.tight td { height:18px; font-size:11px; } .pc-t.tighter td { height:14px; font-size:10px; }
   .pc-tcs { border:1px solid #b9d8c8; border-radius:8px; overflow:hidden; background:#fff; } .pc-tcs .lh { background:#1f7a5c; color:#fff; font-weight:700; padding:4px 10px; font-size:11px; }
   .pc-tcs .ln { display:flex; align-items:baseline; gap:3px; padding:4px 10px; border-bottom:1px solid #dcebe2; } .pc-tcs .ln span { flex:1; } .pc-tcs .ln b { font-size:13px; }
@@ -335,17 +335,45 @@
     show(doc.title, (keep ? '<button id="rv_keep" class="btn btn-outline-dark btn-sm" onclick="RPT.keep()" title="Keeps this report as it stands today. Later changes do not alter it.">Save To Archive</button>' : '') + '<button id="rv_pdf" class="btn btn-dark btn-sm" onclick="RPT.pdf()">Download PDF</button>');
     if (el('rv_scroll').clientWidth < 700) flow(doc);                         // a phone: one readable column; the PDF is still made of full sheets
     else { el('rv_scroll').innerHTML = '<div id="rv_pages"></div>'; pages(doc, el('rv_pages')); fit(); }
-    if (isCards(doc)) { if (doc.saved) doc.blocks.forEach(function (b) { b.canComment = false; b.canScore = false; }); }
+    if (isCards(doc)) { if (doc.saved || doc.released) doc.blocks.forEach(function (b) { b.canComment = false; b.canScore = false; }); }
     if (doc.saved) { var n = document.createElement('div'); n.className = 'rv-kept'; n.textContent = 'Saved to the archive by ' + doc.saved.by + ' on ' + when(doc.saved.at) + '. It shows the figures as they stood then.'; el('rv_scroll').insertBefore(n, el('rv_scroll').firstChild); }
+    if (doc.released) { var rn = document.createElement('div'); rn.className = 'rv-kept'; rn.textContent = 'Released on ' + nice(String(doc.released.at).slice(0, 10)) + '. It shows the figures as they stood that day.'; el('rv_scroll').insertBefore(rn, el('rv_scroll').firstChild); }
     el('rv_scroll').scrollTop = 0; cardNote();
   }
   /* Above the cards: this is a preview, what can be changed on it, and what is not entered yet. Never part of the printed sheet. */
   function cardNote() {
-    var doc = S.doc, old = el('rv_cardnote'); if (old) old.parentNode.removeChild(old); if (!isCards(doc) || doc.saved) return;
+    var doc = S.doc, old = el('rv_cardnote'); if (old) old.parentNode.removeChild(old); if (!isCards(doc) || doc.saved || doc.released) return;
     var cards = doc.blocks.filter(function (b) { return b.t === 'card'; }), gaps = cards.filter(function (b) { return b.missing && b.missing.length; }), c0 = cards[0], g = document.createElement('div');
     var h = '<b>Preview.</b> ' + (c0.canScore ? 'Click a score to change it, or the comments box to write in it. ' : c0.canComment ? 'Click the comments box to write in it. ' + (c0.source === 'Gradebook' ? 'The scores come from the Gradebook and are changed there. ' : '') : '') + (cards.length > 1 ? 'The cards print two to a sheet, to be cut along the dotted line.' : 'The card prints on the top half of a sheet.');
     if (gaps.length) h += '<br><b>Not entered yet' + (cards.length > 1 ? ' on ' + gaps.length + ' of ' + cards.length + ' cards' : '') + ':</b> ' + (cards.length > 1 ? gaps.slice(0, 12).map(function (b) { return '<a href="#" data-card-go="' + e(b.id) + '">' + e(b.name) + '</a>'; }).join(', ') + (gaps.length > 12 ? ' and ' + (gaps.length - 12) + ' more' : '') + '. Those places say pending on the card.' : e(gaps[0].missing.join('; ')) + (gaps[0].more ? '; and ' + gaps[0].more + ' more' : '') + '. Those places say pending on the card.');
+    if (doc.data.canRelease) {
+      var r = doc.data.release, many = cards.length > 1;
+      h += '<div class="rv-rel"><span id="rv_relsay">' + (r ? 'Released to students and parents as ' + e(doc.data.label) + ' on ' + e(when(r.at)) + ' by ' + e(r.by) + (r.n < cards.length ? ' (' + r.n + ' of ' + cards.length + ' cards)' : '') + '. They see the cards as they stood then, not later changes.' : 'Students and parents do not see ' + (many ? 'these cards' : 'this card') + ' until ' + (many ? 'they are' : 'it is') + ' released.') + '</span>' +
+        '<button class="btn btn-dark btn-sm" id="rv_release" onclick="RPT.release(this)">' + (r ? 'Release Again' : 'Release To Students And Parents') + '</button>' + (r ? '<button class="btn btn-outline-dark btn-sm" id="rv_unrelease" onclick="RPT.releaseBack(this)">Take Back</button>' : '') + '</div>';
+    }
     g.id = 'rv_cardnote'; g.className = 'rv-kept rv-gaps'; g.innerHTML = h; el('rv_scroll').insertBefore(g, el('rv_scroll').firstChild);
+  }
+  /* Releasing asks twice: the first press says what will happen, the second does it. */
+  function twice(btn, text) { if (btn._sure) return true; var was = btn.textContent; btn._sure = true; btn.textContent = text; setTimeout(function () { if (btn.parentNode && btn._sure) { btn._sure = false; btn.textContent = was; } }, 7000); return false; }
+  function release(btn) {
+    if (!S.doc || !isCards(S.doc) || !S.last) return; var cards = S.doc.blocks.filter(function (b) { return b.t === 'card'; }), gaps = cards.filter(function (b) { return b.missing && b.missing.length; }).length;
+    if (!twice(btn, gaps ? gaps + (gaps === 1 ? ' Card Says' : ' Cards Say') + ' Pending. Click Again To Release Anyway' : 'Click Again To Release ' + cards.length + (cards.length === 1 ? ' Card' : ' Cards'))) return;
+    btn.disabled = true;
+    api('rpRelease', S.last.q).then(function (r) { say(r.released + (r.released === 1 ? ' card' : ' cards') + ' released as ' + r.label); if (S.doc) { S.doc.data.release = { n: r.released, at: r.at, by: r.by }; cardNote(); } }, function (er) { btn.disabled = false; btn._sure = false; say(er.message, true); });
+  }
+  function releaseBack(btn) {
+    if (!S.doc || !isCards(S.doc) || !S.last) return; if (!twice(btn, 'Click Again To Take The Release Back')) return;
+    btn.disabled = true;
+    api('rpReleaseBack', S.last.q).then(function (r) { say('Taken back. Students and parents no longer see ' + (r.removed === 1 ? 'this card' : 'these cards') + '.'); if (S.doc) { S.doc.data.release = null; cardNote(); } }, function (er) { btn.disabled = false; btn._sure = false; say(er.message, true); });
+  }
+  /* A released card, opened by the student or a parent. rel: { label, year, at, card }. */
+  function showCard(title, rel) { S.last = null; paper({ title: title, blocks: [rel.card, { t: 'foot', text: '', name: rel.card.name }], data: { card: true, count: 1 }, released: { at: rel.at, label: rel.label } }, false); }
+  /* A student's own released cards, listed at the top of My Overview. */
+  function relStrip() {
+    if (el('rv_title').textContent !== 'My Overview' || !S.released || !S.released.length || el('rv_relstrip')) return;
+    var d = document.createElement('div'); d.id = 'rv_relstrip'; d.className = 'rv-kept rv-rel';
+    d.innerHTML = '<span>Your report cards:</span>' + S.released.map(function (r, i) { return '<button class="btn btn-dark btn-sm" onclick="RPT.myCard(' + i + ')">' + e(r.label + ', ' + r.year) + '</button>'; }).join('');
+    el('rv_scroll').insertBefore(d, el('rv_scroll').firstChild);
   }
   /* After a score changes, that one card is worked out again and put back in its place. */
   function cardFresh(id) {
@@ -564,8 +592,9 @@
   }
   /* The card shows the tier at once; the whole overview (attendance class by class, each subject, work marked Missing) is asked for when it is opened. */
   function mine() {
-    if (!S.mine) return; show('My Overview', ''); flow(S.full || S.mine);
-    api('rpMineDoc').then(function (doc) { if (!doc) return; S.full = doc; if (!el('rv_over').hidden && el('rv_title').textContent === 'My Overview') { var top = el('rv_scroll').scrollTop; flow(doc); el('rv_scroll').scrollTop = top; } }, function () {});
+    if (!S.mine) return; show('My Overview', ''); flow(S.full || S.mine); relStrip();
+    api('rpReleased').then(function (list) { S.released = list || []; relStrip(); }, function () {});
+    api('rpMineDoc').then(function (doc) { if (!doc) return; S.full = doc; if (!el('rv_over').hidden && el('rv_title').textContent === 'My Overview') { var top = el('rv_scroll').scrollTop; flow(doc); el('rv_scroll').scrollTop = top; relStrip(); } }, function () {});
   }
   window.addEventListener('resize', fit);
   /* ---------------------------------------------------------------- the archive
@@ -642,7 +671,7 @@
     warm: function () { if (!S.opt) api('rpOptions').then(function (o) { if (!S.opt) { S.opt = o; S.ci = 0; pastTab(); } }, function () {}); }
   });
   function source(x) { if (S.opt.source === x) return; api('rpSourceSave', x).then(function (r) { S.opt.source = r.source; draw(); say('Islamic Curriculum scores now come from ' + (r.source === 'Gradebook' ? 'the Gradebook' : 'the final examinations')); }, function (er) { say(er.message, true); }); }
-  window.RPT = { source: source, open: open, gen: gen, pdf: pdf, close: close, setRange: setRange, setDate: function (k, v) { S[k] = v; }, pick: pick, keep: keep, tab: tab, past: function (y) { pastOpen(y); }, pastCampus: function (k) { S.pastCampus = k; pastDraw(); }, archSet: function (k, v) { S.af[k] = v; archOpen(true); }, archFind: archFind, archView: archView, archDrop: archDrop, campus: function (i) { S.ci = i; draw(); }, hifz: function (on) { S.hifz = !!on; draw(); },
+  window.RPT = { release: release, releaseBack: releaseBack, showCard: showCard, myCard: function (i) { var r = (S.released || [])[i]; if (r) showCard(r.label + ' Report Card', r); }, source: source, open: open, gen: gen, pdf: pdf, close: close, setRange: setRange, setDate: function (k, v) { S[k] = v; }, pick: pick, keep: keep, tab: tab, past: function (y) { pastOpen(y); }, pastCampus: function (k) { S.pastCampus = k; pastDraw(); }, archSet: function (k, v) { S.af[k] = v; archOpen(true); }, archFind: archFind, archView: archView, archDrop: archDrop, campus: function (i) { S.ci = i; draw(); }, hifz: function (on) { S.hifz = !!on; draw(); },
     c: function (i) { return S.opt.campuses[i === undefined ? (S.ci || 0) : i]; }, exam: exam, examSave: examSave, examGrade: function () { return S.exam.d.grade; }, tiers: tiers, adjOpen: adjOpen, adjSave: adjSave, badge: badge, mine: mine, center: center,
     stale: function () { S.opt = null; },                                              // the excused days changed in Settings: the page asks again when it is next opened
     excused: function () {                                                             // the list lives in Settings, beside the holidays

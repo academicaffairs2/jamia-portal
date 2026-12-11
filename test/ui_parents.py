@@ -1,0 +1,76 @@
+# Parent Portal in a real browser: the Principal issues an account and releases a class; the parent signs in and reads the card.
+# Needs a clean local copy: sh test/serve.sh
+import asyncio, sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+from ui_lib import *
+async def person(pg, name, username, role, campus, password='Test-Pass-1'):
+    u = await call(pg, 'dbAddRow', 'users', {'email': username + '@example.test', 'username': username, 'name': name, 'campus': campus, 'created_at': '2026-12-10T00:00:00Z'})
+    rid = (await call(pg, 'dbQuery', "SELECT id FROM roles WHERE name = '" + role + "'"))['rows'][0]['id']
+    await call(pg, 'dbAddRow', 'user_roles', {'user_id': u['row']['id'], 'role_id': rid}); await set_password(pg, username + '@example.test', password)
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(); pg = await new_page(b, 1400, 900)
+        await fresh_site(pg)
+        await call(pg, 'addBatch', {'campus': 'Houston', 'program': 'Jamia', 'grade': '1st Grade', 'names': 'Ali Khan\nBilal Khan\nUmar Farooq'})
+        await person(pg, 'Principal H', 'ph', 'Principal (Jamia tul Madinah Houston)', 'Houston'); await set_password(pg, 'ali.khan@houston.student', 'Student-Pass-1')
+        grid = await call(pg, 'getTeachingGrid'); cells = [c for c in grid['cells'].values() if c['campus'] == 'Houston' and c['year'] == '1st Year']
+        k1 = [c for c in cells if c['period'] == '1st Period'][0]['key']; await call(pg, 'setClassOn', [k1], True); await call(pg, 'gbAddLine', k1, 'Semester 1', 'Nahw')
+        ok('the Developer finds Parent Portal on the menu', await pg.locator('#b20').is_visible() and 'Parent Portal' in await pg.inner_text('#b20'))
+        ok('nothing went wrong while setting up', not pg.errs, pg.errs[:4])
+        # ---- the Principal issues an account
+        pg = await new_page(b, 1400, 900); await sign_in(pg, 'ph', 'Test-Pass-1'); await portal_open(pg)
+        await pg.click('#b20'); await pg.wait_for_selector('#pg20 .pp-st')
+        t = await pg.inner_text('#pg20'); ok('the Principal sees every student of his campus, none with an account', '0 of 3 students at Houston have a parent account' in t and await pg.locator('#pg20 .pp-st').count() == 3 and t.count('No parent account') == 3, t[:500])
+        row = '#pg20 .pp-st:has(> b:text-is("Ali Khan"))'
+        await pg.click(row + ' button:has-text("Add Account")'); await pg.fill('#pp_name', 'Mr Khan'); await pg.fill('#pp_mail', 'khan.family@example.test'); await pg.keyboard.press('Enter')
+        await wait(pg, "/Account made/.test(document.getElementById('toast').textContent)"); await pg.wait_for_selector(row + ' .pp-acc')
+        t = await pg.inner_text(row); ok('the account is listed with its username, waiting for a password', 'Mr Khan' in t and 'username khan.family' in t and 'No password yet' in t and 'Add A Second Account' in t, t)
+        await pg.click(row + ' button:has-text("Set Password")'); await pg.wait_for_selector('#pp_pw')
+        made = await pg.input_value('#pp_pw'); ok('a password is suggested, ready to hand over', len(made) >= 10, made)
+        await pg.fill('#pp_pw', 'Parent-Pass-1'); await pg.click('#pg20 button:has-text("Save Password")'); await wait(pg, "/cannot be read back/.test(document.getElementById('toast').textContent)")
+        await pg.wait_for_selector(row + ' .pp-flag.wait:has-text("Has not signed in yet")'); ok('after that the line says the parent has not signed in yet', True)
+        await pg.click('#pg20 .pp-st:has(> b:text-is("Bilal Khan")) button:has-text("Add Account")'); await pg.fill('#pp_mail', 'khan.family@example.test'); await pg.click('#pg20 .pp-form button:has-text("Save")')
+        await wait(pg, "/Added to Mr Khan/.test(document.getElementById('toast').textContent)"); ok('a brother joins the same account with only the email', True)
+        await wait(pg, "/2 of 3 students/.test(document.getElementById('pp_count').textContent)")
+        await pg.fill('#pp_q', 'umar'); await wait(pg, "document.querySelectorAll('#pg20 .pp-st').length === 1"); ok('the search narrows the list', 'Umar Farooq' in await pg.inner_text('#pg20 .pp-st')); await pg.fill('#pp_q', '')
+        await shot(pg, 'p1-parent-accounts')
+        # ---- he releases the class
+        await pg.click('#b9'); await pg.wait_for_selector('#rp_gen .rv-card'); await pg.select_option('#rp_gen select[aria-label="Report card"]', 'y:1st Grade'); await pg.wait_for_selector('#rv_pages .pc')
+        t = await pg.inner_text('#rv_cardnote'); ok('the preview says students and parents do not see the cards yet', 'do not see these cards until they are released' in t and await pg.locator('#rv_release').count() == 1, t)
+        await pg.click('#rv_pages .pc:has-text("Ali Khan") [data-card-note]'); await pg.keyboard.type('A steady first semester.'); await pg.click('#rv_title'); await wait(pg, "/Comments saved/.test(document.getElementById('toast').textContent)")
+        await pg.click('#rv_release'); t = await pg.inner_text('#rv_release'); ok('the first press says what will happen', 'Click Again' in t and 'Pending' in t, t)
+        await pg.click('#rv_release'); await wait(pg, "/3 cards released as Semester 1/.test(document.getElementById('toast').textContent)")
+        t = await pg.inner_text('#rv_cardnote'); ok('then the preview says it is released, with Release Again and Take Back', 'Released to students and parents as Semester 1' in t and 'by Principal H' in t and await pg.locator('#rv_unrelease').count() == 1 and 'Release Again' in await pg.inner_text('#rv_release'), t)
+        await shot(pg, 'p2-released'); await pg.click('.rv-bar button:has-text("Close")')
+        ok('nothing went wrong for the Principal', not pg.errs, pg.errs[:4])
+        # ---- the parent, on a phone
+        ph = await new_page(b, 390, 800); await sign_in(ph, 'khan.family', 'Parent-Pass-1')
+        await ph.wait_for_selector('#lg_ch:not([hidden])', timeout=15000)
+        if await ph.locator('#lg_cur').count() and await ph.locator('#lg_cur').is_visible(): await ph.fill('#lg_cur', 'Parent-Pass-1')
+        await ph.fill('#lg_new', 'Family-Pass-22'); await ph.fill('#lg_new2', 'Family-Pass-22'); await ph.click('#lg_chgo'); await portal_open(ph)
+        ok('the parent is made to choose a password and then comes in', True)
+        await ph.wait_for_selector('#pg20 .pp-kid', timeout=15000)
+        await shot(ph, 'p3a-parent-top')
+        ok('the portal opens straight on the children', await ph.locator('#pg20').is_visible() and await ph.locator('#pg20 .pp-kid').count() == 2, await ph.inner_text('#pg20'))
+        t = await ph.inner_text('#pg20 .pp-kid >> nth=0'); ok('each child shows the released card: score, tier, the four parts and when it was released', 'Ali Khan' in t and 'Semester 1' in t and 'Released on' in t and 'Islamic Curriculum' in t and 'Academic Studies' in t and 'Personal Development' in t and 'Behavior & Conduct' in t and 'A steady first semester.' in t, t[:900])
+        await ph.click('#pg20 .pp-kid >> nth=0 >> details:has-text("Personal Development") >> summary'); t = await ph.inner_text('#pg20 .pp-kid >> nth=0 >> details:has-text("Personal Development")')
+        ok('the details behind the points open: the six areas of Personal Development', 'Madani Muzakara' in t and '/ 30' in t, t[:400])
+        await ph.click('#pg20 .pp-kid >> nth=0 >> details:has-text("How The Tier Is Decided") >> summary'); ok('and the rules of the tier', 'Every Islamic subject at 40% or above' in await ph.inner_text('#pg20 .pp-kid >> nth=0'))
+        ok('the page does not run off the side of a phone', await ph.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1)
+        names = await ph.evaluate("Array.from(document.querySelectorAll('.nav-list .navb')).filter(b=>!b.hidden).map(navName)")
+        ok('the menu has nothing but Parent Portal, Settings and the Help Center', sorted(names) == ['Help Center', 'Parent Portal', 'Settings'], names)
+        await shot(ph, 'p3-parent-phone')
+        await ph.click('#pg20 .pp-kid >> nth=0 >> button:has-text("Open The Report Card")'); await ph.wait_for_selector('#rv_scroll .pc')
+        t = await ph.inner_text('#rv_scroll'); ok('the report card itself opens, marked as released, with nothing to change on it', 'Student Progress Report' in t and 'Ali Khan' in t and 'Released on' in t and await ph.locator('#rv_scroll [contenteditable]').count() == 0 and await ph.locator('#rv_scroll [data-card-score]').count() == 0 and await ph.locator('#rv_release').count() == 0, t[:300])
+        ok('it can be saved as a PDF', await ph.locator('#rv_pdf').is_visible()); await shot(ph, 'p4-parent-card')
+        ok('nothing went wrong for the parent', not ph.errs, ph.errs[:4])
+        # ---- the student
+        st = await new_page(b, 390, 800); await sign_in(st, 'ali.khan', 'Student-Pass-1'); await portal_open(st)
+        await st.wait_for_selector('#whoami .tierbtn', state='attached', timeout=20000); await st.evaluate("RPT.mine()"); await st.wait_for_selector('#rv_relstrip button', timeout=15000)
+        ok('the student finds his released card at the top of My Overview', 'Semester 1' in await st.inner_text('#rv_relstrip'))
+        await st.click('#rv_relstrip button'); await st.wait_for_selector('#rv_scroll .pc')
+        t = await st.inner_text('#rv_scroll'); ok('and opens it, as it stood when it was released', 'Ali Khan' in t and 'Released on' in t and 'A steady first semester.' in t and await st.locator('#rv_scroll [contenteditable]').count() == 0, t[:300])
+        ok('he has no Parent Portal page', await st.locator('#b20').is_hidden()); ok('nothing went wrong for the student', not st.errs, st.errs[:4])
+        await b.close()
+    done('browser parents')
+asyncio.run(main())
