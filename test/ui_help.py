@@ -37,6 +37,11 @@ async def main():
         await pg.select_option('#hp_is0', 'Done'); await pg.fill('#hp_ir0', 'The class had no students in that year. They are on the roster now.'); await pg.click('#hp_body button:has-text("Save Reply")')
         await wait(pg, "/No report is waiting/.test(document.getElementById('hp_body').textContent)"); ok('after the reply it leaves the open list', True)
         await pg.click('#hp_body .hp-chip:has-text("Done (1)")'); await pg.wait_for_selector('#hp_body .hp-rep'); ok('and is found under Done', 'Last answered' in await pg.inner_text('#hp_body'))
+        rid = (await call(pg, 'helpInbox', {}))['rows'][0]['id']
+        await pg.goto(pg.url.split('#')[0] + '#report=' + rid); await pg.reload(); await portal_open(pg)
+        await pg.wait_for_selector('#hp_body .hp-rep.hp-linked', timeout=20000)
+        ok('the link in the email opens the inbox at that report', await pg.get_attribute('#hp_body .hp-rep.hp-linked', 'data-rep') == rid and '#report' not in pg.url)
+        ok('which has a Delete button', await pg.locator('#hp_body .hp-rep.hp-linked button:has-text("Delete")').count() == 1)
         ok('nothing went wrong on the page for the Developer', not pg.errs, pg.errs[:4])
         # ---- the reply comes back
         await t.reload(); await portal_open(t); await wait(t, "!!document.querySelector('#b15 .nbadge') && document.querySelector('#b15 .nbadge').textContent.trim() === '1'", 20000); ok('the sender sees a mark on the Help Center', True)

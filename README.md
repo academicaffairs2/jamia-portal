@@ -258,3 +258,20 @@ campus that has not begun taking attendance does not tell its Principal every da
 four parts, a note required, worked-out figures kept beside it), and the card is worked out again at once. A released card
 carries the adjusted points, never the note or the worked-out figures.
 Checks: `test/api_absences.mjs`, `test/ui_absences.py`.
+
+## Editing campuses, due times per campus, resolving help reports (11 December, late)
+
+**Campuses card** (Settings, Developer): Rename (every record of the campus follows in one batch: 24 tables with a campus
+column, its role names, holiday and announcement campus lists, Campus Order, and the settings that name it: notifications
+switched off, due times, Other Attendance campuses; Student IDs and student sign-in names stay as they are), take away a
+Jamia or Hifz roster (only with no enrolled student in it, never the last one), Remove (only with no enrolled student:
+campus, rosters and roles switched off, records kept) and Bring Back.
+
+**Due times at each campus** (Settings, Days & Deadlines): a grid of every attendance (each Academic Coursework and
+Personal Development kind, Behavior & Conduct, class periods) by every campus, on that campus's own clock. An empty box
+uses the standard time. Setting `Due Times` = { 'Campus|key': 'HH:MM' }, keys 'ac:<kind>', 'pd:<kind>', 'bc', 'isl';
+`dueAt` in status.mjs, `alertTime(c, campus)` in attendance.mjs. Campus Status, Action Center notices and the class period
+list follow it. Other Attendance is not watched by Campus Status, so it has no due time.
+
+**Help reports**: the Developer can delete any report from the Reports Inbox (it leaves the sender's My Reports too), and
+the email carries a link (`/#report=<id>`) that opens the inbox at that report, where it can be answered, closed or deleted.

@@ -10,6 +10,7 @@ let r = await staff.call('sendHelpReport', { type: 'Something is broken', tab: '
 ok('the report is kept and the email is sent', r.emailed === true && got.length === 1 && /^H/.test(r.id), r);
 const m = got[0] || { body: {} };
 ok('it goes to the inbox set for the portal, with the key, from the free test sender', m.url === '/emails' && m.auth === 'Bearer test-key' && m.body.to.join() === 'dev-inbox@example.test' && /onboarding@resend\.dev/.test(m.body.from), m);
+ok('and a link that opens that report in the portal', /http:\/\/[^\s]+\/#report=H[A-Za-z0-9]+/.test(m.body.text) && m.body.text.indexOf('#report=' + r.id) > -1, m.body.text);
 ok('and carries who sent it and what they wrote', /Something is broken from Staff One/.test(m.body.subject) && /would not save when I added Ali Khan/.test(m.body.text) && /staff1@example\.test|Staff One/.test(m.body.text) && /Page: Rosters/.test(m.body.text) && /It should save/.test(m.body.text), m.body);
 await dev.call('dbAddRow', 'settings', { key: 'Help Email To', value: 'other-inbox@example.test', updated_at: 'x' });
 await staff.call('sendHelpReport', { type: 'I cannot find how to do something', tab: 'Planner', what: 'How do I add a holiday to the planner?' });
@@ -20,4 +21,10 @@ ok('if the sender refuses, the report is still kept', r.emailed === false && (aw
 srv.close();
 r = await staff.call('sendHelpReport', { type: 'Bug', tab: 'Planner', what: 'A third thing went wrong while the sender was away.' });
 ok('and so it is when the sender cannot be reached at all', r.emailed === false && (await dev.call('dbQuery', 'SELECT COUNT(*) AS n FROM help_reports')).rows[0].n === 4, r);
+const before = (await dev.call('helpInbox', {})).rows.length;
+ok('someone else cannot delete a report that is not theirs', /only delete your own/.test(await (async () => { const o = await person(dev, 'Other One', 'oth', ROLE.ST('Houston')); try { await o.call('deleteHelpReport', r.id); return ''; } catch (e) { return e.message; } })()));
+await dev.call('deleteHelpReport', r.id);
+ok('the Developer deletes any report from the inbox, and it leaves the sender\'s list too', (await dev.call('helpInbox', {})).rows.length === before - 1 && !(await staff.call('getHelp')).mine.some((x) => x.id === r.id));
+await dev.call('helpReply', (await dev.call('helpInbox', {})).rows[0].id, { status: 'Done', reply: 'Fixed, thank you.' });
+ok('and resolves one with a reply the sender sees', (await staff.call('getHelp')).mine.some((x) => x.status === 'Done' && x.reply === 'Fixed, thank you.'));
 done('help email');

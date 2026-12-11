@@ -427,7 +427,8 @@
     document.querySelectorAll('.nav-list .navb').forEach(function (bt) { if (!first && !bt.hidden) first = +bt.id.slice(1); });
     let back = null; try { back = JSON.parse(sessionStorage.getItem('JTM_AFTER_PV') || 'null'); sessionStorage.removeItem('JTM_AFTER_PV'); } catch (e) {}
     if (back && !me.previewing && open(NUM['Roles & Users'])) { window.PV_RETURN = back; last = NUM['Roles & Users']; }   // back from a preview: straight to that person
-    const start = last && open(last) ? last : (me.alumni && open(NUM.Alumni) ? NUM.Alumni : first);   // a graduate opens on the Alumni page
+    let start = last && open(last) ? last : (me.alumni && open(NUM.Alumni) ? NUM.Alumni : first);   // a graduate opens on the Alumni page
+    try { let h0 = location.hash; try { h0 = decodeURIComponent(h0); } catch (x) {} const m = /^#report=([A-Za-z0-9:._-]{4,80})$/.exec(h0); if (m) { history.replaceState(null, '', location.pathname + location.search); if (open(NUM['Help Center'])) { window.HELP_LINK = m[1]; start = NUM['Help Center']; } } } catch (e) {}   // the link in a help report's email
     if (start) window.go(start);
     reveal();
     setTimeout(function () { try { window.inBackground(navBadges); } catch (e) {} }, 60);   // the menu circles are fetched once the portal is showing

@@ -20,6 +20,7 @@
   .hp-who { font-size:.8rem; color:var(--mute); }
   .hp-pill { display:inline-block; border-radius:999px; padding:.1rem .6rem; font-size:.74rem; font-weight:700; background:var(--soft); color:var(--mute); }
   .hp-pill.new { background:color-mix(in srgb,#c9a24b 22%,transparent); color:color-mix(in srgb,#8a6a1c 80%,var(--ink)); } .hp-pill.done { background:color-mix(in srgb,var(--accent) 16%,transparent); color:var(--accent); }
+  .hp-rep.hp-linked { outline:2px solid #1f7a5c; outline-offset:2px; }
   .hp-rep { border:1px solid var(--line); border-radius:12px; padding:.7rem .9rem; margin-bottom:.5rem; background:var(--card); max-width:860px; }
   .hp-reply { margin-top:.5rem; padding:.5rem .7rem; border-left:3px solid var(--accent); background:var(--soft); border-radius:0 8px 8px 0; font-size:.9rem; }
   .hp-sug { border:1px dashed var(--line); border-radius:12px; padding:.6rem .8rem; margin:.6rem 0; background:var(--soft); }
@@ -86,7 +87,7 @@
       (can ? '<button class="btn btn-outline-dark btn-sm ms-auto" onclick="go(' + n + ')">Open ' + h(e.tab) + '</button>' : '') + '</div></div></details>';
   }
 
-  function open() { draw(); if (!S.busy && Date.now() - S.at > 60000) load(); }
+  function open() { if (window.HELP_LINK) { S.link = window.HELP_LINK; S.wantInbox = true; window.HELP_LINK = ''; } draw(); if (!S.busy && Date.now() - S.at > 60000) load(); }
   function load(then) {
     S.busy = true; var q = window.__QUIET; window.__QUIET = true;
     try {
@@ -99,6 +100,7 @@
     var mine = (S.D && S.D.mine) || [];
     var subs = [['guide', 'Guide'], ['report', 'Report A Problem'], ['mine', 'My Reports' + (mine.length ? ' (' + mine.length + ')' : '')], ['news', "What's New"]];
     if (S.D && S.D.inbox) subs.push(['inbox', 'Reports Inbox' + (S.D.waiting ? ' (' + S.D.waiting + ' new)' : '')]);
+    if (S.wantInbox && S.D && S.D.inbox) { S.wantInbox = false; S.sub = 'inbox'; S.If = 'all'; S.I = null; }      // opened from the link in a report's email
     if (S.sub === 'inbox' && !(S.D && S.D.inbox)) S.sub = 'guide';
     el('subs').innerHTML = subs.map(function (t) {
       return '<button class="is-sub' + (S.sub === t[0] ? ' on' : '') + '" onclick="HLP.sub(\'' + t[0] + '\')">' + h(t[1]) + '</button>'; }).join('');
@@ -192,20 +194,27 @@
     box.innerHTML = '<div class="hp-chips mt-0">' + chips.map(function (c) { return '<button class="hp-chip' + (f === c[0] ? ' on' : '') + '" onclick="HLP.inbox(\'' + c[0] + '\')">' + h(c[1]) + '</button>'; }).join('') + '</div>' +
       (I.rows.length ? I.rows.map(function (r, i) {
         var done = /^(done|closed)/i.test(r.status);
-        return '<div class="hp-rep"><div class="d-flex flex-wrap align-items-center gap-2"><b>' + h(r.name || r.email) + '</b><span class="small mute">' + h([r.role, r.campus].filter(Boolean).join(', ')) + '</span><span class="hp-pill ' + (done ? 'done' : 'new') + '">' + h(r.status) + '</span><span class="small mute ms-auto">' + h(r.when) + '</span></div>' +
+        return '<div class="hp-rep' + (S.link === r.id ? ' hp-linked' : '') + '" data-rep="' + h(r.id) + '"><div class="d-flex flex-wrap align-items-center gap-2"><b>' + h(r.name || r.email) + '</b><span class="small mute">' + h([r.role, r.campus].filter(Boolean).join(', ')) + '</span><span class="hp-pill ' + (done ? 'done' : 'new') + '">' + h(r.status) + '</span><span class="small mute ms-auto">' + h(r.when) + '</span></div>' +
           '<div class="small mt-1"><b>' + h(r.type) + '</b>' + (r.tab ? ', ' + h(r.tab) : '') + '</div><div class="mt-1" style="white-space:pre-wrap;overflow-wrap:anywhere">' + h(r.what) + '</div>' +
           (r.expected ? '<div class="small mt-1"><span class="mute">Expected:</span> ' + h(r.expected) + '</div>' : '') + (r.lastError ? '<div class="small mt-1"><span class="mute">Last error shown:</span> ' + h(r.lastError) + '</div>' : '') +
           '<details class="small mt-1"><summary class="mute" style="cursor:pointer">Device and sign-in name</summary><div class="mute" style="overflow-wrap:anywhere">' + h(r.email) + '<br>' + h(r.device || 'Not recorded') + '</div></details>' +
           '<div class="row g-2 mt-1"><div class="col-md-3"><label class="small" for="hp_is' + i + '">Status</label><select id="hp_is' + i + '" class="form-select form-select-sm">' + I.statuses.map(function (x) { return '<option' + (x === r.status ? ' selected' : '') + '>' + h(x) + '</option>'; }).join('') + '</select></div>' +
           '<div class="col-md-9"><label class="small" for="hp_ir' + i + '">Reply (the sender sees it under My Reports)</label><textarea id="hp_ir' + i + '" class="form-control form-control-sm" rows="2" maxlength="4000">' + h(r.reply) + '</textarea></div></div>' +
-          '<div class="d-flex align-items-center gap-2 mt-2"><button class="btn btn-dark btn-sm" onclick="HLP.reply(' + i + ', this)">Save Reply</button>' + (r.repliedAt ? '<span class="small mute">Last answered ' + h(r.repliedAt) + (r.repliedBy ? ' by ' + h(r.repliedBy) : '') + '</span>' : '') + '</div></div>'; }).join('')
+          '<div class="d-flex align-items-center gap-2 mt-2"><button class="btn btn-dark btn-sm" onclick="HLP.reply(' + i + ', this)">Save Reply</button><button class="btn btn-outline-danger btn-sm" onclick="HLP.delIn(' + i + ', this)">Delete</button>' + (r.repliedAt ? '<span class="small mute">Last answered ' + h(r.repliedAt) + (r.repliedBy ? ' by ' + h(r.repliedBy) : '') + '</span>' : '') + '</div></div>'; }).join('')
         : '<div class="hp-empty">' + (f === 'open' ? 'No report is waiting.' : 'Nothing here.') + '</div>');
   }
-  function loadInbox() { var f = S.If || 'open'; api('helpInbox', { status: f === 'all' ? '' : f }).then(function (d) { S.I = d; if (S.sub === 'inbox') drawInbox(); }, function (e) { el('body').innerHTML = '<div class="hp-empty">' + h(e.message) + '</div>'; }); }
+  function loadInbox() { var f = S.If || 'open'; api('helpInbox', { status: f === 'all' ? '' : f }).then(function (d) { S.I = d; if (S.sub === 'inbox') { drawInbox(); var x = S.link && document.querySelector('.hp-rep[data-rep="' + S.link + '"]'); if (x) { x.scrollIntoView({ block: 'center' }); S.link = ''; } else if (S.link) { say('That report is no longer there. It may have been deleted.', true); S.link = ''; } } }, function (e) { el('body').innerHTML = '<div class="hp-empty">' + h(e.message) + '</div>'; }); }
   function inbox(f) { S.If = f; S.I = null; drawInbox(); }
   function reply(i, btn) {
     var r = S.I.rows[i]; btn.disabled = true;
     api('helpReply', r.id, { status: el('is' + i).value, reply: el('ir' + i).value }).then(function () { say('Saved. ' + (r.name || 'The sender') + ' sees it under My Reports.'); S.I = null; S.at = 0; loadInbox(); load(); if (window.navBadges) window.navBadges(); }, function (e) { btn.disabled = false; say(e.message, true); });
+  }
+  function delIn(i, btn) {
+    var r = S.I.rows[i];
+    JTM.confirm('Delete this report from ' + (r.name || r.email) + '? It is removed from the inbox and from their My Reports. This cannot be undone.', { title: 'Delete Report', ok: 'Delete', danger: true }).then(function (yes) {
+      if (!yes) return; btn.disabled = true;
+      api('deleteHelpReport', r.id).then(function () { say('Report deleted'); S.I = null; S.at = 0; loadInbox(); load(); if (window.navBadges) window.navBadges(); }, function (e) { btn.disabled = false; say(e.message, true); });
+    });
   }
   function drawNews() {
     if (!S.D) { el('body').innerHTML = '<div class="skel"><i></i><i></i></div>'; return; }
@@ -220,6 +229,6 @@
     });
   }
   JTM.page(15, { open: open });
-  window.HLP = { inbox: inbox, reply: reply, del: delReport, open: open, retry: function () { S.fail = false; S.at = 0; draw(); load(); }, sub: setSub, search: search, group: group, ask: ask, keep: keep, send: send, _find: find };     // _find: used by the checks
+  window.HLP = { delIn: delIn, inbox: inbox, reply: reply, del: delReport, open: open, retry: function () { S.fail = false; S.at = 0; draw(); load(); }, sub: setSub, search: search, group: group, ask: ask, keep: keep, send: send, _find: find };     // _find: used by the checks
 })();
 </script>

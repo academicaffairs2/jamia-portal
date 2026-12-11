@@ -66,7 +66,8 @@ async function mailReport(c, r) {
   if (r.expected) lines.push('', 'What was expected:', r.expected);
   if (r.lastError) lines.push('', 'Last error on the page: ' + r.lastError);
   if (r.device) lines.push('', 'Device: ' + r.device);
-  lines.push('', 'Answer it in the portal: Help Center, Reports. Report ' + r.id + '.');
+  let link = ''; try { link = new URL(c.req.url).origin + '/#report=' + r.id; } catch (e) {}
+  lines.push('', 'Answer, close or delete it in the portal' + (link ? ': ' + link : ': Help Center, Reports Inbox, report ' + r.id) + '.');
   try {
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 5000);
     const res = await fetch(String(env.RESEND_URL || 'https://api.resend.com/emails'), { method: 'POST', signal: stop.signal, headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
@@ -79,7 +80,7 @@ async function mailReport(c, r) {
 async function deleteHelpReport(c, id) {
   const me = await whoIs(c), w = meOf(me), r = await c.db.one('SELECT id, email FROM help_reports WHERE id = ?1', String(id || ''));
   if (!r) fail('That report could not be found. It may already be deleted.');
-  if (String(r.email).toLowerCase() !== w.email) fail('You can only delete your own reports.', 403);
+  if (String(r.email).toLowerCase() !== w.email && !isDev(me)) fail('You can only delete your own reports.', 403);   // the Developer may delete any, from the inbox
   await c.db.run('DELETE FROM help_reports WHERE id = ?1', r.id); return true;
 }
 /** The sender has looked at My Reports: the mark on the menu goes. */

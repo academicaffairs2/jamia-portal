@@ -10,9 +10,11 @@
 //     and switches included, so a change made to the roles over time carries over to the new campus;
 //   - its classes (each Jamia year, six periods, switched off until they start), ready for the teaching grid;
 //   - its automatic notifications, listed on the Developer's card but switched off until its attendance begins.
-// A campus's name cannot be changed later (it is written on every record of it), so it is checked with care when added.
+// Later the Developer can rename a campus (every record of it follows, see renameCampus), add or take away its Jamia or Hifz
+// roster (taking one away only when no student is enrolled in it), and remove the campus (only when no student is enrolled:
+// it is switched off, with its rosters and roles, and every record of it is kept, so it can be brought back).
 import { fail, clean, validTz, randomHex } from '../core/util.mjs';
-import { register, audit } from '../core/api.mjs';
+import { register, audit, saveSettings } from '../core/api.mjs';
 import { whoIs, isDev, roleData, bumpRoles, ROLE_SEED, PARENT_ROLE } from '../core/roles.mjs';
 import { yearGrades } from './classes.mjs';
 import { notifyOffFor } from './status.mjs';
@@ -97,11 +99,65 @@ async function cpAdd(c, q) {
   await audit(c, 'campus.add', 'campuses', name, null, null, 'by ' + (me.name || me.email) + ': ' + progs.join(', ') + ', ' + roles + ' roles, ' + classes + ' classes');
   return { ok: true, name: name, roles: roles, classes: classes, rosters: progs, notifications: quiet };
 }
-/** q: { name, tz?, addRoster?: 'Jamia' | 'Hifz', addRoles?: true } */
+/* ---- renaming: the name is written on the campus's records, so every one follows in one batch ---- */
+const CAMPUS_COLS = ['roles', 'users', 'rosters', 'students', 'batches', 'classes', 'curriculum', 'assignments', 'pg_days', 'conduct', 'conduct_changes', 'evaluations', 'missed_log', 'exam_scores',
+  'tier_adjust', 'report_archive', 'year_records', 'year_roster_before', 'help_reports', 'att_roll', 'report_comments', 'report_releases', 'parent_news', 'att_helpers'];
+const LIST_COLS = [['days_off', 'campuses'], ['announcements', 'campuses']];          // 'ALL' or names joined with |
+async function renameCampus(c, old, name) {
+  const swapList = (v) => String(v || '').split('|').map((x) => (x.trim().toLowerCase() === old.toLowerCase() ? name : x)).join('|');
+  const lists = await c.db.batch(LIST_COLS.map((t) => c.db.st(`SELECT rowid AS r, ${t[1]} AS v FROM ${t[0]} WHERE '|' || ${t[1]} || '|' LIKE ?1`, ['%|' + old + '|%'])));
+  const sets = await c.db.all(`SELECT user_id, key, value FROM user_settings WHERE key = 'Campus Order' AND '|' || value || '|' LIKE ?1`, '%|' + old + '|%');
+  const st = [c.db.st('UPDATE campuses SET name = ?2 WHERE name = ?1', [old, name])].concat(
+    CAMPUS_COLS.map((t) => c.db.st(`UPDATE ${t} SET campus = ?2 WHERE campus = ?1`, [old, name])),
+    [c.db.st(`UPDATE roles SET name = substr(name, 1, length(name) - length(?1) - 1) || ?2 || ')' WHERE campus = ?2 AND name LIKE ?3`, [old, name, '%' + old + ')'])],
+    LIST_COLS.flatMap((t, i) => ((lists[i] && lists[i].results) || []).map((r) => c.db.st(`UPDATE ${t[0]} SET ${t[1]} = ?2 WHERE rowid = ?1`, [r.r, swapList(r.v)]))),
+    sets.map((r) => c.db.st('UPDATE user_settings SET value = ?3 WHERE user_id = ?1 AND key = ?2', [r.user_id, r.key, swapList(r.value)])));
+  if (st.length > 45) fail('There are too many lists naming ' + old + ' to change in one go. Ask for help.');
+  await c.db.batch(st);
+  // settings that name the campus: notifications switched off, due times, and which campuses an Other Attendance kind is for
+  const set = c.set || {}, up = {}, rx = new RegExp('^(mon|isl|abs):' + esc(old) + '(?=$|\\|)', 'i');
+  if (set['Auto Notify Off']) up['Auto Notify Off'] = String(set['Auto Notify Off']).split(';').map((k) => k.replace(rx, (m0, a) => a + ':' + name)).join(';');
+  try { const d = JSON.parse(set['Due Times'] || '{}'), o = {}; Object.keys(d).forEach((k) => { o[k.split('|')[0].toLowerCase() === old.toLowerCase() ? name + k.slice(k.indexOf('|')) : k] = d[k]; }); if (set['Due Times']) up['Due Times'] = JSON.stringify(o); } catch (e) {}
+  try { const xa = JSON.parse(set['Other Attendance'] || '[]'); if (Array.isArray(xa) && xa.length) { xa.forEach((k) => { if (Array.isArray(k.campuses)) k.campuses = k.campuses.map((x) => (String(x).toLowerCase() === old.toLowerCase() ? name : x)); }); up['Other Attendance'] = JSON.stringify(xa); } } catch (e) {}
+  if (Object.keys(up).length) await saveSettings(c, up);
+  await bumpRoles(c);
+}
+async function enrolled(c, campus, program) {
+  const r = program ? await c.db.one(`SELECT COUNT(*) AS n FROM students WHERE campus = ?1 AND status = 'enrolled' AND program = ?2`, campus, program) : await c.db.one(`SELECT COUNT(*) AS n FROM students WHERE campus = ?1 AND status = 'enrolled'`, campus);
+  return r ? r.n : 0;
+}
+/** q: { name, tz?, addRoster?, removeRoster?: 'Jamia' | 'Hifz', addRoles?: true, rename?: 'New Name', remove?: true, restore?: true } */
 async function cpUpdate(c, q) {
   await dev(c); q = q || {};
-  const k = await c.db.one('SELECT name, sort FROM campuses WHERE name = ?1', clean(q.name, 40)); if (!k) fail('That campus is not on the list.');
+  const k = await c.db.one('SELECT name, sort, active FROM campuses WHERE name = ?1', clean(q.name, 40)); if (!k) fail('That campus is not on the list.');
   const out = { ok: true };
+  if (q.rename !== undefined) {
+    const name = clean(q.rename, 40).replace(/\s+/g, ' ');
+    if (!/^[A-Za-z][A-Za-z .'-]{1,38}[A-Za-z.]$/.test(name)) fail('Write the campus name in letters, like Dallas or New Jersey (2 to 40 letters).');
+    if (name === k.name) return out;
+    const twin = await c.db.one('SELECT name FROM campuses WHERE name = ?1 AND name <> ?2', name, k.name); if (twin) fail('There is already a campus called ' + twin.name + '.');
+    await renameCampus(c, k.name, name); await audit(c, 'campus.rename', 'campuses', name, k.name, name, '');
+    c.progCamps = null; c.campusTz = null; c.classRows = null; return { ok: true, renamed: name };
+  }
+  if (q.remove) {
+    const n = await enrolled(c, k.name); if (n) fail(k.name + ' still has ' + n + ' enrolled student' + (n === 1 ? '' : 's') + '. Move them to another campus or mark them as left first.');
+    await notifyOffFor(c, k.name);
+    await c.db.batch([c.db.st('UPDATE campuses SET active = 0 WHERE name = ?1', [k.name]), c.db.st('UPDATE rosters SET active = 0 WHERE campus = ?1', [k.name]), c.db.st('UPDATE roles SET active = 0 WHERE campus = ?1', [k.name])]);
+    await bumpRoles(c); await audit(c, 'campus.remove', 'campuses', k.name, null, null, 'switched off, records kept');
+    c.progCamps = null; return { ok: true, removed: true };
+  }
+  if (q.restore) {
+    await c.db.batch([c.db.st('UPDATE campuses SET active = 1 WHERE name = ?1', [k.name]), c.db.st('UPDATE rosters SET active = 1 WHERE campus = ?1', [k.name]), c.db.st('UPDATE roles SET active = 1 WHERE campus = ?1', [k.name])]);
+    await bumpRoles(c); await audit(c, 'campus.restore', 'campuses', k.name, null, null, '');
+    c.progCamps = null; return { ok: true, restored: true };
+  }
+  if (!k.active) fail(k.name + ' is removed. Bring it back first.');
+  if (q.removeRoster) {
+    const p = PROGS.filter((x) => x === q.removeRoster)[0]; if (!p) fail('Choose Jamia or Hifz.');
+    const n = await enrolled(c, k.name, p); if (n) fail('The ' + p + ' roster at ' + k.name + ' still has ' + n + ' enrolled student' + (n === 1 ? '' : 's') + '. Move them or mark them as left first.');
+    const others = await c.db.one('SELECT COUNT(*) AS n FROM rosters WHERE campus = ?1 AND active = 1 AND program <> ?2', k.name, p); if (!others.n) fail('A campus needs at least one roster. Remove the campus instead.');
+    await c.db.run('UPDATE rosters SET active = 0 WHERE campus = ?1 AND program = ?2', k.name, p); c.progCamps = null; out.removedRoster = p;
+  }
   if (q.tz !== undefined) { const tz = clean(q.tz, 60); if (!validTz(tz)) fail('Choose a time zone.'); await c.db.run('UPDATE campuses SET tz = ?1 WHERE name = ?2', tz, k.name); out.tz = tz; }
   if (q.addRoster) {
     const p = PROGS.filter((x) => x === q.addRoster)[0]; if (!p) fail('Choose Jamia or Hifz.');

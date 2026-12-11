@@ -22,7 +22,10 @@ import { gbCfg, gbClasses, periodLabel, stamp } from './gradebook.mjs';
 
 const CODE = { Present: 'P', Tardy: 'T', Absent: 'A', Excused: 'E' }, WORD = { P: 'Present', T: 'Tardy', A: 'Absent', E: 'Excused' };
 /** After this time of day (the campus's own clock) a class that has not been taken counts as missing. Settings: Period Alert Time. */
-export const alertTime = (c) => { const v = String(c.set['Period Alert Time'] || '16:00').trim(); return /^\d{1,2}:\d{2}$/.test(v) ? ('0' + v).slice(-5) : '16:00'; };
+export const alertTime = (c, campus) => {
+  if (campus) { try { const o = JSON.parse(c.set['Due Times'] || '{}')[campus + '|isl']; if (/^\d{2}:\d{2}$/.test(o || '')) return o; } catch (e) {} }   // a campus's own time (Settings, Days & Deadlines)
+  const v = String(c.set['Period Alert Time'] || '16:00').trim(); return /^\d{1,2}:\d{2}$/.test(v) ? ('0' + v).slice(-5) : '16:00';
+};
 /** The weekdays class periods run on. Settings key "Class Days" (for example Mon-Fri, the default, or Mon-Thu). */
 export const classDays = (c) => (dayRule((c.set || {})['Class Days']) || {}).days || [1, 2, 3, 4, 5];
 const weekday = (day) => new Date(day + 'T12:00:00Z').getUTCDay();
@@ -59,7 +62,7 @@ async function getPeriods(c, dateKey) {
   const out = m.rows.map((r) => {
     if (camps.indexOf(r.campus) < 0) camps.push(r.campus); if (years.indexOf(r.year) < 0) years.push(r.year); if (periods.indexOf(r.period) < 0) periods.push(r.period);
     const tz = tzs[r.campus] || 'America/Chicago', here = dayIn(tz, c.now), hhmm = timeIn(tz, c.now), line = offLine(hol, day, r.campus, 'isl'), L = taken[r.id] || null;
-    const late = day < here || (day === here && hhmm >= at);
+    const late = day < here || (day === here && hhmm >= alertTime(c, r.campus));
     const state = L ? 'done' : line || (noClass && r.active) ? 'off' : !r.active ? 'inactive' : day > here ? 'waiting' : late ? 'missing' : 'waiting';
     return { key: r.key, campus: r.campus, year: r.year, period: r.period, active: !!r.active, state: state, off: line ? line.note : noClass ? 'No classes' : '', log: logOut(L), grade: r.grade, name: nm[r.key] || '', mail: m.own ? '' : (r.alert_email || '') };
   });

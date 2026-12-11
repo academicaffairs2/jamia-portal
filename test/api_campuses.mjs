@@ -36,4 +36,43 @@ ok('and a Jamia roster with its classes', r.classes === 36 && (await rosterSet(d
 ok('adding the roles again adds nothing', (await dev.call('cpUpdate', { name: 'Chicago', addRoles: true })).roles === 0);
 await dev.call('cpUpdate', { name: 'Dallas', tz: 'America/Denver' });
 ok('the time zone can be changed', (await q1("SELECT tz FROM campuses WHERE name = 'Dallas'"))[0].tz === 'America/Denver');
+/* ---------------- editing a campus */
+await dev.call('addBatch', { campus: 'Houston', program: 'Hifz', grade: 'Hifz', names: 'Hafiz One' });
+ok('a roster with students cannot be taken away', /still has 1 enrolled student/.test(await refused(dev, 'cpUpdate', { name: 'Houston', removeRoster: 'Hifz' })));
+r = await dev.call('cpUpdate', { name: 'Dallas', removeRoster: 'Hifz' });
+ok('an empty roster can be, and added back', r.removedRoster === 'Hifz' && !(await rosterSet(dev)).some((x) => x.campus === 'Dallas' && x.program === 'Hifz') && (await dev.call('cpUpdate', { name: 'Dallas', addRoster: 'Hifz' })).ok && (await rosterSet(dev)).some((x) => x.campus === 'Dallas' && x.program === 'Hifz'));
+await dev.call('cpUpdate', { name: 'Dallas', removeRoster: 'Hifz' });
+ok('the last roster cannot be taken away', /at least one roster/.test(await refused(dev, 'cpUpdate', { name: 'Dallas', removeRoster: 'Jamia' })) || /still has/.test(await refused(dev, 'cpUpdate', { name: 'Dallas', removeRoster: 'Jamia' })));
+ok('a campus with students cannot be removed', /still has 2 enrolled students/.test(await refused(dev, 'cpUpdate', { name: 'Dallas', remove: true })));
+/* rename */
+await dev.call('saveSchedule', { due: { 'Dallas|pd:muzakara': '9:30 PM', 'Houston|pd:muzakara': '8:00 PM' } });
+await dev.call('saveAutoNotify', { on: true, campus: true, islamic: true, absences: true, off: ['abs:Dallas', 'mon:Dallas|Madani Muzakara', 'abs:Houston'] });
+await dev.call('dbExec', "INSERT INTO days_off (day, name, kind, campuses) VALUES ('2026-12-25', 'Winter', 'holiday', 'Houston|Dallas')", 'CHANGE');
+ok('a rename to a name in use is refused', /already a campus called Houston/.test(await refused(dev, 'cpUpdate', { name: 'Dallas', rename: 'Houston' })));
+r = await dev.call('cpUpdate', { name: 'Dallas', rename: 'Fort Worth' });
+ok('Dallas is renamed Fort Worth', r.renamed === 'Fort Worth');
+const fw = async (sql) => (await q1(sql))[0];
+ok('its students, rosters and classes follow', (await fw("SELECT COUNT(*) AS n FROM students WHERE campus = 'Fort Worth'")).n === 2 && (await fw("SELECT COUNT(*) AS n FROM students WHERE campus = 'Dallas'")).n === 0 && (await fw("SELECT COUNT(*) AS n FROM classes WHERE campus = 'Fort Worth'")).n === 36 && (await rosterSet(dev)).some((x) => x.campus === 'Fort Worth'));
+ok('its roles are renamed, and the Principal keeps his role', (await fw("SELECT COUNT(*) AS n FROM roles WHERE campus = 'Fort Worth' AND name LIKE '%(Jamia tul Madinah Fort Worth)'")).n === 6 && (await rosterSet(pd)).every((x) => x.campus === 'Fort Worth') && (await rosterSet(pd)).length === 1);
+ok('its Student IDs stay as they were', st.every((x) => /^JTM-105-/.test(x.student_no)) && (await fw("SELECT number FROM campuses WHERE name = 'Fort Worth'")).number === 105);
+const sch = await dev.call('getSchedule'), an2 = await dev.call('getAutoNotify');
+ok('its due times, switched-off notifications and holidays follow, and Houston\'s are untouched', sch.due['Fort Worth|pd:muzakara'] === '9:30 PM' && sch.due['Houston|pd:muzakara'] === '8:00 PM' && !sch.due['Dallas|pd:muzakara'] &&
+  an2.off.indexOf('abs:Fort Worth') > -1 && an2.off.indexOf('mon:Fort Worth|Madani Muzakara') > -1 && an2.off.indexOf('abs:Houston') > -1 && !an2.off.some((x) => /Dallas/.test(x)) &&
+  (await fw("SELECT campuses FROM days_off WHERE name = 'Winter'")).campuses === 'Houston|Fort Worth', [sch.due, an2.off]);
+/* remove and bring back */
+await dev.call('cpAdd', { name: 'Austin', tz: 'America/Chicago', number: 106, jamia: true });
+r = await dev.call('cpUpdate', { name: 'Austin', remove: true });
+L = await dev.call('cpList');
+ok('an empty campus is removed: off the lists, its roles switched off, kept as a record', r.removed && L.campuses.filter((k) => k.name === 'Austin')[0].active === false && !(await rosterSet(dev)).some((x) => x.campus === 'Austin') && (await fw("SELECT COUNT(*) AS n FROM roles WHERE campus = 'Austin' AND active = 1")).n === 0 && !(await dev.call('boot')).campuses.some((k) => k.name === 'Austin'));
+ok('a removed campus cannot be changed until it is brought back', /Bring it back first/.test(await refused(dev, 'cpUpdate', { name: 'Austin', addRoster: 'Hifz' })));
+r = await dev.call('cpUpdate', { name: 'Austin', restore: true });
+ok('and it can be brought back', r.restored && (await rosterSet(dev)).some((x) => x.campus === 'Austin') && (await fw("SELECT COUNT(*) AS n FROM roles WHERE campus = 'Austin' AND active = 1")).n === 6);
+
+/* ---------------- due times */
+ok('a due time that cannot be read is refused', /cannot be read/.test(await refused(dev, 'saveSchedule', { due: { 'Houston|bc': 'soon' } })));
+ok('a time for a campus or kind not on the list is dropped', (await dev.call('saveSchedule', { due: { 'Nowhere|bc': '9:00 PM', 'Houston|nothing': '9:00 PM', 'Houston|bc': '7:15 PM' } })).due['Houston|bc'] === '7:15 PM' && !(await dev.call('getSchedule')).due['Nowhere|bc']);
+const s2 = await dev.call('getSchedule');
+ok('the card lists every attendance with its standard time, and every campus with its time zone', s2.dueCols.some((x) => x.key === 'ac:') && s2.dueCols.some((x) => x.key === 'pd:muzakara') && s2.dueCols.some((x) => x.key === 'isl') && s2.dueCampuses.some((k) => k.campus === 'Houston' && k.tz === 'America/Chicago'), s2.dueCols.map((x) => x.key));
+const items = (await dev.call('getDashboard')).items, hm = items.filter((x) => x.campus === 'Houston' && x.monitor === 'Madani Muzakara')[0], bm = items.filter((x) => x.campus === 'Baltimore' && x.monitor === 'Madani Muzakara')[0];
+ok('Campus Status goes by each campus\'s own due time', !hm || !hm.deadline || (hm.deadline === '8:00 PM' && (!bm.deadline || bm.deadline === s2.statusDeadline)), [hm, bm]);
 done('campuses');

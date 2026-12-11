@@ -35,6 +35,10 @@ const hhmm = (v, dflt) => { const m = /^\s*(\d{1,2}):(\d{2})\s*(am|pm)?\s*$/i.ex
 const clock = (t) => { const m = /^(\d{2}):(\d{2})$/.exec(t); if (!m) return t; const h = +m[1]; return ((h + 11) % 12 + 1) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); };
 export const statusDeadline = (c) => hhmm((c.set || {})['Status Deadline'], '22:00');
 export const conductDeadline = (c) => hhmm((c.set || {})['Conduct Deadline'], '21:00');
+/** A campus's own due time for one kind of attendance (Settings 'Due Times': { 'Campus|key': 'HH:MM' }), on its own clock;
+ *  without one, the standard time. Keys: 'ac:<kind>', 'pd:<kind>', 'bc', 'isl'. */
+function dueTimes(c) { try { const d = JSON.parse((c.set || {})['Due Times'] || '{}'); return d && typeof d === 'object' ? d : {}; } catch (e) { return {}; } }
+export function dueAt(c, campus, key, std) { const v = dueTimes(c)[campus + '|' + key]; return /^\d{2}:\d{2}$/.test(v || '') ? v : std; }
 const CONDUCT_DAYS = [3, 17], weekday = (day) => new Date(day + 'T12:00:00Z').getUTCDay();
 const AC_NAME = 'Academic Coursework Attendance', BC_NAME = 'Behavior & Conduct', ISL_NAME = 'Class Period Attendance';
 /** The monitors of the two attendance programmes: one per kind. -> [{ prog, kind, name, slots }] */
@@ -48,7 +52,7 @@ const dueSlots = (m, hol, campus, day) => (offLine(hol, day, campus, m.off) ? []
 
 /** Every monitor of every campus the person may see, for today (each campus's own today). */
 export async function statusItems(c, campuses) {
-  const tzs = await campusTz(c), hol = await daysOff(c), jam = await progCampuses(c, true), all = await progCampuses(c, false), mons = monitorsOf(c), dl = statusDeadline(c), cdl = conductDeadline(c), at = alertTime(c);
+  const tzs = await campusTz(c), hol = await daysOff(c), jam = await progCampuses(c, true), all = await progCampuses(c, false), mons = monitorsOf(c), dl = statusDeadline(c), cdl0 = conductDeadline(c);
   const camps = all.filter((k) => !campuses || !campuses.length || campuses.indexOf(k) > -1); if (!camps.length) return [];
   const here = {}, now = {}; camps.forEach((k) => { const tz = tzs[k] || 'America/Chicago'; here[k] = dayIn(tz, c.now); now[k] = timeIn(tz, c.now); });
   const days = camps.map((k) => here[k]).sort(), lo = days[0], hi = days[days.length - 1], periods = Array.from(new Set(camps.map((k) => periodOf(here[k]))));
@@ -65,15 +69,17 @@ export async function statusItems(c, campuses) {
     const day = here[campus], t = now[campus];
     mons.forEach((m) => {
       if (m.jamiaOnly && jam.indexOf(campus) < 0) return;
+      const mdl = dueAt(c, campus, m.prog + ':' + m.kind, dl);
       const due = dueSlots(m, hol, campus, day), has = m.slots.filter((s) => got[[m.prog, campus, s.kind, s.session, day].join('|')]);
       const need = due.filter((s) => has.indexOf(s) < 0), off = offLine(hol, day, campus, m.off);
       let status, detail;
       if (!due.length) { status = has.length ? 'OK' : 'OFF'; detail = has.length ? 'Taken today (not expected)' : off ? 'Day off: ' + off.note : 'Not due today'; }
       else if (!need.length) { status = 'OK'; const x = got[[m.prog, campus, due[0].kind, due[0].session, day].join('|')]; detail = due.length > 1 ? 'Both taken' : due[0].duty ? x.total + ' on duty' : (x.present + x.tardy) + ' of ' + x.total + ' here'; }
-      else { status = t >= dl ? 'MISSING' : 'PENDING'; detail = (due.length > 1 ? (due.length - need.length) + ' of ' + due.length + ' taken. ' : '') + (t >= dl ? 'Past the deadline' : 'Not in yet'); }
-      items.push({ campus: campus, monitor: m.name, prog: m.prog, kind: m.kind, status: status, detail: detail, deadline: due.length ? clock(dl) : '', day: day });
+      else { status = t >= mdl ? 'MISSING' : 'PENDING'; detail = (due.length > 1 ? (due.length - need.length) + ' of ' + due.length + ' taken. ' : '') + (t >= mdl ? 'Past the deadline' : 'Not in yet'); }
+      items.push({ campus: campus, monitor: m.name, prog: m.prog, kind: m.kind, status: status, detail: detail, deadline: due.length ? clock(mdl) : '', day: day });
     });
     if (jam.indexOf(campus) > -1) {
+      const cdl = dueAt(c, campus, 'bc', cdl0), at = alertTime(c, campus);
       // conduct: on the 3rd and the 17th the half that just started should be scored
       const dom = +day.slice(8, 10), period = periodOf(day), n = scored[campus + '|' + period] || 0, off = offLine(hol, period.slice(0, 7) + (period.slice(7) === 'a' ? '-01' : '-15'), campus, 'bc');
       const dueToday = CONDUCT_DAYS.indexOf(dom) > -1 && !off;
@@ -175,7 +181,7 @@ export async function noticesFor(c, me) {
       (await c.db.all('SELECT class_id, day FROM att_days WHERE day >= ?1 AND day <= ?2', days[0], days[days.length - 1])).forEach((r) => { taken[r.class_id + '|' + r.day] = 1; });
       rows.forEach((r) => {
         const day = here[r.campus]; if (offSet[('isl:' + r.campus).toLowerCase()] || taken[r.id + '|' + day]) return;
-        if (offLine(hol, day, r.campus, 'isl') || classDays(c).indexOf(weekday(day)) < 0 || timeIn(tzs[r.campus] || 'America/Chicago', c.now) < at) return;
+        if (offLine(hol, day, r.campus, 'isl') || classDays(c).indexOf(weekday(day)) < 0 || timeIn(tzs[r.campus] || 'America/Chicago', c.now) < alertTime(c, r.campus)) return;
         out.push({ key: 'isl|' + r.key + '|' + day, kind: 'status', title: r.year + ' ' + r.period + ' attendance missing, ' + r.campus, body: 'No class period attendance has been taken yet.', when: day, priority: 'High', source: 'Islamic Studies', overdue: true, campus: r.campus });
       });
     }
@@ -223,9 +229,14 @@ function ruleText(rule) {
 async function getSchedule(c) {
   const rows = [];
   ['ac', 'pd'].forEach((p) => { const P = PROGS[p], now = slotsOf(P, c.set), std = slotsOf(P, {}); now.forEach((s, i) => rows.push({ key: (s.kind || P.off) + (s.session ? '|' + s.session : ''), label: p === 'ac' ? AC_NAME : s.label, days: ruleText(s.rule), standard: ruleText(std[i].rule) })); });
-  return { rows: rows, classDays: ruleText({ days: classDays(c) }), statusDeadline: clock(statusDeadline(c)), conductDeadline: clock(conductDeadline(c)), periodAlert: clock(alertTime(c)) };
+  const sd = statusDeadline(c), cols = monitorsOf(c).map((m) => ({ key: m.prog + ':' + m.kind, label: m.name, std: clock(sd), jamiaOnly: !!m.jamiaOnly }))
+    .concat([{ key: 'bc', label: BC_NAME, std: clock(conductDeadline(c)), jamiaOnly: true }, { key: 'isl', label: 'Class periods (Islamic Studies)', std: clock(alertTime(c)), jamiaOnly: true }]);
+  const all = await progCampuses(c, false), jam = await progCampuses(c, true), tzs = await campusTz(c), d = dueTimes(c), due = {};
+  Object.keys(d).forEach((k) => { if (/^\d{2}:\d{2}$/.test(d[k])) due[k] = clock(d[k]); });
+  return { rows: rows, classDays: ruleText({ days: classDays(c) }), statusDeadline: clock(sd), conductDeadline: clock(conductDeadline(c)), periodAlert: clock(alertTime(c)),
+    dueCols: cols, dueCampuses: all.map((k) => ({ campus: k, tz: tzs[k] || '', jamia: jam.indexOf(k) > -1 })), due: due };
 }
-/** o: { days: { key: 'Mon-Thu' | 'Fri' | 'LAST' }, classDays, statusDeadline, conductDeadline, periodAlert } */
+/** o: { days: { key: 'Mon-Thu' | 'Fri' | 'LAST' }, classDays, statusDeadline, conductDeadline, periodAlert, due: { 'Campus|key': '9:00 PM' | '' } } */
 async function saveSchedule(c, o) {
   o = o || {}; const cur = await getSchedule(c), over = {}, asked = o.days || {};
   cur.rows.forEach((r) => {
@@ -236,7 +247,17 @@ async function saveSchedule(c, o) {
   const cd = dayRule(o.classDays === undefined ? cur.classDays : o.classDays); if (!cd || cd.lastDay || !cd.days.length) fail('The class days cannot be read. Write them like Mon-Fri.');
   const time = (v, was, what) => { if (v === undefined) return hhmm(was, ''); const t = hhmm(v, ''); if (!t) fail('The ' + what + ' cannot be read. Write a time like 10:00 PM or 22:00.'); return t; };
   await saveSettings(c, { 'Attendance Days': JSON.stringify(over), 'Class Days': ruleText(cd), 'Status Deadline': time(o.statusDeadline, cur.statusDeadline, 'attendance deadline'),
-    'Conduct Deadline': time(o.conductDeadline, cur.conductDeadline, 'conduct deadline'), 'Period Alert Time': time(o.periodAlert, cur.periodAlert, 'class period time') });
+    'Conduct Deadline': time(o.conductDeadline, cur.conductDeadline, 'conduct deadline'), 'Period Alert Time': time(o.periodAlert, cur.periodAlert, 'class period time'),
+    'Due Times': o.due === undefined ? ((c.set || {})['Due Times'] || '{}') : (() => {
+      const out = {}, keys = cur.dueCols.map((x) => x.key), camps = cur.dueCampuses.map((x) => x.campus);
+      Object.keys(o.due || {}).forEach((k) => {
+        const i = k.indexOf('|'), campus = k.slice(0, i), key = k.slice(i + 1), v = String(o.due[k] || '').trim(); if (!v) return;
+        if (camps.indexOf(campus) < 0 || keys.indexOf(key) < 0) return;
+        const t = hhmm(v, ''); if (!t) fail('The time for ' + cur.dueCols.filter((x) => x.key === key)[0].label + ' at ' + campus + ' cannot be read. Write a time like 9:30 PM.');
+        out[campus + '|' + key] = t;
+      });
+      return JSON.stringify(out);
+    })() });
   return getSchedule(c);
 }
 /** The Campus Status page's own circle: what is not in and not off, for the ranks that watch it. */
