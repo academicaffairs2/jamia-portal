@@ -74,6 +74,8 @@
           tabs: [['take', 'Attendance'], ['eval', 'Evaluations'], ['month', 'Month'], ['sum', 'Summary'], ['log', 'Changes']] },
     pd: { n: 7, eyebrow: 'Personal Development', title: 'Attendance', lead: 'Pick a campus. Take each sitting\'s attendance, or look back at a month.', mineLead: 'Your own Personal Development attendance. Only your marks are shown.',
           tabs: [['take', 'Attendance'], ['month', 'Month'], ['sum', 'Summary'], ['log', 'Changes']] },
+    xa: { n: 19, eyebrow: 'Other Attendance', title: 'Attendance', lead: 'Attendance the Developer has added to the portal. Pick a campus, take each sitting, or look back at a month.', mineLead: 'Your own marks in the other attendance taken here. Only your marks are shown.',
+          tabs: [['take', 'Attendance'], ['month', 'Month'], ['sum', 'Summary'], ['log', 'Changes']] },
     bc: { n: 6, eyebrow: 'Behavior & Conduct', title: 'Conduct Scores', lead: 'Pick a campus. Score each student twice a month, or look back at a month.', mineLead: 'Your own conduct scores. Only your lines are shown.',
           tabs: [['take', 'Scores'], ['month', 'Month'], ['log', 'Changes']] }
   };
@@ -106,12 +108,14 @@
       var d = S.H, chips = S.pg.querySelector('[data-pg-chips]');
       chips.hidden = d.campuses.length < 2;
       chips.innerHTML = d.campuses.map(function (c) { return '<button type="button" class="chipb' + (c === S.campus ? ' on' : '') + '" data-pg-campus="' + h(c) + '">' + h(c) + '</button>'; }).join('');
-      S.pg.querySelector('[data-pg-subs]').innerHTML = cfg.tabs.map(function (t) { return '<button type="button" class="pg-sub' + (S.tab === t[0] ? ' on' : '') + '" data-pg-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('');
+      S.pg.querySelector('[data-pg-subs]').innerHTML = cfg.tabs.concat(d.canSetUp ? [['setup', 'Set Up']] : []).map(function (t) { return '<button type="button" class="pg-sub' + (S.tab === t[0] ? ' on' : '') + '" data-pg-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('');
     }
     function show() {
       frame(); S.dirty = false;
       if (!S.campus) { $b().innerHTML = '<div class="pr-card pr-empty">No campus with a roster is on your list yet. ' + ESC + '</div>'; return; }
       $b().innerHTML = skel;
+      if (S.tab === 'setup') return xaLoad();
+      if (S.H.custom && !S.H.types.length) { $b().innerHTML = '<div class="pr-card pr-empty">No attendance has been added here yet.' + (S.H.canSetUp ? ' Add the first kind under Set Up.<div class="mt-2"><button type="button" class="btn btn-dark btn-sm" data-pg-tab="setup">Set Up</button></div>' : '') + '</div>'; return; }
       if (S.tab === 'take') return att ? loadDay() : cdLoad();
       if (S.tab === 'month') return att ? loadMonth() : cdMonth();
       if (S.tab === 'sum') return loadSum();
@@ -204,7 +208,9 @@
     function moveDay(to) { if (!leaveOk()) return false; S.dirty = false; S.day = to; if (S.F && S.slot && S.D && S.D.slots.length > 1) { openSlot(S.slot); } else loadDay(); return true; }
 
     function loadMonth() {
-      var seq = ++S.seq, types = S.H.types; if (!types.some(function (t) { return t.key === S.kind; })) S.kind = types[0].key;
+      var seq = ++S.seq, types = S.H.types.filter(function (t) { return !t.campuses || !t.campuses.length || t.campuses.indexOf(S.campus) > -1; });
+      if (!types.length) { $b().innerHTML = '<div class="pr-card pr-empty">Nothing is taken at ' + h(S.campus) + ' on this page.</div>'; return; }
+      if (!types.some(function (t) { return t.key === S.kind; })) S.kind = types[0].key;
       call('prgMonth', key, S.campus, S.kind, S.month).then(function (d) {
         if (seq !== S.seq) return; S.month = d.month;
         var kinds = types.length > 1 ? '<select class="form-select form-select-sm" data-pg-kind style="width:auto" aria-label="Kind of attendance">' + types.map(function (t) { return '<option value="' + h(t.key) + '"' + (t.key === S.kind ? ' selected' : '') + '>' + h(t.label) + '</option>'; }).join('') + '</select>' : '';
@@ -419,6 +425,41 @@
           : '<div class="pr-empty">No active students are on the ' + h(S.campus) + ' roster yet.</div>') + '</div>' + notes;
     }
 
+
+    /* ============================================================ SET UP (Other Attendance, the Developer) */
+    function xaLoad() { call('xaKinds').then(function (d) { S.X = d; xaDraw(); }).catch(oops); }
+    function xaRow(k, i) {
+      var camps = S.X.campuses, on = function (c) { return !k.campuses.length || k.campuses.indexOf(c) > -1; };
+      return '<div class="pr-card" data-xa-row="' + i + '" data-xa-key="' + h(k.key || '') + '"><div class="xa-grid">' +
+        '<label>Name<input class="form-control form-control-sm" data-xa="label" maxlength="60" value="' + h(k.label || '') + '" placeholder="Morning Attendance"></label>' +
+        '<label>Days it is expected<input class="form-control form-control-sm" data-xa="days" maxlength="40" value="' + h(k.days || 'Mon-Fri') + '" placeholder="Mon-Fri"></label>' +
+        '<label>Sittings in a day, if more than one<input class="form-control form-control-sm" data-xa="sessions" maxlength="130" value="' + h((k.sessions || []).join(', ')) + '" placeholder="Fajr, Isha"></label>' +
+        '<label>Who is on the list<select class="form-select form-select-sm" data-xa="who"><option value="all"' + (k.who === 'all' ? ' selected' : '') + '>Every student</option><option value="jamia"' + (k.who === 'jamia' ? ' selected' : '') + '>Jamia students</option><option value="hifz"' + (k.who === 'hifz' ? ' selected' : '') + '>Hifz students</option></select></label></div>' +
+        '<div class="xa-checks">' + camps.map(function (c) { return '<label><input type="checkbox" data-xa-campus="' + h(c) + '"' + (on(c) ? ' checked' : '') + '> ' + h(c) + '</label>'; }).join('') + '</div>' +
+        '<div class="xa-checks"><label><input type="checkbox" data-xa="duty"' + (k.duty ? ' checked' : '') + '> A rota: only the students picked are marked</label><label><input type="checkbox" data-xa="on"' + (k.on !== false ? ' checked' : '') + '> In use</label>' +
+        '<button type="button" class="btn btn-outline-dark btn-sm ms-auto" data-pg="xa-del">Remove</button></div></div>';
+    }
+    function xaDraw() {
+      $b().innerHTML = '<div class="pr-note">Add any attendance the portal should take besides its four programs: a morning roll call, a weekend class, a trip. Each kind works like the others here: staff take it, a month can be looked back at, every change is kept, and a student sees his own marks. It carries no points and is not part of a tier. Days are written like <b>Mon-Fri</b>, <b>Mon, Wed</b>, <b>Fri</b>, or <b>LAST</b> for the last day of the month. Removing a kind only takes it off the page: what was taken under it is kept.</div>' +
+        '<div data-xa-list>' + S.X.kinds.map(xaRow).join('') + '</div>' + (S.X.kinds.length ? '' : '<div class="pr-card pr-empty" data-xa-none>No kinds yet.</div>') +
+        '<div class="d-flex gap-2"><button type="button" class="btn btn-outline-dark btn-sm" data-pg="xa-add">Add A Kind</button><button type="button" class="btn btn-dark btn-sm" data-pg="xa-save">Save</button></div>';
+    }
+    function xaRead() {
+      return Array.prototype.map.call(S.pg.querySelectorAll('[data-xa-row]'), function (row) {
+        var v = function (n) { return row.querySelector('[data-xa="' + n + '"]'); };
+        return { key: row.dataset.xaKey, label: v('label').value.trim(), days: v('days').value.trim(), sessions: v('sessions').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), who: v('who').value, duty: v('duty').checked, on: v('on').checked,
+          campuses: Array.prototype.filter.call(row.querySelectorAll('[data-xa-campus]'), function (b) { return b.checked; }).map(function (b) { return b.dataset.xaCampus; }) };
+      });
+    }
+    function xaAct(k, btn) {
+      if (k === 'xa-add') { S.X.kinds = xaRead(); S.X.kinds.push({ key: '', label: '', days: 'Mon-Fri', sessions: [], who: 'all', duty: false, on: true, campuses: [] }); xaDraw(); var all = S.pg.querySelectorAll('[data-xa="label"]'); if (all.length) all[all.length - 1].focus(); return; }
+      if (k === 'xa-del') { var i = +btn.closest('[data-xa-row]').dataset.xaRow; S.X.kinds = xaRead(); S.X.kinds.splice(i, 1); return xaDraw(); }
+      if (k === 'xa-save') {
+        var list = xaRead(), bad = list.filter(function (x) { return x.campuses.length === 0; })[0]; if (bad) { toast('Tick at least one campus for ' + (bad.label || 'each kind') + '.', true); return; }
+        btn.disabled = true;
+        call('xaKindsSave', list).then(function () { toast('Saved'); S.H = null; S.tab = 'setup'; home(); }, function (e) { btn.disabled = false; toast(e.message, true); });
+      }
+    }
     /* ============================================================ what the page listens for */
     function wire(pg) {
       pg.addEventListener('click', function (e) {
@@ -433,7 +474,7 @@
         t = e.target.closest('[data-ev-v]'); if (t) { S.ev.ratings[+t.parentNode.parentNode.dataset.evR] = +t.dataset.evV; S.dirty = true; t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === t); b.setAttribute('aria-pressed', b === t); }); pg.querySelector('[data-ev-total]').innerHTML = evTotal(evScore()); return; }
         t = e.target.closest('[data-ev-cp]'); if (t) { S.ev.cp = +t.dataset.evCp; S.dirty = true; t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === t); b.setAttribute('aria-pressed', b === t); }); pg.querySelector('[data-ev-total]').innerHTML = evTotal(evScore()); return; }
         t = e.target.closest('[data-pg]'); if (!t) return;
-        var k2 = t.dataset.pg;
+        var k2 = t.dataset.pg; if (k2.indexOf('xa-') === 0) return xaAct(k2, t);
         if (k2 === 'reload') { S.H = null; home(); }
         else if (k2 === 'prev' || k2 === 'fprev' || k2 === 'cprev') moveDayAny(addDays(S.day, -1));
         else if (k2 === 'next' || k2 === 'fnext' || k2 === 'cnext') moveDayAny(addDays(S.day, 1));
@@ -461,6 +502,6 @@
     }
     JTM.page(cfg.n, { mount: mount, open: open, warm: function () {} });
   }
-  build('ac'); build('pd'); build('bc');
+  build('ac'); build('pd'); build('bc'); build('xa');
 })();
 </script>

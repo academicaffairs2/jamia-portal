@@ -33,7 +33,7 @@ r = await dev.open('state'); ok('state: signed in', r.body.v.signedIn === true &
 // ---------- who am I
 const b = await dev.call('boot');
 ok('boot: the first account is the Developer', b.me.dev === true && b.me.level === 1 && b.me.isOwner === true && b.me.realOwner === true && b.me.roles.join() === 'Developer' && b.me.email === 'dev@example.test', b.me);
-ok('boot: every page is open to the Developer', b.tabs.length === 17 && b.tabs.every((t) => b.me.tabs[t] === 'edit'));
+ok('boot: every page is open to the Developer', b.tabs.length === 18 && b.tabs.every((t) => b.me.tabs[t] === 'edit'));
 ok('boot: every switch is on for the Developer', Object.keys(b.me.features).length === 21 && Object.values(b.me.features).every(Boolean));
 ok('boot: the menu, the campuses with their time zones, the site', b.menu.length === 4 && b.menu[0].items[0] === 'Planner' && b.campuses.map((x) => x.name).join() === 'Houston,Baltimore,Sacramento,Chicago' && b.campuses[1].tz === 'America/New_York' && b.site.name === 'Jamia tul Madinah Portal', [b.menu, b.campuses]);
 ok('a call that is not registered cannot be made', /does not know that request/.test(await dev.why('dropEverything')));

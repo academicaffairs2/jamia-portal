@@ -77,6 +77,21 @@ await dev.call('dbExec', "UPDATE evaluations SET overall = 35, ratings = '[4,4,4
 r = await dev.call('importOld', 'eval_scores', ev, { campus: 'Houston', year: '2026-27' });
 ok('an evaluation already here is never replaced by a bare score', r.add === 0 && r.notes.length === 3 && (await q1("SELECT overall FROM evaluations WHERE month = '2026-10'"))[0].overall === 35, r);
 
+// ---- a student who has moved campus keeps the marks taken at the old one
+await dev.call('importOld', 'roster', [['Grade', 'Student Name', 'Active'], ['2nd Grade', 'Moved Boy', 'TRUE']], { campus: 'Baltimore', program: 'Jamia' });
+const mb = (await q1("SELECT id FROM students WHERE name = 'Moved Boy'"))[0].id;
+const mv = [['Grade', 'Student Name', '2026-11-03 Zuhr | 15:07:48', '2026-11-03 Maghrib | 07:54:56'], ['1st Grade', 'Ali Khan', 'Absent', 'Excused'], ['3rd Grade', 'Umar Farooq', 'Present', 'Present'], ['2nd Grade', 'Moved Boy', 'Present', 'Absent']];
+r = await dev.call('importOld', 'pd_month', mv, { campus: 'Houston', kind: 'Dars-Tilawat Attendance' });
+ok('someone on another campus\'s roster is left out unless he is named', r.skipped.length === 1 && /Moved Boy: not on the Houston roster/.test(r.skipped[0].why), r.skipped);
+r = await dev.call('importOld', 'pd_month', mv, { campus: 'Houston', kind: 'Dars-Tilawat Attendance', elsewhere: 'moved boy, Nobody At All' });
+ok('named, his marks at the old campus are filed under him', r.skipped.length === 0 && r.marks === 6 && (await q1("SELECT COUNT(*) AS n FROM pg_marks m JOIN pg_days d ON d.id = m.day_id WHERE d.campus = 'Houston' AND m.student_id = " + mb))[0].n === 2, r);
+await dev.call('importOld', 'pd_month', [['Grade', 'Student Name', '2026-11-20 Zuhr | 15:00:00'], ['2nd Grade', 'Moved Boy', 'Present']], { campus: 'Baltimore', kind: 'Dars-Tilawat Attendance' });
+roll = await q1("SELECT campus, p, a FROM att_roll WHERE kind = 'pd' AND ref = 'dars_attendance' AND month = '2026-11' AND student_id = " + mb + " ORDER BY campus");
+ok('and the same kind in the same month at his new campus sits beside it', roll.map((x) => x.campus + ':' + x.p + x.a).join() === 'Baltimore:10,Houston:11', roll);
+const mm = await dev.call('prgMonth', 'pd', 'Houston', 'dars_attendance', '2026-11');
+ok('the old campus still shows his marks, apart from its own roster', mm.students.filter((x) => x.id === mb && x.left).length === 1);
+const tiers = JSON.stringify(await dev.call('rpTiers', 'Baltimore'));
+ok('his new campus counts all three sittings for him', tiers.indexOf('Moved Boy') > -1, tiers.slice(0, 300));
 // ---- the queue takes them too
 await dev.call('dbExec', "INSERT INTO import_queue (kind, opt, rows, queued_at) VALUES ('ac_month', '{\"campus\":\"Houston\"}', '" + JSON.stringify([['Student Name', 'Grade', 'Wed, Nov 11, 2026'], ['Ali Khan', 'Grade 1', 'Present']]) + "', '2026-12-01T00:00:00Z')", 'CHANGE');
 { const x = await fetch(BASE + '/cdn-cgi/handler/scheduled?cron=' + encodeURIComponent('*/5 * * * *')); await x.text(); await new Promise((res) => setTimeout(res, 500)); }

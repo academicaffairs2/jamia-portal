@@ -111,7 +111,8 @@ export async function rpCtx(c, campus, opts) {
   let cfg = { term: '', terms: [], year: yr.name, pass: 60 }; try { cfg = await gbCfg(c); } catch (e) {}
   const cls = (await gbClasses(c)).filter((x) => x.campus === campus), m0 = yr.start.slice(0, 7), m1 = yr.end.slice(0, 7);
   const [roll, exams, adj, conduct, evs, users] = await c.db.batch([
-    c.db.st('SELECT kind, ref, student_id, month, p, t, a, e FROM att_roll WHERE campus = ?1 AND month >= ?2 AND month <= ?3' + (one ? ' AND student_id = ?4' : ''), one ? [campus, m0, m1, one] : [campus, m0, m1]),
+    /* The counts follow the student: someone who moved here keeps what was taken at his old campus. */
+    c.db.st('SELECT r.kind, r.ref, r.student_id, r.month, r.p, r.t, r.a, r.e, r.campus AS taken_at FROM students s JOIN att_roll r ON r.student_id = s.id WHERE s.campus = ?1 AND r.month >= ?2 AND r.month <= ?3' + (one ? ' AND s.id = ?4' : ''), one ? [campus, m0, m1, one] : [campus, m0, m1]),
     c.db.st('SELECT student_id, sem, cls, subject, score, out_of FROM exam_scores WHERE campus = ?1 AND year = ?2' + (one ? ' AND student_id = ?3' : ''), one ? [campus, yr.name, one] : [campus, yr.name]),
     c.db.st('SELECT * FROM tier_adjust WHERE campus = ?1 AND year = ?2' + (one ? ' AND student_id = ?3' : ''), one ? [campus, yr.name, one] : [campus, yr.name]),
     c.db.st('SELECT student_id, period, day, s1, s2, s3, s4, s5, s6 FROM conduct WHERE campus = ?1 AND period >= ?2 AND period <= ?3' + (one ? ' AND student_id = ?4' : ''), one ? [campus, m0 + 'a', m1 + 'b', one] : [campus, m0 + 'a', m1 + 'b']),
@@ -119,7 +120,7 @@ export async function rpCtx(c, campus, opts) {
     c.db.st(`SELECT u.name, u.email, r.level FROM users u JOIN user_roles x ON x.user_id = u.id JOIN roles r ON r.id = x.role_id WHERE u.active = 1 AND r.active = 1 AND r.campus = ?1 AND r.level IN (4, 6, 7) ORDER BY u.name COLLATE NOCASE`, [campus])
   ]);
   // attendance: { 'kind|ref|student': { month: [p, t, a, e] } }
-  const R = {}; (roll.results || []).forEach((x) => { (R[x.kind + '|' + x.ref + '|' + x.student_id] = R[x.kind + '|' + x.ref + '|' + x.student_id] || {})[x.month] = [x.p, x.t, x.a, x.e]; });
+  const R = {}, moved = {}; (roll.results || []).forEach((x) => { const o = (R[x.kind + '|' + x.ref + '|' + x.student_id] = R[x.kind + '|' + x.ref + '|' + x.student_id] || {}), was = o[x.month] || [0, 0, 0, 0]; o[x.month] = [was[0] + x.p, was[1] + x.t, was[2] + x.a, was[3] + x.e]; if (String(x.taken_at).toLowerCase() !== campus.toLowerCase()) moved[x.student_id] = 1; });
   const labels = {}; cls.forEach((x) => { const g = (perAll[x.key] || {}).grade, n = className(x); labels[x.id] = cls.some((y) => y.id !== x.id && y.term === x.term && className(y) === n && sameGrade((perAll[y.key] || {}).grade, g)) ? n + ', ' + x.period : n; });
   const E = {}; (exams.results || []).forEach((x) => { if (!x.out_of) return; ((E[x.student_id] = E[x.student_id] || {})[x.sem] = E[x.student_id][x.sem] || {})[x.cls] = [x.score, x.out_of, labels[x.cls] || x.subject]; });
   const A = {}; (adj.results || []).forEach((x) => { A[x.student_id] = { tier: x.tier, ic: x.ic, ac: x.ac, pd: x.pd, bc: x.bc, note: x.note || '', by: x.by_name || '', at: x.at || '' }; });
@@ -127,7 +128,7 @@ export async function rpCtx(c, campus, opts) {
   const V = {}; (evs.results || []).forEach((x) => { (V[x.student_id] = V[x.student_id] || {})[x.month] = x.overall; });
   const people = { 4: [], 6: [], 7: [] }; (users.results || []).forEach((u) => { const n = u.name || u.email; if (people[u.level] && people[u.level].indexOf(n) < 0) people[u.level].push(n); });
   const s = c.set || {}, minMarks = numOr(s['Tier Min Marks']), minDays = numOr(s['Tier Min Attendance Days']);
-  const ctx = { c: c, campus: campus, yr: yr, today: t, end: end, per: per, cls: cls, labels: labels, term: cfg.term, terms: cfg.terms || [], cfg: cfg, exams: E, adj: A, conduct: C, evals: V, roll: R, people: people, hol: hol, one: one,
+  const ctx = { c: c, campus: campus, yr: yr, today: t, end: end, per: per, cls: cls, labels: labels, term: cfg.term, terms: cfg.terms || [], cfg: cfg, exams: E, adj: A, conduct: C, evals: V, roll: R, movers: Object.keys(moved).map(Number), people: people, hol: hol, one: one,
     gradebook: /gradebook/i.test(String(s['Tier Islamic Source'] || '')), minMarks: minMarks === null ? 3 : minMarks, minDays: minDays === null ? 5 : minDays, weights: conductWeights(c), range: null, rangeMap: null, gb: null };
   /** Attendance of one student in one thing (kind isl + class id, ac + '', pd + kind) for the year so far, or for one month. */
   ctx.count = (kind, ref, sid, month) => { const o = blank(), r = R[kind + '|' + ref + '|' + sid]; if (!r) return o; Object.keys(r).forEach((m) => { if (month && m !== month) return; if (m > end.slice(0, 7)) return; const x = r[m]; o.P += x[0]; o.T += x[1]; o.A += x[2]; o.E += x[3]; }); return done(o); };
@@ -156,6 +157,16 @@ async function rangeCounts(ctx, from, to) {
     const vals = (x) => [x.p || 0, x.t || 0, x.a || 0, x.e || 0];
     (isl.results || []).forEach((x) => add('isl|' + x.ref + '|' + x.student_id, vals(x)));
     (pg.results || []).forEach((x) => add(x.prog + '|' + x.ref + '|' + x.student_id, vals(x)));
+    if ((ctx.movers || []).length) {                                    // the odd days of those who came from another campus, taken there
+      const ids = JSON.stringify(ctx.movers), a2 = [ctx.campus, p[0], p[1], ids];
+      const [isl2, pg2] = await c.db.batch([
+        c.db.st(`SELECT m.class_id AS ref, m.student_id, ${SUMS('m.status')} FROM att_marks m JOIN classes k ON k.id = m.class_id WHERE k.campus <> ?1 AND m.day >= ?2 AND m.day <= ?3 AND m.student_id IN (SELECT value FROM json_each(?4)) AND ${NOT_EXCUSED('m.day', 'k.campus', 'isl')} GROUP BY m.class_id, m.student_id`, a2),
+        c.db.st(`SELECT d.prog, d.kind AS ref, m.student_id, ${SUMS('m.status')} FROM pg_marks m JOIN pg_days d ON d.id = m.day_id WHERE d.campus <> ?1 AND d.day >= ?2 AND d.day <= ?3 AND m.student_id IN (SELECT value FROM json_each(?4))
+          AND ((d.prog = 'ac' AND ${NOT_EXCUSED('d.day', 'd.campus', 'ac')}) OR (d.prog = 'pd' AND ${NOT_EXCUSED('d.day', 'd.campus', 'pd')})) GROUP BY d.prog, d.kind, m.student_id`, a2)
+      ]);
+      (isl2.results || []).forEach((x) => add('isl|' + x.ref + '|' + x.student_id, vals(x)));
+      (pg2.results || []).forEach((x) => add(x.prog + '|' + x.ref + '|' + x.student_id, vals(x)));
+    }
   }
   return out;
 }

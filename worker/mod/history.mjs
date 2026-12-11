@@ -51,13 +51,20 @@ const cell = (row, ...names) => { const want = names.map((n) => n.toLowerCase())
 const NAME_COLS = ['student name', 'name', 'student', 'grade', 'year'];
 
 /** Everyone who has ever been on the campus's rosters, by name. find(name, grade): the student, or a reason he cannot be told. */
-async function people(c, campus) {
+/** opt.elsewhere: names of students who were at this campus then and are on another campus's roster now ("Ali Khan, Umar Farooq").
+ *  Only those names are looked for outside the campus, and only when exactly one student in the school has the name. */
+async function people(c, campus, opt) {
+  const else_ = {}; String((opt && opt.elsewhere) || '').split(/[,;\n]/).forEach((n) => { if (nm(n)) else_[nm(n).toLowerCase()] = 1; });
+  const far = {}; if (Object.keys(else_).length) (await c.db.all('SELECT id, name, program, grade, active, campus FROM students WHERE campus <> ?1 AND lower(name) IN (SELECT value FROM json_each(?2))', campus, JSON.stringify(Object.keys(else_)))).forEach((s) => { (far[nm(s.name).toLowerCase()] = far[nm(s.name).toLowerCase()] || []).push(s); });
   const rows = await c.db.all('SELECT id, name, program, grade, active FROM students WHERE campus = ?1', campus), by = {};
   if (!rows.length) fail('There are no students at ' + (campus || 'that campus') + ' yet. Bring the rosters in first.');
   rows.forEach((s) => { const k = nm(s.name).toLowerCase(); (by[k] = by[k] || []).push(s); });
   const lv = (g) => { const m = /(\d)/.exec(String(g || '')); return /dora/i.test(g) ? '6' : /hifz/i.test(g) ? 'h' : m ? m[1] : ''; };
   return (name, grade) => {
-    const list = by[nm(name).toLowerCase()]; if (!list) return { why: nm(name) + ': not on the ' + campus + ' roster' };
+    const k = nm(name).toLowerCase(), away = far[k] || [];
+    if (!by[k] && away.length === 1) return { s: away[0] };
+    if (!by[k] && away.length > 1) return { why: nm(name) + ': ' + away.length + ' students at other campuses have this name' };
+    const list = by[k]; if (!list) return { why: nm(name) + ': not on the ' + campus + ' roster' + (else_[k] ? ', nor on another campus\'s' : '') };
     if (list.length === 1) return { s: list[0] };
     const same = list.filter((s) => lv(s.grade) === lv(grade) && lv(grade)); if (same.length === 1) return { s: same[0] };
     return { why: nm(name) + ': ' + list.length + ' students at ' + campus + ' have this name and the year does not tell them apart' };
@@ -96,7 +103,7 @@ async function fileSittings(c, prog, campus, sits, out) {
 export const HISTORY = {
   /* Academic Coursework: one month's grid. */
   async ac_month(c, rows, opt, out) {
-    const campus = await campusOf(c, opt), find = await people(c, campus), cols = {}, order = [];
+    const campus = await campusOf(c, opt), find = await people(c, campus, opt), cols = {}, order = [];
     rows.forEach((row, i) => {
       const name = cell(row, 'Student Name', 'Name', 'Student'); if (!name || /timestamp/i.test(name)) return;
       const hit = find(name, cell(row, 'Grade', 'Year')); if (!hit.s) return out.skip(i, hit.why);
@@ -116,7 +123,7 @@ export const HISTORY = {
   async pd_month(c, rows, opt, out) {
     const campus = await campusOf(c, opt), want = letters(opt.kind), type = PROGS.pd.types.filter((t) => t.key === String(opt.kind || '') || letters(t.label) === want || letters(t.key) === want)[0];
     if (!type) fail('Choose which Personal Development record this is: ' + PROGS.pd.types.map((t) => t.label).join(', ') + '.');
-    const find = await people(c, campus), sessions = type.sessions ? type.sessions.map((s) => s[0]) : null, cols = {}, order = [], bad = {};
+    const find = await people(c, campus, opt), sessions = type.sessions ? type.sessions.map((s) => s[0]) : null, cols = {}, order = [], bad = {};
     /* "2026-11-03 Maghrib | 17:56:10": the day, and which sitting of the day when the kind has more than one. */
     const slot = (h) => {
       const day = dayFrom(h); if (!day) return { why: 'not a day' };
@@ -150,7 +157,7 @@ export const HISTORY = {
 
   /* Behavior & Conduct: the weekly log. A student has one line for each half of a month; the latest one written wins. */
   async conduct_log(c, rows, opt, out) {
-    const campus = await campusOf(c, opt), find = await people(c, campus), keep = {}, known = ['timestamp', 'entry date', 'date', 'student name', 'name', 'grade', 'year', 'submitted by', 'by'];
+    const campus = await campusOf(c, opt), find = await people(c, campus, opt), keep = {}, known = ['timestamp', 'entry date', 'date', 'student name', 'name', 'grade', 'year', 'submitted by', 'by'];
     rows.forEach((row, i) => {
       const name = cell(row, 'Student Name', 'Name'); if (!name) return;
       const day = dayFrom(cell(row, 'Entry Date', 'Date')); if (!day) return out.skip(i, name + ': "' + clean(cell(row, 'Entry Date', 'Date'), 30) + '" is not a date');
@@ -179,7 +186,7 @@ export const HISTORY = {
   /* Evaluations: the overall score for each month. The answers behind a score stayed in the old form's files, so a month
      already filled in here is never replaced by a bare score. */
   async eval_scores(c, rows, opt, out) {
-    const campus = await campusOf(c, opt), find = await people(c, campus), y0 = Number((/(20\d\d)/.exec(String(opt.year || '')) || [])[1]) || Number(String(yearNow(c)).slice(0, 4));
+    const campus = await campusOf(c, opt), find = await people(c, campus, opt), y0 = Number((/(20\d\d)/.exec(String(opt.year || '')) || [])[1]) || Number(String(yearNow(c)).slice(0, 4));
     if (!y0) fail('Say which academic year these scores are from, for example 2026-27.');
     const have = {}; (await c.db.all('SELECT student_id, month FROM evaluations WHERE campus = ?1', campus)).forEach((x) => { have[x.student_id + '|' + x.month] = 1; });
     const add = [], active = (await c.db.one('SELECT COUNT(*) AS n FROM students WHERE campus = ?1 AND active = 1', campus)).n;

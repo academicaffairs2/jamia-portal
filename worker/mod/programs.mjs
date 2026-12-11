@@ -14,8 +14,8 @@
  *   - A student sees his own marks and nothing else.
  */
 import { fail, clean, isDay, dayIn, addDays } from '../core/util.mjs';
-import { register } from '../core/api.mjs';
-import { whoIs, can, myCampuses, requireCampus } from '../core/roles.mjs';
+import { register, saveSettings } from '../core/api.mjs';
+import { whoIs, can, myCampuses, requireCampus, isDev } from '../core/roles.mjs';
 import { gradeOrd } from '../core/school.mjs';
 import { daysOff, offLine } from './settings.mjs';
 import { stamp } from './gradebook.mjs';
@@ -40,7 +40,21 @@ export const PROGS = {
   ac: { tab: 'Academic Coursework', off: 'ac', types: AC_TYPES, jamiaOnly: false },
   pd: { tab: 'Personal Development', off: 'pd', types: PD_TYPES, jamiaOnly: true }
 };
-const prog = (p) => PROGS[String(p || '')] || fail('That programme is not known.');
+/* OTHER ATTENDANCE: kinds the Developer adds himself (a morning roll call, a weekend class ...). They are kept as a list in
+   the Settings key "Other Attendance", sit on their own page, work exactly like the kinds above, and carry no points.
+   { key, label, days ('Mon-Fri', 'Fri', 'LAST'), sessions: [names], duty, campuses: [names] (none: every campus),
+     who: 'all' | 'jamia' | 'hifz', on } */
+PROGS.xa = { tab: 'Other Attendance', off: 'xa', types: [], jamiaOnly: false, custom: true };
+export function otherList(set) { try { const l = JSON.parse(String((set || {})['Other Attendance'] || '[]')); return Array.isArray(l) ? l.filter((k) => k && k.key && k.label) : []; } catch (e) { return []; } }
+export function otherKinds(set, campus) {
+  return otherList(set).filter((k) => k.on !== false && (!campus || !(k.campuses || []).length || k.campuses.some((x) => String(x).toLowerCase() === String(campus).toLowerCase()))).map((k) => {
+    const rule = dayRule(k.days) || { days: [1, 2, 3, 4, 5] }, sessions = (k.sessions || []).filter(Boolean), base = { key: String(k.key), label: String(k.label), duty: !!k.duty, campuses: k.campuses || [], who: k.who || 'all' };
+    return Object.assign(base, sessions.length ? { sessions: sessions.map((n) => [String(n), rule]) } : rule);
+  });
+}
+/** c and campus matter only for the page whose kinds are the Developer's own: the kinds in use, and those of that campus. */
+const prog = (p, c, campus) => { const P = PROGS[String(p || '')] || fail('That programme is not known.'); return P.custom ? Object.assign({}, P, { types: otherKinds(c && c.set, campus) }) : P; };
+const whoOf = (who, list) => (who === 'jamia' ? list.filter((s) => s.program !== 'Hifz') : who === 'hifz' ? list.filter((s) => s.program === 'Hifz') : list);
 const typeOf = (P, kind) => P.types.filter((t) => t.key === String(kind || ''))[0] || fail('That kind of attendance is not known.');
 const DAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 /** 'Mon-Thu', 'Mon, Wed, Fri', 'Fri', 'LAST' -> { days: [...] } or { lastDay: true }; null when it cannot be read. */
@@ -61,8 +75,8 @@ export function slotsOf(P, set) {
   const out = [], over = overrides(set), pick = (key, rule) => { const r = dayRule(over[key]); return r ? Object.assign({ weight: rule.weight }, r) : rule; };
   P.types.forEach((t) => {
     const k = t.key || P.off;
-    if (t.sessions) t.sessions.forEach((s) => out.push({ kind: t.key, session: s[0], label: t.label + ', ' + s[0], type: t.label, duty: !!t.duty, rule: pick(k + '|' + s[0], pick(k, s[1])) }));
-    else out.push({ kind: t.key, session: '', label: t.label, type: t.label, duty: !!t.duty, rule: pick(k, t) });
+    if (t.sessions) t.sessions.forEach((s) => out.push({ kind: t.key, session: s[0], label: t.label + ', ' + s[0], type: t.label, who: t.who || 'all', duty: !!t.duty, rule: pick(k + '|' + s[0], pick(k, s[1])) }));
+    else out.push({ kind: t.key, session: '', label: t.label, type: t.label, who: t.who || 'all', duty: !!t.duty, rule: pick(k, t) });
   });
   return out;
 }
@@ -105,14 +119,14 @@ const logOut = (d) => (d ? { id: d.id, by: d.taken_by, at: d.taken_at, updatedBy
 
 /* ------------------------------------------------------------------ the page: campuses, kinds, one day */
 async function prgHome(c, p) {
-  const P = prog(p), r = await reach(c, P.tab, P.jamiaOnly), tzs = await campusTz(c), today = {};
+  const P = prog(p, c), r = await reach(c, P.tab, P.jamiaOnly), tzs = await campusTz(c), today = {};
   r.campuses.forEach((k) => { today[k] = dayIn(tzs[k] || 'America/Chicago', c.now); });
   return { prog: p, canEdit: r.canEdit && !r.own, ownOnly: r.own, campuses: r.own ? [] : r.campuses, today: today,
-    types: P.types.map((t) => ({ key: t.key, label: t.label, duty: !!t.duty, sessions: t.sessions ? t.sessions.map((s) => s[0]) : null })) };
+    types: P.types.map((t) => ({ key: t.key, label: t.label, duty: !!t.duty, campuses: t.campuses || [], sessions: t.sessions ? t.sessions.map((s) => s[0]) : null })), custom: !!P.custom, canSetUp: !!P.custom && isDev(r.me) };
 }
 /** Every sitting of one campus and day: is it expected, is it in. */
 async function prgDay(c, p, campus, dateKey) {
-  const P = prog(p), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('That page is for staff.', 403);
+  const P = prog(p, c, campus), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('That page is for staff.', 403);
   campus = needCampus(r, campus);
   const here = await hereDay(c, campus), day = isDay(dateKey) ? String(dateKey) : here, line = offLine(await daysOff(c), day, campus, P.off);
   const got = {}; (await c.db.all('SELECT * FROM pg_days WHERE prog = ?1 AND campus = ?2 AND day = ?3', p, campus, day)).forEach((d) => { got[d.kind + '|' + d.session] = d; });
@@ -133,12 +147,12 @@ function slotFor(P, kind, session, set) {
 }
 /** The form for one sitting: the roster in order, with any marks already saved. */
 async function prgOpen(c, p, campus, kind, session, dateKey) {
-  const P = prog(p), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('The attendance form is for staff.', 403);
+  const P = prog(p, c, campus), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('The attendance form is for staff.', 403);
   campus = needCampus(r, campus);
   const slot = slotFor(P, kind, session, c.set), here = await hereDay(c, campus), day = isDay(dateKey) ? String(dateKey) : here;
   const d = await sitting(c, p, campus, slot.kind, slot.session, day), got = {};
   if (d) (await c.db.all('SELECT student_id, status, note FROM pg_marks WHERE day_id = ?1', d.id)).forEach((x) => { got[x.student_id] = x; });
-  const all = await campusStudents(c, campus, P.jamiaOnly), line = offLine(await daysOff(c), day, campus, P.off);
+  const all = whoOf(slot.who, await campusStudents(c, campus, P.jamiaOnly)), line = offLine(await daysOff(c), day, campus, P.off);
   return { prog: p, campus: campus, kind: slot.kind, session: slot.session, label: slot.label, duty: slot.duty, day: day, today: here, due: !line && dueOn(slot, day), off: line ? { note: line.note, kind: line.kind } : null,
     students: all.filter((s) => s.active || got[s.id]).map((s) => { const x = got[s.id]; return { id: s.id, name: s.name, group: s.group, active: !!s.active, status: x ? WORD[x.status] : '', time: x && x.status === 'T' ? x.note : '', reason: x && x.status !== 'T' ? x.note : '' }; }),
     taken: logOut(d), canEdit: r.canEdit && day <= here, future: day > here };
@@ -147,7 +161,7 @@ async function prgOpen(c, p, campus, kind, session, dateKey) {
 export const programSaved = [];
 /** x: { kind, session, day, records: [{ id, status, time, reason }] }. A whole-roster kind needs a mark for every active student; a duty kind takes only those picked. */
 async function prgSave(c, p, campus, x) {
-  const P = prog(p), r = await reach(c, P.tab, P.jamiaOnly), me = r.me; x = x || {};
+  const P = prog(p, c, campus), r = await reach(c, P.tab, P.jamiaOnly), me = r.me; x = x || {};
   if (r.own) fail('The attendance form is for staff.', 403);
   campus = needCampus(r, campus);
   const slot = slotFor(P, x.kind, x.session, c.set), here = await hereDay(c, campus), day = String(x.day || '');
@@ -155,7 +169,7 @@ async function prgSave(c, p, campus, x) {
   if (day > here) fail('That day has not come yet.');
   if (!Array.isArray(x.records) || !x.records.length) fail(slot.duty ? 'Choose who was on it, and give each a mark.' : 'No students were sent.');
   if (x.records.length > 600) fail('That is too many students for one form.');
-  const all = await campusStudents(c, campus, P.jamiaOnly), byId = {}; all.forEach((s) => { byId[s.id] = s; });
+  const all = whoOf(slot.who, await campusStudents(c, campus, P.jamiaOnly)), byId = {}; all.forEach((s) => { byId[s.id] = s; });
   const d = await sitting(c, p, campus, slot.kind, slot.session, day), cur = {};
   if (d) (await c.db.all('SELECT student_id, status, note FROM pg_marks WHERE day_id = ?1', d.id)).forEach((m) => { cur[m.student_id] = m; });
   const seen = {}, rows = [], counts = { Present: 0, Tardy: 0, Absent: 0, Excused: 0 }, changes = [];
@@ -190,7 +204,7 @@ async function prgSave(c, p, campus, x) {
 /* ------------------------------------------------------------------ looking back: a month of one kind, the month's figures, the changes */
 /** One kind for one month: students down, each sitting across. */
 async function prgMonth(c, p, campus, kind, ym) {
-  const P = prog(p), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('That page is for staff.', 403);
+  const P = prog(p, c, campus), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('That page is for staff.', 403);
   campus = needCampus(r, campus);
   const t = typeOf(P, kind), here = await hereDay(c, campus), month = monthOf(ym, here);
   const [days, marks, months] = await c.db.batch([
@@ -200,7 +214,7 @@ async function prgMonth(c, p, campus, kind, ym) {
   ]);
   const order = (t.sessions || []).map((s) => s[0]), cols = (days.results || []).slice().sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : order.indexOf(a.session) - order.indexOf(b.session)));
   const by = {}, ids = {}; (marks.results || []).forEach((m) => { (by[m.student_id] = by[m.student_id] || {})[m.day_id] = m.note ? [m.status, m.note] : [m.status]; ids[m.student_id] = 1; });
-  const all = await campusStudents(c, campus, P.jamiaOnly), seen = {};
+  const all = whoOf(t.who, await campusStudents(c, campus, P.jamiaOnly)), seen = {};
   const students = all.filter((s) => (t.duty ? ids[s.id] : (s.active || ids[s.id]))).map((s) => { seen[s.id] = 1; return { id: s.id, name: s.name, group: s.group, active: !!s.active }; });
   const gone = Object.keys(ids).map(Number).filter((id) => !seen[id]);
   if (gone.length) (await c.db.all('SELECT id, name FROM students WHERE id IN (SELECT value FROM json_each(?1))', JSON.stringify(gone))).forEach((s) => students.push({ id: s.id, name: s.name, group: 'No longer on the roster', active: false, left: true }));
@@ -211,7 +225,7 @@ async function prgMonth(c, p, campus, kind, ym) {
 /** What a month should hold and what it does: for each kind, sittings expected and taken; who was always there.
  *  Exported: Campus Status and the reports read the same figures. */
 export async function monthFigures(c, p, campus, month, upTo) {
-  const P = PROGS[p], hol = await daysOff(c), slots = slotsOf(P, c.set), days = monthDays(month).filter((d) => !upTo || d <= upTo);
+  const P = prog(p, c, campus), hol = await daysOff(c), slots = slotsOf(P, c.set), days = monthDays(month).filter((d) => !upTo || d <= upTo);
   const taken = await c.db.all('SELECT id, kind, session, day, present, tardy, absent, excused, total FROM pg_days WHERE prog = ?1 AND campus = ?2 AND day >= ?3 AND day <= ?4', p, campus, month + '-01', month + '-31');
   const offDay = {}; monthDays(month).forEach((d) => { if (offLine(hol, d, campus, P.off)) offDay[d] = 1; });
   const got = {}; taken.forEach((d) => { got[d.kind + '|' + d.session + '|' + d.day] = d; });
@@ -243,7 +257,7 @@ export async function monthFigures(c, p, campus, month, upTo) {
     daysOff: Object.keys(offDay).length };
 }
 async function prgSummary(c, p, campus, ym) {
-  const P = prog(p), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('That page is for staff.', 403);
+  const P = prog(p, c, campus), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('That page is for staff.', 403);
   campus = needCampus(r, campus);
   const here = await hereDay(c, campus), month = monthOf(ym, here), f = await monthFigures(c, p, campus, month, month === here.slice(0, 7) ? here : (month > here.slice(0, 7) ? '0000-00-00' : ''));
   const months = (await c.db.all('SELECT DISTINCT substr(day, 1, 7) AS m FROM pg_days WHERE prog = ?1 AND campus = ?2 ORDER BY m DESC', p, campus)).map((x) => x.m); if (months.indexOf(month) < 0) months.unshift(month);
@@ -252,7 +266,7 @@ async function prgSummary(c, p, campus, ym) {
 }
 /** The marks that were changed after they were first saved, newest first. */
 async function prgLog(c, p, campus) {
-  const P = prog(p), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('That list is for staff.', 403);
+  const P = prog(p, c, campus), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('That list is for staff.', 403);
   campus = needCampus(r, campus);
   const label = {}; slotsOf(P, c.set).forEach((s) => { label[s.kind + '|' + s.session] = s.label; });
   return (await c.db.all(`SELECT x.at, d.day, d.kind, d.session, x.was, x.now, x.by_name, s.name FROM pg_changes x JOIN pg_days d ON d.id = x.day_id LEFT JOIN students s ON s.id = x.student_id
@@ -260,7 +274,7 @@ async function prgLog(c, p, campus) {
 }
 /** A student's own marks for one month, kind by kind. */
 async function prgMine(c, p, ym) {
-  const P = prog(p), me = await whoIs(c), month = monthOf(ym, dayIn('America/Chicago', c.now)), s = await selfStudent(c, me);
+  const P = prog(p, c), me = await whoIs(c), month = monthOf(ym, dayIn('America/Chicago', c.now)), s = await selfStudent(c, me);
   if (!s) return { name: me.name || '', month: month, months: [month], kinds: [], tally: {}, none: true };
   const rows = await c.db.all(`SELECT d.kind, d.session, d.day, m.status, m.note FROM pg_marks m JOIN pg_days d ON d.id = m.day_id WHERE m.student_id = ?1 AND d.prog = ?2 AND d.day >= ?3 AND d.day <= ?4 ORDER BY d.day`, s.id, p, month + '-01', month + '-31');
   const months = (await c.db.all('SELECT DISTINCT substr(d.day, 1, 7) AS m FROM pg_marks m JOIN pg_days d ON d.id = m.day_id WHERE m.student_id = ?1 AND d.prog = ?2 ORDER BY m DESC', s.id, p)).map((x) => x.m); if (months.indexOf(month) < 0) months.unshift(month);
@@ -268,6 +282,29 @@ async function prgMine(c, p, ym) {
   rows.forEach((x) => { (by[x.kind] = by[x.kind] || []).push({ day: x.day, session: x.session, status: WORD[x.status], note: x.note || '' }); tally[WORD[x.status]]++; });
   return { name: s.name, grade: s.grade, campus: s.campus, program: s.program, month: month, months: months, tally: tally,
     kinds: P.types.filter((t) => by[t.key]).map((t) => ({ key: t.key, label: t.label, days: by[t.key] })) };
+}
+
+/* ---- the Developer's own kinds ---- */
+async function xaKinds(c) {
+  return { kinds: otherList(c.set).map((k) => ({ key: k.key, label: k.label, days: k.days || 'Mon-Fri', sessions: k.sessions || [], duty: !!k.duty, campuses: k.campuses || [], who: k.who || 'all', on: k.on !== false })), campuses: await progCampuses(c, false) };
+}
+/** list: the whole list as it should now be. A kind left out is only taken off the page: what was taken under it stays in the database. */
+async function xaKindsSave(c, list) {
+  if (!Array.isArray(list)) fail('Send the list of kinds.'); if (list.length > 20) fail('At most 20 kinds.');
+  const camps = await progCampuses(c, false), was = {}, seen = {}, names = {}, out = []; otherList(c.set).forEach((k) => { was[k.key] = 1; });
+  list.forEach((k) => {
+    const label = clean(k && k.label, 60); if (label.length < 2) fail('Give every kind a name.');
+    if (names[label.toLowerCase()]) fail('Two kinds are called ' + label + '.'); names[label.toLowerCase()] = 1;
+    let key = was[String(k.key || '')] ? String(k.key) : label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30) || 'kind', n = 1; const base = key; while (seen[key]) key = base + '_' + (++n);
+    seen[key] = 1;
+    const days = clean(k.days, 40) || 'Mon-Fri'; if (!dayRule(days)) fail(label + ': "' + days + '" is not a way to write its days. Write them like Mon-Fri, or Mon, Wed, or Fri, or LAST for the last day of the month.');
+    const sessions = []; (Array.isArray(k.sessions) ? k.sessions : String(k.sessions || '').split(',')).forEach((x) => { const v = clean(x, 30); if (v && sessions.map((y) => y.toLowerCase()).indexOf(v.toLowerCase()) < 0) sessions.push(v); });
+    if (sessions.length === 1) fail(label + ': one sitting a day needs no sitting names. Leave them out, or give two or more.'); if (sessions.length > 4) fail(label + ': at most four sittings a day.');
+    const at = (Array.isArray(k.campuses) ? k.campuses : []).map((x) => camps.filter((y) => y.toLowerCase() === String(x).toLowerCase())[0]).filter(Boolean);
+    out.push({ key: key, label: label, days: days, sessions: sessions, duty: !!k.duty, campuses: at.length === camps.length ? [] : at, who: ['jamia', 'hifz'].indexOf(k.who) > -1 ? k.who : 'all', on: k.on !== false });
+  });
+  await saveSettings(c, { 'Other Attendance': JSON.stringify(out) });
+  return { ok: true, kinds: out.length };
 }
 
 /** The page a programme belongs to decides who may call. */
@@ -280,5 +317,7 @@ register({
   prgSummary: { rule: rule('view'), run: prgSummary },
   prgLog: { rule: rule('view'), run: prgLog },
   prgMine: { rule: rule('view'), run: prgMine },
-  prgSave: { rule: rule('edit'), run: prgSave }
+  prgSave: { rule: rule('edit'), run: prgSave },
+  xaKinds: { rule: 'dev', run: xaKinds },
+  xaKindsSave: { rule: 'dev', write: true, run: xaKindsSave }
 });

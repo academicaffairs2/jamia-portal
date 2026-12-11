@@ -8,7 +8,7 @@ import { schemaVersion } from '../core/db.mjs';
 export const MENU = [
   { label: 'Overview', items: ['Planner', 'Action Center', 'Campus Status'] },
   { label: 'Students & Staff', items: ['Rosters', 'Admissions', 'Alumni', 'Roles & Users'] },
-  { label: 'Programs', items: ['Islamic Studies', 'Academic Coursework', 'Personal Development', 'Behavior & Conduct'] },
+  { label: 'Programs', items: ['Islamic Studies', 'Academic Coursework', 'Personal Development', 'Behavior & Conduct', 'Other Attendance'] },
   { label: 'General', items: ['Announcements', 'Progress Reports', 'Gradebook', 'Settings', 'Resource Center', 'Help Center'] }
 ];
 
@@ -23,7 +23,10 @@ async function meOut(c) {
 async function boot(c) {
   const me = await meOut(c);
   const campuses = await c.db.all('SELECT name, tz FROM campuses WHERE active = 1 ORDER BY sort, id');
-  return { me: me, menu: MENU, tabs: TABS, campuses: campuses, site: { name: c.set['Dashboard Title'] || 'Jamia tul Madinah Portal', idleMinutes: Number(c.set['Idle Minutes'] || 60) || 60 }, version: schemaVersion() };
+  /* Other Attendance is on the menu once the Developer has added a kind to it; until then only he sees it, to set it up. */
+  let extra = false; try { extra = JSON.parse(String(c.set['Other Attendance'] || '[]')).some((k) => k && k.on !== false); } catch (e) {}
+  const menu = extra || me.dev ? MENU : MENU.map((g) => Object.assign({}, g, { items: g.items.filter((t) => t !== 'Other Attendance') }));
+  return { me: me, menu: menu, tabs: TABS, campuses: campuses, site: { name: c.set['Dashboard Title'] || 'Jamia tul Madinah Portal', idleMinutes: Number(c.set['Idle Minutes'] || 60) || 60 }, version: schemaVersion() };
 }
 async function setMine(c, cols) {
   const keys = Object.keys(cols);

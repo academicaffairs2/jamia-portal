@@ -19,13 +19,14 @@
     "Help Center": '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
     "Alumni": '<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
     "Admissions": '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/>',
+    "Other Attendance": '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
     "Database": '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>'
   };
   /* Every page has a number, the same ones the portal has always used, so a page's own script can say go(4). */
   const NUM = { 'Campus Status': 1, 'Planner': 2, 'Settings': 3, 'Rosters': 4, 'Academic Coursework': 5, 'Behavior & Conduct': 6, 'Personal Development': 7, 'Islamic Studies': 8,
-    'Progress Reports': 9, 'Announcements': 10, 'Resource Center': 11, 'Action Center': 12, 'Roles & Users': 13, 'Gradebook': 14, 'Help Center': 15, 'Alumni': 16, 'Admissions': 17, 'Database': 18 };
+    'Progress Reports': 9, 'Announcements': 10, 'Resource Center': 11, 'Action Center': 12, 'Roles & Users': 13, 'Gradebook': 14, 'Help Center': 15, 'Alumni': 16, 'Admissions': 17, 'Database': 18, 'Other Attendance': 19 };
   /* The file under /views that holds each page. A page with no file yet shows the Under Maintenance card. */
-  const VIEW = { 1: 'status', 2: 'planner', 3: 'settings', 4: 'rosters', 10: 'announcements', 12: 'action', 5: { lib: 'programs' }, 6: { lib: 'programs' }, 7: { lib: 'programs' }, 8: ['islamic', 'attendance'], 9: { lib: 'reports' }, 11: 'resources', 13: 'roles', 15: 'help', 16: { lib: 'alumni' }, 14: 'gradebook', 18: 'database' };   // { lib }: one file draws several pages
+  const VIEW = { 1: 'status', 2: 'planner', 3: 'settings', 4: 'rosters', 10: 'announcements', 12: 'action', 5: { lib: 'programs' }, 6: { lib: 'programs' }, 7: { lib: 'programs' }, 8: ['islamic', 'attendance'], 9: { lib: 'reports' }, 11: 'resources', 13: 'roles', 15: 'help', 16: { lib: 'alumni' }, 14: 'gradebook', 18: 'database', 19: { lib: 'programs' } };   // { lib }: one file draws several pages
   const SCRIPTS = { 2: ['/vendor/rrule.min.js', '/vendor/fullcalendar.min.js', '/vendor/fullcalendar-rrule.min.js'] };   // libraries a page needs, loaded in this order before it
   const NEEDS = { 8: [14], 3: [14] };                               // Settings carries the Gradebook's set-up card, which that page's file draws                                            // Islamic Studies shows the Gradebook as one of its parts, so it brings that page's file too
   /* The Gradebook is a part of Islamic Studies for everyone who has that page; only someone without it gets the Gradebook as a page of its own. */

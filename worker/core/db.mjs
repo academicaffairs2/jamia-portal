@@ -207,6 +207,17 @@ export const MIGRATIONS = [
     `CREATE TABLE import_queue (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, opt TEXT NOT NULL DEFAULT '{}', rows TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', result TEXT NOT NULL DEFAULT '',
        queued_at TEXT NOT NULL DEFAULT '', done_at TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '')`,
     `CREATE INDEX import_queue_status ON import_queue(status, id)`
+  ] },
+  /* A student who moves campus keeps the marks taken at the old one. The month-by-month count is kept per campus of the
+     sitting, so one student can now have a line at each campus for the same kind and month. */
+  { v: 13, name: 'monthly counts for a student at more than one campus', sql: [
+    `CREATE TABLE att_roll_new (kind TEXT NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, ref TEXT NOT NULL DEFAULT '', student_id INTEGER NOT NULL, month TEXT NOT NULL, p INTEGER NOT NULL DEFAULT 0, t INTEGER NOT NULL DEFAULT 0,
+       a INTEGER NOT NULL DEFAULT 0, e INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (kind, campus, ref, student_id, month))`,
+    `INSERT INTO att_roll_new (kind, campus, ref, student_id, month, p, t, a, e) SELECT kind, campus, ref, student_id, month, p, t, a, e FROM att_roll`,
+    `DROP TABLE att_roll`,
+    `ALTER TABLE att_roll_new RENAME TO att_roll`,
+    `CREATE INDEX att_roll_campus ON att_roll(campus, month)`,
+    `CREATE INDEX att_roll_student ON att_roll(student_id, month)`
   ] }
 ];
 

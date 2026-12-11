@@ -343,6 +343,7 @@
       '<div class="row2" style="margin:0 0 .6rem;flex-wrap:wrap"><label class="hint" for="db_ik">Bringing in</label><select id="db_ik" class="form-select" style="width:auto">' + IMP.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === I.kind ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>' +
       (I.kind === 'roster' || isHist(I.kind) ? '<select id="db_ic" class="form-select" style="width:auto" aria-label="Campus of these rows"><option value="">Which campus?</option>' + camps.map(function (c) { return '<option' + (c === I.campus ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' + (I.kind === 'roster' ? '<select id="db_ip" class="form-select" style="width:auto" aria-label="Programme of this roster"><option' + (I.program === 'Jamia' ? ' selected' : '') + '>Jamia</option><option' + (I.program === 'Hifz' ? ' selected' : '') + '>Hifz</option></select>' : '') +
         (I.kind === 'pd_month' ? '<select id="db_ipk" class="form-select" style="width:auto" aria-label="Which Personal Development record"><option value="">Which record?</option>' + PD_KINDS.map(function (x) { return '<option' + (x === I.pd ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' : '') +
+        (isHist(I.kind) ? '<input id="db_ie" class="form-control" style="width:auto;min-width:16rem" aria-label="Students who are at another campus now" placeholder="At another campus now (names, optional)" value="' + esc(I.elsewhere || '') + '">' : '') +
         (I.kind === 'eval_scores' ? '<input id="db_iy" class="form-control" style="width:8rem" aria-label="Academic year of these scores" placeholder="2026-27" value="' + esc(I.year || '') + '">' : '') : '') + '</div>' +
       (I.kind === 'planner' || I.kind === 'todos' ? '<div class="row2" style="margin:0 0 .6rem"><label class="hint" for="db_io">The email these are under in the old portal</label><input id="db_io" class="form-control" style="width:auto;min-width:17rem" type="email" autocomplete="off" value="' + esc(I.owner || (window.ME && ME.email) || '') + '"></div>' : '') +
       '<p class="hint" style="margin:0 0 .5rem">' + esc(k[2]) + '</p>' +
@@ -354,7 +355,7 @@
     document.getElementById('db_it').oninput = count;
   }
   function count() { const t = document.getElementById('db_it'), n = t ? Math.max(0, cellsOf(t.value).length - 1) : 0, box = document.getElementById('db_in'); if (box) box.textContent = n ? n + (n === 1 ? ' row' : ' rows') + ' under the headings' : ''; }
-  function keepImport() { const I = S.imp, t = document.getElementById('db_it'), cmp = document.getElementById('db_ic'), pr = document.getElementById('db_ip'); if (t) I.text = t.value; if (cmp) I.campus = cmp.value; if (pr) I.program = pr.value; const ow = document.getElementById('db_io'); if (ow) I.owner = ow.value.trim(); const pk = document.getElementById('db_ipk'); if (pk) I.pd = pk.value; const yr = document.getElementById('db_iy'); if (yr) I.year = yr.value.trim(); }
+  function keepImport() { const I = S.imp, t = document.getElementById('db_it'), cmp = document.getElementById('db_ic'), pr = document.getElementById('db_ip'); if (t) I.text = t.value; if (cmp) I.campus = cmp.value; if (pr) I.program = pr.value; const ow = document.getElementById('db_io'); if (ow) I.owner = ow.value.trim(); const pk = document.getElementById('db_ipk'); if (pk) I.pd = pk.value; const yr = document.getElementById('db_iy'); if (yr) I.year = yr.value.trim(); const el = document.getElementById('db_ie'); if (el) I.elsewhere = el.value.trim(); }
   function runImport(check, btn) {
     keepImport(); const I = S.imp, cells = cellsOf(I.text);
     if (cells.length < 2) { toast('Paste the rows first, with their headings on the first line.', true); return; }
@@ -365,7 +366,7 @@
       btn.disabled = true; const all = { add: 0, update: 0, skipped: [], notes: [], accounts: 0, noId: 0 }, size = isHist(I.kind) ? 3000 : 300; let at = 0;
       (function next() {
         if (at >= rows.length) return done(all);
-        api('importOld', I.kind, rows.slice(at, at + size), { campus: I.campus, program: I.program, owner: I.owner || '', kind: I.pd || '', year: I.year || '', check: check }).then(function (r) {
+        api('importOld', I.kind, rows.slice(at, at + size), { campus: I.campus, program: I.program, owner: I.owner || '', kind: I.pd || '', year: I.year || '', elsewhere: isHist(I.kind) ? (I.elsewhere || '') : '', check: check }).then(function (r) {
           all.add += r.add || 0; all.update += r.update || 0; all.accounts += r.accounts || 0; all.noId += r.noId || 0;
           (r.skipped || []).forEach(function (x) { all.skipped.push({ line: x.line + at, why: x.why }); }); (r.notes || []).forEach(function (x) { all.notes.push({ line: x.line + at, why: x.why }); });
           at += size; next();

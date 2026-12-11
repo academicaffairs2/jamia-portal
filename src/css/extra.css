@@ -69,3 +69,8 @@
   .pr-seg { display:grid; grid-template-columns:repeat(4,1fr); width:100%; } .pr-seg button { padding:.6rem .2rem; min-height:44px; }
   .pr-c { min-width:66px; }
 }
+
+.xa-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(13rem, 1fr)); gap:.6rem .8rem; }
+.xa-grid label { font-size:.8rem; color:var(--mute); display:flex; flex-direction:column; gap:.2rem; }
+.xa-checks { display:flex; flex-wrap:wrap; gap:.4rem 1.1rem; align-items:center; margin-top:.7rem; font-size:.88rem; }
+.xa-checks label { display:flex; align-items:center; gap:.35rem; }

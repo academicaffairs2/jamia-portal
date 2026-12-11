@@ -12,7 +12,7 @@ import { fail, lower } from './util.mjs';
 
 export const TABS = ['Action Center', 'Planner', 'Campus Status', 'Rosters', 'Islamic Studies', 'Academic Coursework',
   'Personal Development', 'Behavior & Conduct', 'Announcements', 'Progress Reports', 'Resource Center',
-  'Roles & Users', 'Settings', 'Admissions', 'Alumni', 'Gradebook', 'Help Center'];
+  'Roles & Users', 'Settings', 'Admissions', 'Alumni', 'Gradebook', 'Help Center', 'Other Attendance'];
 export const SCOPES = ['all', 'campus', 'own'];
 export const PROGRAMS = ['Jamia', 'Hifz'];
 /** What a role may see or do INSIDE a page it already has access to. */
@@ -66,7 +66,7 @@ export const ROLE_SEED = (() => {
 export function defaultAccess(level) {
   const m = {}, set = (list, v) => { list.forEach((t) => { if (TABS.indexOf(t) > -1) m[t] = v; }); };
   TABS.forEach((t) => { m[t] = 'none'; });
-  const programs = ['Islamic Studies', 'Academic Coursework', 'Personal Development', 'Behavior & Conduct'];
+  const programs = ['Islamic Studies', 'Academic Coursework', 'Personal Development', 'Behavior & Conduct', 'Other Attendance'];
   const everything = ['Campus Status', 'Rosters', 'Announcements', 'Progress Reports', 'Resource Center', 'Admissions', 'Alumni', 'Gradebook', 'Help Center'].concat(programs);
   set(['Action Center', 'Planner'], 'edit');                                   // everyone: their own planner and inbox
   set(['Settings', 'Announcements', 'Resource Center', 'Help Center'], 'view');
@@ -76,17 +76,17 @@ export function defaultAccess(level) {
   if (level === 4) { set(everything, 'edit'); set(['Roles & Users'], 'none'); return m; }                              // Principal: their own campus, in full
   if (level === 5) {                                                           // Teacher: owns Islamic Studies, watches the other three
     set(['Islamic Studies', 'Announcements', 'Progress Reports', 'Gradebook', 'Resource Center', 'Help Center'], 'edit');
-    set(['Academic Coursework', 'Personal Development', 'Behavior & Conduct', 'Rosters'], 'view');
+    set(['Academic Coursework', 'Personal Development', 'Behavior & Conduct', 'Other Attendance', 'Rosters'], 'view');
     return m;
   }
   if (level === 6) {                                                           // Staff: owns the other three, watches Islamic Studies
-    set(['Academic Coursework', 'Personal Development', 'Behavior & Conduct', 'Announcements'], 'edit');
+    set(['Academic Coursework', 'Personal Development', 'Behavior & Conduct', 'Other Attendance', 'Announcements'], 'edit');
     set(['Islamic Studies', 'Rosters', 'Progress Reports', 'Gradebook', 'Resource Center', 'Help Center'], 'view');
     return m;
   }
   if (level === 7) {                                                           // Tutor: owns coursework, watches the rest, no reports
     set(['Academic Coursework', 'Announcements'], 'edit');
-    set(['Islamic Studies', 'Personal Development', 'Behavior & Conduct', 'Rosters', 'Resource Center', 'Help Center'], 'view');
+    set(['Islamic Studies', 'Personal Development', 'Behavior & Conduct', 'Other Attendance', 'Rosters', 'Resource Center', 'Help Center'], 'view');
     set(['Progress Reports', 'Gradebook'], 'none');
     return m;
   }
@@ -210,7 +210,7 @@ export function profile(o) {
   FEATURE_KEYS.forEach((k) => { features[k] = false; });
   const readOnly = effective.length > 0 && effective.every((r) => r.readOnly);
   effective.forEach((r) => {
-    const row = rd.access[r.role.toLowerCase()] || defaultAccess(r.level);
+    const row = Object.assign({}, defaultAccess(r.level), rd.access[r.role.toLowerCase()] || {});   // a page added after a role's grid was saved keeps its standard until the grid is saved again
     TABS.forEach((t) => {
       let v = row[t] || 'none';
       if (r.readOnly && v === 'edit') v = 'view';                                // a read-only role never edits, whatever the grid says
