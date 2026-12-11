@@ -235,6 +235,10 @@ export const MIGRATIONS = [
     `CREATE TABLE parent_news (id INTEGER PRIMARY KEY, campus TEXT NOT NULL DEFAULT 'ALL', grades TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', until TEXT NOT NULL DEFAULT '',
        posted TEXT NOT NULL, updated TEXT NOT NULL DEFAULT '', by_id INTEGER NOT NULL DEFAULT 0, by_name TEXT NOT NULL DEFAULT '')`,
     `CREATE INDEX parent_news_campus ON parent_news(campus)`
+  ] },
+  { v: 17, name: 'students who take attendance', sql: [
+    `CREATE TABLE att_helpers (student_id INTEGER NOT NULL, prog TEXT NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, kinds TEXT NOT NULL DEFAULT '', by_name TEXT NOT NULL DEFAULT '', at TEXT NOT NULL DEFAULT '', PRIMARY KEY (student_id, prog))`,
+    `ALTER TABLE pg_days ADD COLUMN by_helper INTEGER NOT NULL DEFAULT 0`
   ] }
 ];
 
@@ -301,6 +305,7 @@ export const TABLE_NOTES = {
   res_folders: { about: 'Resource Center: the folders. parent_id 0 is the top.' },
   res_items: { about: 'Resource Center: each file or link, and who added it. The bytes of a file are in res_parts.' },
   res_parts: { about: 'Resource Center: the bytes of each file, in parts. Sealed: it is read only through the Resource Center.', guard: 'secret' },
+  att_helpers: { about: 'Programs: students a Principal has allowed to take attendance for a program at their own campus (kinds: the kinds allowed, empty for all).' },
   parent_news: { about: 'Parent Portal: announcements the Principal and above post for parents, for a campus (or all) and, if chosen, some years only.' },
   guardians: { about: 'Parent Portal: which parent account is linked to which student. A student has one, or two when the family needs it.' },
   report_releases: { about: 'Reports: report cards released to students and parents, kept as they stood on the day of release.' },
@@ -326,7 +331,7 @@ export const TABLE_PLACE = {
   gb_terms: ['Gradebook', 'Semesters'], gb_types: ['Gradebook', 'Grade Types'], gb_weights: ['Gradebook', 'A Subject\'s Own Percentages'], gb_log: ['Gradebook', 'Changes Made'], gb_history: ['Gradebook', 'Week By Week Trend'],
   pg_marks: ['Programs', 'Attendance Marks'], pg_days: ['Programs', 'Attendance Sittings'], evaluations: ['Programs', 'Monthly Evaluations'], conduct: ['Programs', 'Conduct Scores'],
   pg_changes: ['Programs', 'Attendance Changes Made'], conduct_changes: ['Programs', 'Conduct Changes Made'],
-  tier_adjust: ['Reports And Year End', 'Tier Adjustments'], year_records: ['Reports And Year End', 'Results Of Past Years'], report_archive: ['Reports And Year End', 'Saved Reports'], report_releases: ['Reports And Year End', 'Released Report Cards'], guardians: ['People', 'Parent Accounts'], parent_news: ['Planner And Notices', 'Announcements For Parents'], report_comments: ['Reports And Year End', 'Report Card Comments'],
+  tier_adjust: ['Reports And Year End', 'Tier Adjustments'], year_records: ['Reports And Year End', 'Results Of Past Years'], report_archive: ['Reports And Year End', 'Saved Reports'], report_releases: ['Reports And Year End', 'Released Report Cards'], guardians: ['People', 'Parent Accounts'], parent_news: ['Planner And Notices', 'Announcements For Parents'], att_helpers: ['Programs', 'Students Who Take Attendance'], report_comments: ['Reports And Year End', 'Report Card Comments'],
   year_roster_before: ['Reports And Year End', 'Rosters Before Each Close'], year_close: ['Reports And Year End', 'Year Closes'], att_roll: ['Reports And Year End', 'Attendance Counted By Month'],
   events: ['Planner And Notices', 'Planner Entries'], todos: ['Planner And Notices', 'To-Do Lists'], categories: ['Planner And Notices', 'Planner Categories'], announcements: ['Planner And Notices', 'Announcements'],
   requests: ['Planner And Notices', 'Action Center Requests'], todo_archive: ['Planner And Notices', 'Cleared To-Dos'], notice_read: ['Planner And Notices', 'Dismissed Notices'], missed_log: ['Planner And Notices', 'Old Missed Attendance'],

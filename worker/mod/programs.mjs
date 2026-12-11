@@ -12,6 +12,9 @@
  *   - Each kind is EXPECTED on its own days (Monday to Thursday, Friday, the last day of the month ...). A holiday or an
  *     excused day for that programme means nothing is expected. Attendance can still be taken on any day.
  *   - A student sees his own marks and nothing else.
+ *   - A STUDENT HELPER is a student the Principal (or above) has allowed to take one program's attendance, for all of its kinds
+ *     or only some (att_helpers). He takes it at his own campus, for today only, and cannot change a sitting staff have taken.
+ *     Everything else about him stays a student's: he sees his own marks, and no month, summary or list of changes.
  */
 import { fail, clean, isDay, dayIn, addDays } from '../core/util.mjs';
 import { register, saveSettings } from '../core/api.mjs';
@@ -100,6 +103,23 @@ export async function reach(c, tab, jamiaOnly) {
   const me = await whoIs(c), mine = myCampuses(me), all = await progCampuses(c, jamiaOnly);
   return { me: me, campuses: all.filter((x) => !mine.length || mine.indexOf(x) > -1), canEdit: can(me, tab) === 'edit', own: !me.isOwner || me.previewing ? me.rowScope === 'own' : false };
 }
+/** The student helper's grant for this programme, or null. -> { sid, campus, kinds: [] (empty: every kind) } */
+async function helperOf(c, me, p) {
+  if (me.rowScope !== 'own' || (me.isOwner && !me.previewing)) return null;
+  const s = await selfStudent(c, me); if (!s) return null;
+  const g = await c.db.one('SELECT kinds FROM att_helpers WHERE student_id = ?1 AND prog = ?2 AND campus = ?3', s.id, p, s.campus);
+  return g ? { sid: s.id, name: s.name, campus: s.campus, kinds: g.kinds ? g.kinds.split('|') : [] } : null;
+}
+const helperMay = (hp, kind) => !hp.kinds.length || hp.kinds.indexOf(String(kind || '')) > -1;
+/** For the day view, the form and saving: a member of staff on his campuses, or a helper at his own campus for his kinds, today. */
+async function takerOf(c, p, P, campus, kind) {
+  const r = await reach(c, P.tab, P.jamiaOnly);
+  if (!r.own) return { r: r, campus: needCampus(r, campus), helper: null };
+  const hp = await helperOf(c, r.me, p); if (!hp) fail('The attendance form is for staff.', 403);
+  if (String(campus || '').toLowerCase() !== hp.campus.toLowerCase()) fail('You take attendance at ' + hp.campus + ' only.', 403);
+  if (kind !== undefined && !helperMay(hp, kind)) fail('You have not been given that attendance to take. Ask your Principal.', 403);
+  return { r: r, campus: hp.campus, helper: hp };
+}
 function needCampus(r, campus) {
   campus = String(campus || ''); requireCampus(r.me, campus);
   if (r.campuses.indexOf(campus) < 0) fail('That campus is not on your list.', 403);
@@ -121,21 +141,23 @@ const logOut = (d) => (d ? { id: d.id, by: d.taken_by, at: d.taken_at, updatedBy
 async function prgHome(c, p) {
   const P = prog(p, c), r = await reach(c, P.tab, P.jamiaOnly), tzs = await campusTz(c), today = {};
   r.campuses.forEach((k) => { today[k] = dayIn(tzs[k] || 'America/Chicago', c.now); });
-  return { prog: p, canEdit: r.canEdit && !r.own, ownOnly: r.own, campuses: r.own ? [] : r.campuses, today: today,
-    types: P.types.map((t) => ({ key: t.key, label: t.label, duty: !!t.duty, campuses: t.campuses || [], sessions: t.sessions ? t.sessions.map((s) => s[0]) : null })), custom: !!P.custom, canSetUp: !!P.custom && isDev(r.me) };
+  const hp = r.own ? await helperOf(c, r.me, p) : null, kinds = hp ? P.types.filter((t) => helperMay(hp, t.key)) : P.types;
+  if (hp) today[hp.campus] = dayIn(tzs[hp.campus] || 'America/Chicago', c.now);
+  return { prog: p, canEdit: (r.canEdit && !r.own) || !!hp, ownOnly: r.own && !hp, helper: !!hp, campuses: hp ? [hp.campus] : r.own ? [] : r.campuses, today: today,
+    types: kinds.map((t) => ({ key: t.key, label: t.label, duty: !!t.duty, campuses: t.campuses || [], sessions: t.sessions ? t.sessions.map((s) => s[0]) : null })), custom: !!P.custom, canSetUp: !!P.custom && isDev(r.me),
+    canHelpers: !r.own && r.canEdit && (r.me.isOwner && !r.me.previewing ? true : (r.me.level || 99) <= 4) };
 }
 /** Every sitting of one campus and day: is it expected, is it in. */
 async function prgDay(c, p, campus, dateKey) {
-  const P = prog(p, c, campus), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('That page is for staff.', 403);
-  campus = needCampus(r, campus);
-  const here = await hereDay(c, campus), day = isDay(dateKey) ? String(dateKey) : here, line = offLine(await daysOff(c), day, campus, P.off);
+  const P = prog(p, c, campus), t = await takerOf(c, p, P, campus), r = t.r, hp = t.helper; campus = t.campus;
+  const here = await hereDay(c, campus), day = hp ? here : isDay(dateKey) ? String(dateKey) : here, line = offLine(await daysOff(c), day, campus, P.off);
   const got = {}; (await c.db.all('SELECT * FROM pg_days WHERE prog = ?1 AND campus = ?2 AND day = ?3', p, campus, day)).forEach((d) => { got[d.kind + '|' + d.session] = d; });
-  const slots = slotsOf(P, c.set).map((s) => {
+  const slots = slotsOf(P, c.set).filter((s) => !hp || helperMay(hp, s.kind)).map((s) => {
     const d = got[s.kind + '|' + s.session] || null, due = !line && dueOn(s, day);
     return { kind: s.kind, session: s.session, label: s.label, type: s.type, duty: s.duty, due: due, taken: logOut(d),
       state: d ? 'done' : !due ? 'off' : day < here ? 'missing' : day === here ? 'waiting' : 'later' };
   });
-  return { prog: p, campus: campus, day: day, today: here, off: line ? { note: line.note, kind: line.kind } : null, slots: slots, canEdit: r.canEdit && day <= here };
+  return { prog: p, campus: campus, day: day, today: here, off: line ? { note: line.note, kind: line.kind } : null, slots: slots, canEdit: (r.canEdit && !r.own && day <= here) || !!hp, helper: !!hp };
 }
 async function sitting(c, p, campus, kind, session, day) {
   return c.db.one('SELECT * FROM pg_days WHERE prog = ?1 AND campus = ?2 AND kind = ?3 AND session = ?4 AND day = ?5', p, campus, kind, session, day);
@@ -147,30 +169,32 @@ function slotFor(P, kind, session, set) {
 }
 /** The form for one sitting: the roster in order, with any marks already saved. */
 async function prgOpen(c, p, campus, kind, session, dateKey) {
-  const P = prog(p, c, campus), r = await reach(c, P.tab, P.jamiaOnly); if (r.own) fail('The attendance form is for staff.', 403);
-  campus = needCampus(r, campus);
-  const slot = slotFor(P, kind, session, c.set), here = await hereDay(c, campus), day = isDay(dateKey) ? String(dateKey) : here;
+  const P = prog(p, c, campus), t = await takerOf(c, p, P, campus, kind), r = t.r, hp = t.helper; campus = t.campus;
+  const slot = slotFor(P, kind, session, c.set), here = await hereDay(c, campus), day = hp ? here : isDay(dateKey) ? String(dateKey) : here;
   const d = await sitting(c, p, campus, slot.kind, slot.session, day), got = {};
   if (d) (await c.db.all('SELECT student_id, status, note FROM pg_marks WHERE day_id = ?1', d.id)).forEach((x) => { got[x.student_id] = x; });
   const all = whoOf(slot.who, await campusStudents(c, campus, P.jamiaOnly)), line = offLine(await daysOff(c), day, campus, P.off);
   return { prog: p, campus: campus, kind: slot.kind, session: slot.session, label: slot.label, duty: slot.duty, day: day, today: here, due: !line && dueOn(slot, day), off: line ? { note: line.note, kind: line.kind } : null,
     students: all.filter((s) => s.active || got[s.id]).map((s) => { const x = got[s.id]; return { id: s.id, name: s.name, group: s.group, active: !!s.active, status: x ? WORD[x.status] : '', time: x && x.status === 'T' ? x.note : '', reason: x && x.status !== 'T' ? x.note : '' }; }),
-    taken: logOut(d), canEdit: r.canEdit && day <= here, future: day > here };
+    taken: logOut(d), canEdit: hp ? !(d && !d.by_helper) : (r.canEdit && !r.own && day <= here), future: day > here, helper: !!hp,
+    locked: !!(hp && d && !d.by_helper) };
 }
 /** Work other pages add to: what follows a saved sitting. Each: async (c, progKey, campus, day, kind) => ... */
 export const programSaved = [];
 /** x: { kind, session, day, records: [{ id, status, time, reason }] }. A whole-roster kind needs a mark for every active student; a duty kind takes only those picked. */
 async function prgSave(c, p, campus, x) {
-  const P = prog(p, c, campus), r = await reach(c, P.tab, P.jamiaOnly), me = r.me; x = x || {};
-  if (r.own) fail('The attendance form is for staff.', 403);
-  campus = needCampus(r, campus);
+  x = x || {};
+  const P = prog(p, c, campus), t = await takerOf(c, p, P, campus, x.kind), r = t.r, me = r.me, hp = t.helper; campus = t.campus;
+  if (!hp && !r.canEdit) fail('You can only view ' + P.tab + ', not change it.', 403);
   const slot = slotFor(P, x.kind, x.session, c.set), here = await hereDay(c, campus), day = String(x.day || '');
   if (!isDay(day)) fail('Choose the day.');
   if (day > here) fail('That day has not come yet.');
+  if (hp && day !== here) fail('Attendance can only be taken for today. Ask your Principal to change an earlier day.');
   if (!Array.isArray(x.records) || !x.records.length) fail(slot.duty ? 'Choose who was on it, and give each a mark.' : 'No students were sent.');
   if (x.records.length > 600) fail('That is too many students for one form.');
   const all = whoOf(slot.who, await campusStudents(c, campus, P.jamiaOnly)), byId = {}; all.forEach((s) => { byId[s.id] = s; });
   const d = await sitting(c, p, campus, slot.kind, slot.session, day), cur = {};
+  if (hp && d && !d.by_helper) fail('This was already taken by ' + d.taken_by + '. Ask your Principal if something needs changing.');
   if (d) (await c.db.all('SELECT student_id, status, note FROM pg_marks WHERE day_id = ?1', d.id)).forEach((m) => { cur[m.student_id] = m; });
   const seen = {}, rows = [], counts = { Present: 0, Tardy: 0, Absent: 0, Excused: 0 }, changes = [];
   x.records.forEach((m) => {
@@ -185,12 +209,12 @@ async function prgSave(c, p, campus, x) {
   });
   if (!slot.duty) { const left = all.filter((s) => s.active && !seen[s.id]); if (left.length) fail('Choose a mark for ' + left[0].name + (left.length > 1 ? ' and ' + (left.length - 1) + ' more' : '') + '.'); }
   else Object.keys(cur).forEach((id) => { if (!seen[id] && byId[id]) changes.push({ id: Number(id), name: byId[id].name, from: describe(cur[id].status, cur[id].note), to: 'Taken off' }); });
-  const at = stamp(c), who = me.name || me.email, js = JSON.stringify(rows), key = [p, campus, slot.kind, slot.session, day];
+  const at = stamp(c), who = (me.name || me.email) + (hp ? ' (student)' : ''), js = JSON.stringify(rows), key = [p, campus, slot.kind, slot.session, day];
   const ID = '(SELECT id FROM pg_days WHERE prog = ?2 AND campus = ?3 AND kind = ?4 AND session = ?5 AND day = ?6)';
   const st = [
-    c.db.st(`INSERT INTO pg_days (prog, campus, kind, session, day, taken_by, taken_at, present, tardy, absent, excused, total) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
-      ON CONFLICT(prog, campus, kind, session, day) DO UPDATE SET updated_by = excluded.taken_by, updated_at = excluded.taken_at, present = excluded.present, tardy = excluded.tardy, absent = excluded.absent, excused = excluded.excused, total = excluded.total`,
-      key.concat([who, at, counts.Present, counts.Tardy, counts.Absent, counts.Excused, rows.length])),
+    c.db.st(`INSERT INTO pg_days (prog, campus, kind, session, day, taken_by, taken_at, present, tardy, absent, excused, total, by_helper) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+      ON CONFLICT(prog, campus, kind, session, day) DO UPDATE SET updated_by = excluded.taken_by, updated_at = excluded.taken_at, present = excluded.present, tardy = excluded.tardy, absent = excluded.absent, excused = excluded.excused, total = excluded.total, by_helper = excluded.by_helper`,
+      key.concat([who, at, counts.Present, counts.Tardy, counts.Absent, counts.Excused, rows.length, hp ? 1 : 0])),
     c.db.st(`INSERT INTO pg_marks (day_id, student_id, status, note) SELECT ${ID}, value->>'id', value->>'s', value->>'n' FROM json_each(?1) WHERE true
       ON CONFLICT(day_id, student_id) DO UPDATE SET status = excluded.status, note = excluded.note`, [js].concat(key)),
     c.db.st(`DELETE FROM pg_marks WHERE day_id = ${ID} AND student_id NOT IN (SELECT value->>'id' FROM json_each(?1))`, [js].concat(key))
@@ -307,6 +331,31 @@ async function xaKindsSave(c, list) {
   return { ok: true, kinds: out.length };
 }
 
+/* ---- students who take attendance: the Principal and above choose them ---- */
+async function helperBoss(c, p, campus) {
+  const P = prog(p, c, campus), r = await reach(c, P.tab, P.jamiaOnly), boss = r.me.isOwner && !r.me.previewing;
+  if (r.own || !r.canEdit || (!boss && (r.me.level || 99) > 4)) fail('Students who take attendance are chosen by the Principal and above.', 403);
+  return { P: P, campus: needCampus(r, campus), me: r.me };
+}
+/** The campus's students, each with the kinds of this programme he may take (null: none). */
+async function atHelpers(c, p, campus) {
+  const b = await helperBoss(c, p, campus), got = {};
+  (await c.db.all('SELECT student_id, kinds, by_name, at FROM att_helpers WHERE prog = ?1 AND campus = ?2', p, b.campus)).forEach((g) => { got[g.student_id] = g; });
+  const kinds = b.P.types.filter((t) => !(t.campuses || []).length || t.campuses.some((x) => x.toLowerCase() === b.campus.toLowerCase())).map((t) => ({ key: t.key, label: t.label }));
+  return { campus: b.campus, kinds: kinds, students: (await campusStudents(c, b.campus, b.P.jamiaOnly)).filter((s) => s.active).map((s) => { const g = got[s.id]; return { id: s.id, name: s.name, group: s.group, on: !!g, kinds: g && g.kinds ? g.kinds.split('|') : [], by: g ? g.by_name : '', at: g ? g.at : '' }; }) };
+}
+/** on false takes the permission away; kinds empty means every kind of the programme. */
+async function atHelperSave(c, p, campus, studentId, on, kinds) {
+  const b = await helperBoss(c, p, campus), s = await c.db.one(`SELECT id, name, campus FROM students WHERE id = ?1 AND status = 'enrolled' AND active = 1`, Number(studentId) || 0);
+  if (!s || s.campus.toLowerCase() !== b.campus.toLowerCase()) fail('That student is not on the ' + b.campus + ' roster.');
+  if (!on) { await c.db.run('DELETE FROM att_helpers WHERE student_id = ?1 AND prog = ?2', s.id, p); return { ok: true, on: false }; }
+  const known = b.P.types.map((t) => t.key), list = Array.from(new Set((Array.isArray(kinds) ? kinds : []).map(String))).filter((k) => known.indexOf(k) > -1);
+  await c.db.run(`INSERT INTO att_helpers (student_id, prog, campus, kinds, by_name, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(student_id, prog) DO UPDATE SET campus = excluded.campus, kinds = excluded.kinds, by_name = excluded.by_name, at = excluded.at`,
+    s.id, p, s.campus, list.length === known.length ? '' : list.join('|'), b.me.name || b.me.email, stamp(c));
+  const pw = await c.db.one('SELECT 1 AS x FROM students st JOIN users u ON u.id = st.user_id JOIN creds cr ON cr.user_id = u.id WHERE st.id = ?1 AND u.active = 1', s.id);
+  return { ok: true, on: true, noPassword: !pw };
+}
+
 /** The page a programme belongs to decides who may call. */
 const rule = (need) => (p) => [prog(p).tab, need];
 register({
@@ -317,7 +366,9 @@ register({
   prgSummary: { rule: rule('view'), run: prgSummary },
   prgLog: { rule: rule('view'), run: prgLog },
   prgMine: { rule: rule('view'), run: prgMine },
-  prgSave: { rule: rule('edit'), run: prgSave },
+  prgSave: { rule: rule('view'), write: true, run: prgSave },          // a student helper has the page to view only: prgSave checks the rest itself
+  atHelpers: { rule: rule('edit'), run: atHelpers },
+  atHelperSave: { rule: rule('edit'), run: atHelperSave },
   xaKinds: { rule: 'dev', run: xaKinds },
   xaKindsSave: { rule: 'dev', write: true, run: xaKindsSave }
 });

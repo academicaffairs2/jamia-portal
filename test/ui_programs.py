@@ -23,7 +23,7 @@ async def main():
         await pg.click('#b5'); await pg.wait_for_selector('#pg5 .pr-row')
         ok('Academic Coursework opens on the day\'s form, with the campuses to pick from', await pg.locator('#pg5 .chipb').count() == 4 and await pg.locator('#pg5 .pr-row').count() == 4)
         ok('students are listed Jamia by year, then Hifz', [x.strip() for x in await pg.locator('#pg5 .pg-grp').all_inner_texts()] == ['1st Year', '2nd Year', 'Hifz'], await pg.locator('#pg5 .pg-grp').all_inner_texts())
-        ok('the five parts are there', [x.strip() for x in await pg.locator('#pg5 .pg-sub').all_inner_texts()] == ['Attendance', 'Evaluations', 'Month', 'Summary', 'Changes'])
+        ok('the five parts are there, and Student Helpers for those who choose them', [x.strip() for x in await pg.locator('#pg5 .pg-sub').all_inner_texts()] == ['Attendance', 'Evaluations', 'Month', 'Summary', 'Changes', 'Student Helpers'])
         ok('Save waits for every student', await pg.is_disabled('#pg5 [data-pg="save"]'))
         await pg.click('#pg5 [data-pg="allp"]')
         row = lambda n: pg.locator('#pg5 .pr-row:has-text("%s")' % n)

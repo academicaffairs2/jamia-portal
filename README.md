@@ -218,3 +218,14 @@ Nothing live, no other student, no rosters, reports or programs. Schema v15. Che
   campus (every campus only for a role over all of them), all years or some, optionally until a date. Parents see those
   that reach one of their children; new ones carry a circle until opened; a changed one is new again. A Principal also sees,
   to read only, what was posted to every campus. Separate from the school's Announcements page (staff and students).
+
+## Students who take attendance (11 December, evening)
+
+The Principal and above tick students on a program's **Student Helpers** tab (Academic Coursework, Personal Development,
+Other Attendance), for every kind of it or only some. Such a student signs in with his own account and finds **Take
+Attendance** and **My Records** on that page. He takes attendance at his own campus, for today only, for the kinds ticked;
+he cannot change a sitting staff took (staff can change his); his saves are signed "<name> (student)" and every change is
+kept. He gets no month, summary, list of changes or helper list. Behavior & Conduct scores and class-period attendance stay
+with staff. The permission ends when he is unticked or leaves the roster (moving campus also ends it). Table `att_helpers`,
+column `pg_days.by_helper`, schema v17; `helperOf`, `takerOf`, `atHelpers`, `atHelperSave` in `worker/mod/programs.mjs`.
+`prgSave` is registered with the view rule and checks staff's edit right itself. Checks: `test/api_helpers.mjs`, `test/ui_helpers.py`.

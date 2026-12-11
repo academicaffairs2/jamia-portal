@@ -2,6 +2,8 @@
      Staff: pick a campus, then take attendance / score conduct / write evaluations, and look back at a month.
      A student: his own records. The four-mark attendance form and the month table use the pr- styles in css/extra.css. -->
 <style>
+  .pr-row.hp-row { display:flex; flex-wrap:wrap; gap:.4rem 1rem; } .hp-row .nm { flex:1 1 200px; } .hp-on { display:flex; gap:.35rem; align-items:center; font-size:.88rem; font-weight:600; white-space:nowrap; }
+  .hp-kinds { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:.25rem .9rem; font-size:.84rem; padding-left:.2rem; } .hp-kinds label { display:flex; gap:.3rem; align-items:center; white-space:nowrap; }
   .pg-chips { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:.9rem; }
   .chipb { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:12px; padding:.5rem 1.05rem; font-weight:700; font-family:Newsreader,Georgia,serif; font-size:1.02rem; cursor:pointer; }
   .chipb.on { background:var(--accent); border-color:var(--accent); color:#fff; } [data-bs-theme=dark] .chipb.on { color:#06201d; }
@@ -101,6 +103,7 @@
         S.H = d;
         if (d.ownOnly) { S.pg.querySelector('[data-pg-title]').textContent = 'My Records'; S.pg.querySelector('[data-pg-lead]').textContent = cfg.mineLead; S.pg.querySelector('[data-pg-chips]').hidden = S.pg.querySelector('[data-pg-subs]').hidden = true; return mine(''); }
         if (!S.campus || d.campuses.indexOf(S.campus) < 0) S.campus = d.campuses[0] || '';
+        if (d.helper) { S.pg.querySelector('[data-pg-lead]').textContent = 'Your Principal has asked you to take ' + (d.types.length === 1 ? d.types[0].label : 'these') + ' at ' + d.campuses[0] + '. You can take today\'s attendance, and change it today if you made a mistake. Every change is kept with your name.'; if (['take', 'mine'].indexOf(S.tab) < 0) S.tab = 'take'; }
         S.day = today(); frame(); show();
       }).catch(oops);
     }
@@ -108,13 +111,16 @@
       var d = S.H, chips = S.pg.querySelector('[data-pg-chips]');
       chips.hidden = d.campuses.length < 2;
       chips.innerHTML = d.campuses.map(function (c) { return '<button type="button" class="chipb' + (c === S.campus ? ' on' : '') + '" data-pg-campus="' + h(c) + '">' + h(c) + '</button>'; }).join('');
-      S.pg.querySelector('[data-pg-subs]').innerHTML = cfg.tabs.concat(d.canSetUp ? [['setup', 'Set Up']] : []).map(function (t) { return '<button type="button" class="pg-sub' + (S.tab === t[0] ? ' on' : '') + '" data-pg-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('');
+      var tabs = d.helper ? [['take', 'Take Attendance'], ['mine', 'My Records']] : cfg.tabs.concat(d.canHelpers ? [['helpers', 'Student Helpers']] : [], d.canSetUp ? [['setup', 'Set Up']] : []);
+      S.pg.querySelector('[data-pg-subs]').innerHTML = tabs.map(function (t) { return '<button type="button" class="pg-sub' + (S.tab === t[0] ? ' on' : '') + '" data-pg-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('');
     }
     function show() {
       frame(); S.dirty = false;
       if (!S.campus) { $b().innerHTML = '<div class="pr-card pr-empty">No campus with a roster is on your list yet. ' + ESC + '</div>'; return; }
       $b().innerHTML = skel;
       if (S.tab === 'setup') return xaLoad();
+      if (S.tab === 'helpers') return hpLoad();
+      if (S.tab === 'mine') return mine('');
       if (S.H.custom && !S.H.types.length) { $b().innerHTML = '<div class="pr-card pr-empty">No attendance has been added here yet.' + (S.H.canSetUp ? ' Add the first kind under Set Up.<div class="mt-2"><button type="button" class="btn btn-dark btn-sm" data-pg-tab="setup">Set Up</button></div>' : '') + '</div>'; return; }
       if (S.tab === 'take') return att ? loadDay() : cdLoad();
       if (S.tab === 'month') return att ? loadMonth() : cdMonth();
@@ -122,7 +128,7 @@
       if (S.tab === 'eval') return evLoad();
       if (S.tab === 'log') return loadLog();
     }
-    var dayBar = function (day, max, pre) { return '<div class="pr-top" style="margin-bottom:.7rem"><div class="day"><button type="button" class="btn btn-outline-dark btn-sm" data-pg="' + pre + 'prev" aria-label="The day before">&lsaquo;</button>' +
+    var dayBar = function (day, max, pre) { if (S.H && S.H.helper) return '<div class="pr-top" style="margin-bottom:.7rem"><div class="day"><b>Today</b></div>'; return '<div class="pr-top" style="margin-bottom:.7rem"><div class="day"><button type="button" class="btn btn-outline-dark btn-sm" data-pg="' + pre + 'prev" aria-label="The day before">&lsaquo;</button>' +
       '<input type="date" class="form-control" data-pg-date value="' + h(day) + '" max="' + h(max) + '" aria-label="Day">' +
       '<button type="button" class="btn btn-outline-dark btn-sm" data-pg="' + pre + 'next" aria-label="The day after"' + (day >= max ? ' disabled' : '') + '>&rsaquo;</button>' +
       (day !== max ? '<button type="button" class="btn btn-outline-dark btn-sm" data-pg="' + pre + 'today">Today</button>' : '') + '</div>'; };
@@ -179,6 +185,7 @@
         (!f.off && !f.due && !f.taken ? '<div class="pr-note">' + h(f.label) + ' is not expected on ' + h(fmtDay(f.day)) + '. It can still be taken.</div>' : '') +
         (f.duty ? '<div class="pr-note ok">This is a rota. Give a mark only to the students who were on it, and leave the rest untouched.</div>' : '') +
         (f.taken ? '<div class="pr-note ok">Taken by ' + h(f.taken.by) + ', ' + h(when(f.taken.at)) + (f.taken.updatedBy ? '. Changed by ' + h(f.taken.updatedBy) + ', ' + h(when(f.taken.updatedAt)) : '') + '.' + (f.canEdit ? ' Saving again replaces it and keeps a record of what changed.' : '') + '</div>' : '') +
+        (f.locked ? '<div class="pr-note">Staff have already taken this one, so it cannot be changed here. Ask your Principal if something is wrong.</div>' : '') +
         (!f.canEdit && !f.future && !S.H.canEdit ? '<div class="pr-note">Your role can look at attendance but not take it.</div>' : '');
       $b().innerHTML = top + '<div class="pr-card"><h5>' + h(fmtDay(f.day, true)) + '</h5>' + dayBar(f.day, f.today, 'f') +
         (f.canEdit && f.students.length && !f.duty ? '<button type="button" class="btn btn-outline-dark btn-sm ms-auto" data-pg="allp">Mark All Present</button>' : '') + '</div>' + notes +
@@ -426,6 +433,28 @@
     }
 
 
+    /* ============================================================ STUDENT HELPERS (the Principal and above) */
+    function hpLoad() { var seq = ++S.seq; call('atHelpers', key, S.campus).then(function (d) { if (seq !== S.seq) return; S.P = d; hpDraw(); }).catch(function (e) { if (seq === S.seq) oops(e); }); }
+    function hpRow(s) {
+      var many = S.P.kinds.length > 1, all = !s.kinds.length;
+      return '<div class="pr-row hp-row" data-hp="' + s.id + '"><div class="nm">' + h(s.name) + (s.on ? '<div class="small mute">Allowed by ' + h(s.by) + ', ' + h(when(s.at)) + '</div>' : '') + '</div>' +
+        '<label class="hp-on"><input type="checkbox" data-hp-on' + (s.on ? ' checked' : '') + '> Takes attendance</label>' +
+        (many && s.on ? '<div class="hp-kinds">' + S.P.kinds.map(function (k) { return '<label><input type="checkbox" data-hp-kind="' + h(k.key) + '"' + (all || s.kinds.indexOf(k.key) > -1 ? ' checked' : '') + '> ' + h(k.label) + '</label>'; }).join('') + '</div>' : '') + '</div>';
+    }
+    function hpDraw() {
+      var on = S.P.students.filter(function (s) { return s.on; }).length;
+      $b().innerHTML = '<div class="pr-note">Tick a student to let him take ' + h(cfg.eyebrow) + ' attendance at ' + h(S.campus) + ' when you cannot be there. He signs in with his own account and finds a Take Attendance tab on this page. He can only take today\'s attendance, only for what is ticked, and cannot change a sitting staff have taken. Every save is kept with his name, marked (student).</div>' +
+        '<div class="small mute mb-2" data-hp-count>' + on + (on === 1 ? ' student takes' : ' students take') + ' attendance here.</div>' +
+        '<div class="pr-card">' + (S.P.students.length ? grouped(S.P.students, hpRow) : '<div class="pr-empty">No active students are on the ' + h(S.campus) + ' roster yet.</div>') + '</div>';
+    }
+    function hpSave(row) {
+      var id = +row.dataset.hp, s = S.P.students.filter(function (x) { return x.id === id; })[0], on = row.querySelector('[data-hp-on]').checked;
+      var boxes = row.querySelectorAll('[data-hp-kind]'), kinds = boxes.length ? [].filter.call(boxes, function (b) { return b.checked; }).map(function (b) { return b.dataset.hpKind; }) : [];
+      if (on && boxes.length && !kinds.length) { toast('Tick at least one, or untick Takes attendance.', true); return; }
+      row.querySelectorAll('input').forEach(function (i) { i.disabled = true; });
+      call('atHelperSave', key, S.campus, id, on, kinds).then(function (r) { toast(!on ? s.name + ' no longer takes attendance' : r.noPassword ? s.name + ' can take attendance, but has no password yet. Give him one in Roles & Users so he can sign in.' : s.name + ' can take attendance', on && r.noPassword); hpLoad(); }, function (e) { toast(e.message, true); hpLoad(); });
+    }
+
     /* ============================================================ SET UP (Other Attendance, the Developer) */
     function xaLoad() { call('xaKinds').then(function (d) { S.X = d; xaDraw(); }).catch(oops); }
     function xaRow(k, i) {
@@ -495,6 +524,7 @@
       pg.addEventListener('change', function (e) {
         var t = e.target;
         if (t.matches('[data-pg-date]') && t.value) { if (t.value > today()) { t.value = S.day; return; } if (att) { if (!moveDay(t.value)) t.value = S.day; } else { if (!leaveOk()) { t.value = S.day; return; } S.dirty = false; S.day = t.value; cdLoad(); } }
+        else if (t.matches('[data-hp-on], [data-hp-kind]')) hpSave(t.closest('[data-hp]'));
         else if (t.matches('[data-pg-kind]')) { S.kind = t.value; loadMonth(); }
         else if (t.matches('[data-pg-month]')) { var id = t.id.slice(-3); if (id === '_mm') { S.month = t.value; loadMonth(); } else if (id === '_sm') { S.sumMonth = t.value; loadSum(); } else if (id === '_cm') { S.month = t.value; cdMonth(); } else if (id === '_my') mine(t.value); else if (id === 'evm') { S.evMonth = t.value; evLoad(); } }
         else if (t.matches('[data-cd]')) { var row = t.closest('.cd-row'), v = S.cd[row.dataset.sid]; v[+t.dataset.cd] = +t.value; S.dirty = true; row.querySelector('[data-cd-tot]').textContent = v.reduce(function (a, b) { return a + b; }, 0); }
