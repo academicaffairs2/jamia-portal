@@ -217,3 +217,13 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
 - Done: history kinds (ac_month, pd_month, conduct_log, eval_scores), paste and whole-workbook upload. Checks: api_history, ui_history.
 - Open: the history itself is brought in by choosing the old sheets' Excel downloads on the live site (not retyped by hand).
 - Open: class-period sheets, gradebook workbooks, exam scores, tier adjustments are not imported (the ones looked at held test entries or none).
+
+## 11 December, later: history brought in on the live site
+
+- Done by copying each tab of the old sheets and pasting it into Database, Bring In The Old Portal (history kinds), in the owner's browser.
+- In: Academic Coursework 41 sittings (1,182 marks), Personal Development 315 sittings (7,375 marks), conduct 244 lines, evaluation scores 83.
+- Left out, waiting on the owner: Faizan Hussain's Houston PD marks (he is on the Baltimore roster), five evaluation names not on a roster
+  (Hafiz Anas at Houston; Haroon, Zishaan, Bilal, Bilal Aslam at Sacramento), and two Houston September PD columns that do not say which sitting
+  (Weekly Risala-Neik Amaal 2026-09-25, Dars-Tilawat Attendance 2026-09-23).
+- Standalone check: the server makes no outside requests, the pages load nothing from outside, no setting or resource points at Google.
+- Still outside the portal: morning attendance, class-period and gradebook history, evaluation answers, email. The whole-workbook upload is still untested on a real Google download.
