@@ -292,7 +292,7 @@
     if (cal.getOption('dayMaxEvents') !== maxEv()) cal.setOption('dayMaxEvents', maxEv());
     const fd = CFG.weekStart === 'Monday' ? 1 : 0; if (cal.getOption('firstDay') !== fd) cal.setOption('firstDay', fd);
     if (CFG.view !== lastView) { lastView = CFG.view; cal.changeView({ Week: 'timeGridWeek', Day: 'timeGridDay' }[CFG.view] || 'dayGridMonth'); }
-    const ms2 = (+CFG.refresh || 60) * 1000; if (ms2 !== tickMs) { tickMs = ms2; clearInterval(tickT); tickT = setInterval(() => { if (!document.hidden) refreshPlanner(); }, ms2); }
+    const ms2 = (+CFG.refresh || 60) * 1000; if (ms2 !== tickMs) { tickMs = ms2; if (tickT) tickT.stop(); tickT = JTM.every(() => { if (!$('pg2').hidden) refreshPlanner(); }, ms2); }   // only while the Planner is the page on screen; opening it reads it again anyway
   }
   const holOn = () => String(CFG.showHolidays).toLowerCase() !== 'no';
   const holName = h => h.note + (/^all$/i.test(h.campus) ? '' : ' (' + h.campus + ')');

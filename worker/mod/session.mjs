@@ -81,7 +81,9 @@ register({
    *  to badgeCounters as it is built; one that fails is left out and never stops the others. */
   getNavBadges: { rule: 'session', run: async (c) => {
     const me = await whoIs(c), out = {};
-    for (const f of badgeCounters) { try { Object.assign(out, (await f(c, me)) || {}); } catch (e) { console.error('badge counter failed', e && e.stack ? e.stack : e); } }
+    // the pages count side by side, not one after another: the answer takes as long as the slowest counter, not all of them added up
+    const got = await Promise.all(badgeCounters.map((f) => Promise.resolve().then(() => f(c, me)).catch((e) => { console.error('badge counter failed', e && e.stack ? e.stack : e); return null; })));
+    got.forEach((g) => Object.assign(out, g || {}));
     return out;
   } }
 });

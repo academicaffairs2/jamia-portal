@@ -165,6 +165,34 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
   * Final count on clean copies (sh test/all.sh ui): 14 server suites, 4,621 checks; 16 browser walks, 396 checks; all pass.
     The Planner walk, which caught both findings, then passed ten times in a row.
 
+- 11 Dec: the site is live on Cloudflare (Worker `portal`, database `portal-db`, repository `jamia-portal`, published by a push).
+  * Set-up fixes: a space or line break saved around PORTAL_SECRET is ignored; a secret under 12 characters says "too short"
+    and not "missing"; `keep_vars` keeps dashboard-saved values across publishes.
+  * MEASURED (96 students at one campus, 40 school days of attendance): a student's day is about 37 requests and 7,300 rows
+    read; a teacher's 160 and 26,000; a principal's 390 and 88,000 with the portal on screen four hours. At today's size
+    (about 120 people) that is roughly 2 million rows read a day of the free plan's 5 million. Rows read is the limit that
+    binds: about 290 people as first built. Most of it was the portal refreshing itself on screen with nobody using it.
+  * SPEED AND READS, done the same day:
+    - Smart Placement: the server code runs beside the database. A request makes several journeys to the database, and each
+      was crossing from wherever the person is.
+    - Every request starts with one journey, not two (the person's roles ride with the session lookup). The menu circles
+      and the Planner fetch their separate lists side by side. Four remembered lists (campus time zones twice, shared
+      categories, user names) were filled in place while awaited; they are now built first and kept second, which is what
+      makes side-by-side work safe.
+    - JTM.every (core.js) replaces setInterval for anything that asks the server on a timer. It rests after three untouched
+      minutes (twenty for Campus Status, which people leave up and watch) and catches up within five seconds of a touch.
+    - A student's tier is asked for once at sign-in, not twice.
+    - Every answer carries what it cost (x-jtm-cost: milliseconds, journeys, statements, rows read, rows written). The
+      Developer's Speed screen on the Database page shows it per kind of request, with where the request reached
+      Cloudflare and where the code ran. This is how to judge any later speed work: look first, change second.
+  * MEASURED AFTER (same test campus): journeys to the database per sign-in 96 -> 74 (student), 92 -> 79 (teacher),
+    98 -> 84 (principal); a student's sign-in reads 3,284 rows, was 4,964; a portal left untouched asks nothing after
+    three minutes (was 180 to 400 rows a minute, for as long as it stayed open). All 14 server suites (4,621 checks) and
+    all 17 browser walks (411 checks) pass. Time on the real site is NOT measured here: read it from the Speed screen.
+  * NOT done, on purpose: keeping a copy of data on the device so pages appear at once (a privacy cost on shared campus
+    computers, and the pages already load quietly in advance); showing attendance or scores as saved before the server
+    says so; a stored copy of each student's tier (it would go stale against the live overview).
+
 ## Decisions made on the way, for the Director to confirm or change
 
 1. No email anywhere. Notices, help reports and replies live inside the portal.

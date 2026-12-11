@@ -258,6 +258,30 @@ window.tm = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }
     }, 15000);
   })();
 
+  /* TIMED REFRESHES. JTM.every(fn, ms, { idle }) is setInterval for anything that asks the server again on a timer: the menu
+     circles, the Planner, Campus Status, the lists that watch for new posts. It runs fn every ms only while the page is on
+     screen, someone is signed in, and the person has used the portal within the last `idle` milliseconds (three minutes
+     unless said otherwise). A portal left open and untouched therefore stops asking, and the first tick after the person
+     comes back runs whatever is overdue, so what they see is fresh within a few seconds of touching it.
+     -> { ms, stop() }: ms may be changed later. */
+  (function () {
+    const list = [];
+    window.JTM.awake = function (idle) { return !document.hidden && !!window.SIGNED_IN && !window.SIGNING_OUT && !window.JTM_STALE && (window.idleMs ? window.idleMs() : 0) < (idle || 180000); };
+    window.JTM.every = function (fn, ms, opt) {
+      const t = { fn: fn, ms: Math.max(5000, +ms || 60000), idle: (opt && opt.idle) || 180000, at: Date.now(), off: false, stop: function () { t.off = true; const i = list.indexOf(t); if (i > -1) list.splice(i, 1); } };
+      list.push(t); return t;
+    };
+    const beat = function () {
+      const now = Date.now();
+      list.slice().forEach(function (t) {
+        if (t.off || now - t.at < t.ms || !window.JTM.awake(t.idle)) return;
+        t.at = now; try { t.fn(); } catch (e) { console.error(e); }
+      });
+    };
+    if (typeof setInterval === 'function') setInterval(beat, 5000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(beat, 300); });
+  })();
+
   /* ASKING THE SERVER.
      api('name', a, b)  -> a promise of the answer; a refusal is thrown as an Error carrying the server's own words.
      GS().withSuccessHandler(f).withFailureHandler(g).name(a, b)  -> the same call in the older style the pages were first written in.
@@ -275,15 +299,30 @@ window.tm = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }
   window.inBackground = function (fn) { const was = window.__BG; window.__BG = true; try { return fn(); } finally { window.__BG = was; } };
   window.quietly = function (fn) { const was = window.__QUIET; window.__QUIET = true; try { return fn(); } finally { window.__QUIET = was; } };
 
+  /* WHAT EACH CALL COST. The server says how long it worked and how much of the database it used (x-jtm-cost); the page adds
+     how long the whole trip took and where Cloudflare received and ran it. Kept in this tab only, the latest 600 calls, and
+     shown on the Developer's Speed screen (Database page). Nothing here is sent anywhere. */
+  window.JTM.speed = { list: [], clear: function () { this.list.length = 0; } };
+  function noteCost(name, t0, res, low) {
+    try {
+      const c = String(res.headers.get('x-jtm-cost') || '').split(';').map(Number), ray = String(res.headers.get('cf-ray') || ''), ran = String(res.headers.get('cf-placement') || '');
+      const L = window.JTM.speed.list;
+      L.push({ fn: name, at: Date.now(), ms: Math.round(performance.now() - t0), server: c.length === 5 ? c[0] : null, trips: c.length === 5 ? c[1] : null, n: c.length === 5 ? c[2] : null,
+        read: c.length === 5 ? c[3] : null, written: c.length === 5 ? c[4] : null, edge: ray.indexOf('-') > -1 ? ray.slice(ray.lastIndexOf('-') + 1) : '', ran: ran, bg: !!low });
+      if (L.length > 600) L.splice(0, L.length - 600);
+    } catch (e) {}
+  }
+
   /* One trip to the server. -> { ok, v } or throws { message, status, code } */
-  async function trip(name, args) {
-    let res;
+  async function trip(name, args, low) {
+    let res; const t0 = performance.now();
     try {
       res = await fetch(OPEN_CALLS[name] ? '/api/open/' + name : '/api/call', { method: 'POST', credentials: 'same-origin', cache: 'no-store',
         headers: { 'content-type': 'application/json', 'x-jtm': '1' },
         body: JSON.stringify(OPEN_CALLS[name] ? { args: args, idle: window.idleMs ? window.idleMs() : 0 } : { fn: name, args: args, idle: window.idleMs ? window.idleMs() : 0 }) });
     } catch (e) { throw { message: 'The portal could not reach the server. Check your internet connection and try again.', status: 0, code: 'network' }; }
     let b = null; try { b = await res.json(); } catch (e) {}
+    noteCost(name, t0, res, low);
     if (!b) throw { message: res.status === 429 ? 'Too many requests at once. Wait a moment and try again.' : 'The server gave an answer the portal could not read (' + res.status + '). Try again.', status: res.status, code: res.status >= 500 || res.status === 429 ? 'network' : '' };
     if (!b.ok) throw { message: b.error || 'Something went wrong.', status: res.status, code: b.code || '', why: b.why || '' };
     return b.v;
@@ -312,7 +351,7 @@ window.tm = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }
     const fire = function () {
       if (window.JTM_STALE && !OPEN_CALLS[name]) { qDone(low); end(); return; }
       tries++;
-      trip(name, args).then(function (v) {
+      trip(name, args, low).then(function (v) {
         qDone(low); end(); if (gen !== (window.JTM_GEN | 0)) return;
         if (ok) { try { ok(v); } catch (e) { console.error(e); window.toast('The page hit a problem showing that. Reload the page and try again.', true); } }
       }, function (e) {

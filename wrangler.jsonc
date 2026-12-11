@@ -5,6 +5,12 @@
   "compatibility_date": "2026-11-01",
   // Anything saved under Variables and Secrets in the Cloudflare dashboard is kept when a new version is published.
   "keep_vars": true,
+  // The server code runs where it answers fastest, which is beside the database (eastern North America), not beside each
+  // person. A request makes several trips to the database, so being next to it saves far more than the one longer trip
+  // from the person costs. The pages themselves (src) are still served from the Cloudflare location nearest each person.
+  // The Developer's Speed screen shows where requests ran ("ran at"). If it keeps saying they ran locally after a week of
+  // real use, replace mode with "region": "aws:us-east-1".
+  "placement": { "mode": "smart" },
   // The server side: sign-in, roles and every page's data.
   "main": "worker/index.mjs",
   // The pages are plain HTML, CSS and JavaScript in ./src. Only addresses that start with /api/ reach the server code.

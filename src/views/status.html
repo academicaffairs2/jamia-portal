@@ -34,7 +34,7 @@
   }
   window.STS = { load: load };
   JTM.page(JTM.NUM['Campus Status'], {
-    open: function () { load(!last); if (!timer) timer = setInterval(function () { if (!$('pg1').hidden && !document.hidden && window.SIGNED_IN) load(false); }, 60000); },
+    open: function () { load(!last); if (!timer) timer = JTM.every(function () { if (!$('pg1').hidden) load(false); }, 60000, { idle: 20 * 60000 }); },   // a page people leave up and watch: it keeps refreshing for twenty untouched minutes
     warm: function () { load(false); }
   });
 })();

@@ -73,7 +73,7 @@ export const dueOn = (slot, day) => (slot.rule.lastDay ? day === lastOfMonth(day
 export const monthOf = (v, fallback) => (/^\d{4}-\d{2}$/.test(String(v || '')) ? String(v) : String(fallback).slice(0, 7));
 export const monthDays = (month) => { const out = [], end = lastOfMonth(month + '-01'); for (let d = month + '-01'; d <= end; d = addDays(d, 1)) out.push(d); return out; };
 
-export async function campusTz(c) { if (!c.campusTz) { c.campusTz = {}; (await c.db.all('SELECT name, tz FROM campuses')).forEach((r) => { c.campusTz[r.name] = r.tz; }); } return c.campusTz; }
+export async function campusTz(c) { if (!c.campusTz) { const m = {}; (await c.db.all('SELECT name, tz FROM campuses')).forEach((r) => { m[r.name] = r.tz; }); c.campusTz = m; } return c.campusTz; }   // filled first, kept second: work that runs side by side never sees it half-filled
 export async function hereDay(c, campus) { return dayIn((await campusTz(c))[campus] || 'America/Chicago', c.now); }
 /** The campuses a programme runs at, in the usual order: those with a roster (a Jamia roster when the programme is for Jamia students). */
 export async function progCampuses(c, jamiaOnly) {

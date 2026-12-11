@@ -9,5 +9,7 @@ rep("Your email is not on the Users list, so there is nothing addressed to you y
 rep("return window.toast('Add your email in Roles and Users first', true);", "return window.toast('You are not on the people list yet. Ask your Principal. They will escalate it and get it taken care of.', true);")
 # The cursor goes to the first box only if the person has not already put it somewhere (a slow phone could pull it away mid-word).
 rep("setTimeout(function () { g('title').focus(); }, 250);", "JTM.focusSoon(g('title'), 250);")
+# Timed refreshes rest while nobody is using the portal (JTM.every in core.js), so an open, untouched page asks the server nothing.
+rep("  setInterval(function () { var pg = document.getElementById('pg12');", "  JTM.every(function () { var pg = document.getElementById('pg12');")
 s = "<!-- THE ACTION CENTER. Carried over from the old portal by tools/port_action.py. -->\n" + s.rstrip() + "\n<script>JTM.page(JTM.NUM['Action Center'], { open: ACT.open, warm: ACT.warm });</script>\n"
 io.open('src/views/action.html', 'w', encoding='utf-8').write(s)

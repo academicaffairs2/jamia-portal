@@ -214,6 +214,17 @@ rep("</style>", """  .rp-subs { display:flex; gap:.25rem; border-bottom:1px soli
   @media (max-width:760px) { .rv-awho { display:none; } .rv-akind { width:58px; } .rv-arow .btn { padding:.5rem .6rem; } .rv-aopen { min-height:44px; } .rv-bar .btn { padding:.45rem .6rem; } }
 </style>""")
 
+# The frame and this file both start the student's card when the portal opens. One question to the server serves both.
+a = """    api('rpMine').then(function (d) { paint(d ? mineDoc(d) : null); if (d && !el('rv_over').hidden && el('rv_title').textContent === 'My Overview') flow(S.mine); }, function () {});
+"""
+assert s.count(a) == 1
+s = s.replace(a, """    var who = String(me.email || '') + '|' + String(me.previewing || '');
+    if (S.mineAsk && S.mineFor === who && Date.now() - S.mineAt < 60000) { S.mineAsk.then(function () { if (S.mineFor === who) paint(S.mine); }, function () {}); return; }
+    S.mineFor = who; S.mineAt = Date.now();
+    var ask = S.mineAsk = api('rpMine').then(function (d) { if (S.mineFor !== who) return; paint(d ? mineDoc(d) : null); if (d && !el('rv_over').hidden && el('rv_title').textContent === 'My Overview') flow(S.mine); });
+    ask.catch(function () { if (S.mineAsk === ask) S.mineAsk = null; });
+""")
+
 # nothing of the sheet-reading days may be left
 for bad in ['rpRefresh', 'firstRead', 'Update Now', '(not read)', 'not been read', 'c.read', 'cadence', 'localStorage', 'cdn.jsdelivr', 'canRefresh', 'S.reading']:
     assert bad not in s, bad

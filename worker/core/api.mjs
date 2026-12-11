@@ -33,6 +33,8 @@ export async function context(env, req) {
     c.sessionHash = await sha256(raw);
     list.push(db.st(`SELECT s.user_id, s.expires, s.active_at, u.id, u.email, u.username, u.name, u.active, u.is_owner, u.campus, u.program, u.grade, u.tab_override, u.notes, u.theme,
       u.active_role, u.preview_role, u.preview_user, cr.must_change FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN creds cr ON cr.user_id = u.id WHERE s.id_hash = ?1`, [c.sessionHash]));
+    // the person's roles travel in the same journey, so every request starts with one trip to the database and not two
+    list.push(db.st('SELECT r.name FROM sessions s JOIN user_roles ur ON ur.user_id = s.user_id JOIN roles r ON r.id = ur.role_id WHERE s.id_hash = ?1 ORDER BY r.sort, r.id', [c.sessionHash]));
   } else list.push(db.st('SELECT id FROM users LIMIT 1'));
   const out = await db.batch(list);
   (out[0].results || []).forEach((m) => { if (m.k === 'role_ver') c.roleVer = m.v; if (m.k === 'set_ver') c.setVer = m.v; });
@@ -43,7 +45,7 @@ export async function context(env, req) {
   c.set = setMem.map;
   if (c.sessionHash) {
     const s = (out[1].results || [])[0] || null;
-    c.sessionRow = s;
+    c.sessionRow = s; c.sessionRoles = (out[2].results || []).map((r) => r.name);
   } else c.hasUsers = (out[1].results || []).length > 0;
   return c;
 }
@@ -58,8 +60,7 @@ async function admit(c, idleMs) {
   c.user = { id: s.id, email: lower(s.email), username: s.username, name: s.name || '', active: !!s.active, isOwner: !!s.is_owner, campus: s.campus || '', program: s.program || '', grade: s.grade || '',
     tabs: String(s.tab_override || '').split(',').map((x) => x.trim()).filter(Boolean), notes: s.notes || '', theme: s.theme || '', activeRole: s.active_role || '', previewRole: s.preview_role || '',
     previewUser: lower(s.preview_user || ''), roles: null, mustChange: !!s.must_change };
-  const rows = await c.db.all('SELECT r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ?1 ORDER BY r.sort, r.id', s.id);
-  c.user.roles = rows.map((r) => r.name);
+  c.user.roles = c.sessionRoles || [];
   await auth.touchSession(c, s);
   return true;
 }
@@ -89,7 +90,13 @@ export async function bumpSettings(c) {
   c.setVer = v; setMem.map = null;
 }
 
-function reply(c, body, status) { return json(body, status, c && c.setCookie ? { 'set-cookie': c.setCookie } : null); }
+/* Every answer says what it cost: milliseconds on the server (nearly all of it waiting for the database), journeys to the
+   database, statements, rows read, rows written. The page keeps these for the Developer's Speed screen (core.js). */
+function reply(c, body, status) {
+  const h = {}; if (c && c.setCookie) h['set-cookie'] = c.setCookie;
+  if (c && c.db) h['x-jtm-cost'] = [Math.max(0, Date.now() - c.now), c.db.trips | 0, c.db.n | 0, c.db.rr | 0, c.db.rw | 0].join(';');
+  return json(body, status, h);
+}
 function refuse(c, e) {
   if (e instanceof UserError) return reply(c, e.code ? { ok: false, error: e.message, code: e.code } : { ok: false, error: e.message }, e.status || 400);
   const ref = Math.random().toString(36).slice(2, 8);

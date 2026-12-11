@@ -33,6 +33,8 @@ rep("""    if (!confirm(scope === 'this' ? 'Delete only this occurrence?' : o.RR
 rep("    if (!confirm('Move only this occurrence?')) return i.revert();", "    if (!(await JTM.confirm('Only this one day moves. The rest of the series stays where it is.', { title: 'Move only this occurrence?', ok: 'Move' }))) return i.revert();")
 for fn in ['delEv', 'moved']:
     a = '  function ' + fn + '('; assert s.count(a) == 1, fn; s = s.replace(a, '  async function ' + fn + '(')
+# Timed refreshes rest while nobody is using the portal (JTM.every in core.js), so an open, untouched page asks the server nothing.
+rep("clearInterval(tickT); tickT = setInterval(() => { if (!document.hidden) refreshPlanner(); }, ms2); }", "if (tickT) tickT.stop(); tickT = JTM.every(() => { if (!$('pg2').hidden) refreshPlanner(); }, ms2); }   // only while the Planner is the page on screen; opening it reads it again anyway")
 s = "<!-- THE PLANNER: the calendar, the day beside it and the to-do list. Carried over from the old portal by tools/port_planner.py. -->\n" + s.rstrip() + """
 <script>
 /* The frame opens the planner: the first time it builds the calendar, after that it reads it again. */

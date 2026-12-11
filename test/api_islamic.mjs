@@ -1,7 +1,8 @@
 // Islamic Studies: subjects and books, class attendance, assignments and the gradebook. Needs a clean local copy (sh test/serve.sh).
 import { ok, done, client, setupSite, person, ROLE } from './lib.mjs';
 const dev = await setupSite();
-const today = new Date().toISOString().slice(0, 10), addD = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+// today as the Houston campus counts it: in the evening there the date in UTC is already tomorrow, which the portal rightly refuses
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date()), addD = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 // a campus with a year of students, two teachers, a principal, a student who can sign in
 await dev.call('addBatch', { campus: 'Houston', program: 'Jamia', grade: '1st Grade', names: 'Ali Khan\nBilal Ahmed\nUmar Farooq\nZaid Malik' });
 await dev.call('addBatch', { campus: 'Houston', program: 'Jamia', grade: '2nd Grade', names: 'Older One\nOlder Two' });

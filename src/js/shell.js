@@ -460,7 +460,7 @@
       } catch (e) { clearInterval(wait); }                                  // decoration only
     }, 600);
   })();
-  setInterval(function () { if (!document.hidden && revealed && window.SIGNED_IN && !window.SIGNING_OUT) navBadges(); }, 120000);
+  JTM.every(function () { if (revealed) navBadges(); }, 120000);   // rests while nobody is using the portal (core.js)
   /* A few seconds after opening, the other pages quietly load one at a time, so clicking them later is instant. */
   function warmUp() {
     const steps = Object.keys(VIEW).map(Number).filter(function (n) { const bt = $('b' + n); return bt && !bt.hidden && n !== JTM.current(); });

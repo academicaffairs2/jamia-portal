@@ -84,11 +84,21 @@ Keep to this order, because each step looks up what the one before it made:
 If the school outgrows these, the Workers Paid plan (5 US dollars a month at the time of writing; check the current price)
 lifts the processor and statement limits, and R2 storage is the place for a larger file library. Nothing has to be rebuilt.
 
+## Seeing how fast it is
+
+Sign in as the Developer, open **Database**, choose **Speed**. It lists every kind of request this tab has made: how long the
+person waited, how much of that was the server, how many journeys the server made to the database, and the rows read and
+written (the figures the plan's daily allowance counts). It also says where the request reached Cloudflare and where the
+code ran. Use the portal for a few minutes first, then press Refresh. Look here before changing anything for speed.
+
 ## Rules that must be kept when changing the code
 
 - A new server call is registered with a rule: `'session'`, `'dev'`, or `[page, 'view' | 'edit']`. A call that changes
   anything is marked `write`, so it is refused while someone is being previewed.
 - No loop of database statements. No reading of file bytes on the server.
+- Anything that asks the server on a timer uses `JTM.every(fn, ms)`, never `setInterval`, so it rests when nobody is using the portal.
+- A list remembered on the request (`c.something`) is built first and kept second. Never keep an empty one and fill it while
+  waiting: work that runs side by side would read it half-filled.
 - Migrations are only ever added to the end of `MIGRATIONS` in `worker/core/db.mjs`. Never edit one that has run.
 - Wording: "Jamia tul Madinah"; "1st Year" for Islamic Studies classes; buttons in Title Case; no mention of sheets,
   workbooks or deploys anywhere a person can read.

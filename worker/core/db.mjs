@@ -305,14 +305,19 @@ export function dbOf(env) {
   const st = (sql, args) => (args && args.length ? d.prepare(sql).bind(...args) : d.prepare(sql));
   /* n counts the statements this request has run. The free plan allows 50 for one request, so the server writes a line in its
      log when a request comes near that (api.mjs), and the checks fail if any request does. */
+  /* rr and rw add up the rows this request read and wrote, as the database itself reports them: they are what the plan's daily
+     allowance counts. trips counts journeys to the database (a batch is one journey however many statements it carries).
+     The Developer's Speed screen shows all three. */
+  const tally = (r) => { if (r && r.meta) { db.rr += r.meta.rows_read || 0; db.rw += r.meta.rows_written || 0; } return r; };
   const db = {
     raw: d,
     st: st,
-    n: 0,
-    all: async (sql, ...args) => { db.n++; return (await st(sql, args).all()).results || []; },
-    one: async (sql, ...args) => { db.n++; return (await st(sql, args).first()) || null; },
-    run: async (sql, ...args) => { db.n++; const r = await st(sql, args).run(); return { changes: (r.meta && r.meta.changes) || 0, id: (r.meta && r.meta.last_row_id) || 0 }; },
-    batch: async (list) => { db.n += list.length; return list.length ? d.batch(list) : []; }
+    n: 0, trips: 0, rr: 0, rw: 0,
+    tally: tally,
+    all: async (sql, ...args) => { db.n++; db.trips++; return tally(await st(sql, args).all()).results || []; },
+    one: async (sql, ...args) => { db.n++; db.trips++; return (tally(await st(sql, args).all()).results || [])[0] || null; },
+    run: async (sql, ...args) => { db.n++; db.trips++; const r = tally(await st(sql, args).run()); return { changes: (r.meta && r.meta.changes) || 0, id: (r.meta && r.meta.last_row_id) || 0 }; },
+    batch: async (list) => { if (!list.length) return []; db.n += list.length; db.trips++; const rs = await d.batch(list); rs.forEach(tally); return rs; }
   };
   return db;
 }

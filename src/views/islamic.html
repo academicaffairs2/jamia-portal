@@ -376,7 +376,7 @@
     filter: filter, editPost: editPost, newPost: newPost, cancelCard: cancelCard, post: post, delPost: delPost, catPick: catPick, marks: marks,
     cell: cell, togglePop: togglePop, toggleCopy: toggleCopy, copyCampus: copyCampus, showCampus: showCampus, showAll: showAll, quickDel: quickDel, dropSubject: dropSubject };
   document.addEventListener('click', e => { const p = document.getElementById('is_pop'); if (p && !p.hidden && !e.target.closest('#is_pop') && !/Campuses shown/.test(e.target.textContent || '')) p.hidden = true; });
-  setInterval(() => { const pg = $i('subs').closest('div[id^="pg"]'); if (pg && !pg.hidden && !document.hidden && S.sub === 'assign' && S.D && !document.querySelector('.modal.show') && !mOpen() && !(document.activeElement && $i('body').contains(document.activeElement))) loadA(drawAssign); }, 60000);
+  JTM.every(() => { const pg = $i('subs').closest('div[id^="pg"]'); if (pg && !pg.hidden && !document.hidden && S.sub === 'assign' && S.D && !document.querySelector('.modal.show') && !mOpen() && !(document.activeElement && $i('body').contains(document.activeElement))) loadA(drawAssign); }, 60000);
 })();
 </script>
 <script>JTM.page(JTM.NUM['Islamic Studies'], { open: function () { ISV.open(); }, warm: function () { ISV.warm(); } });</script>

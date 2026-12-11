@@ -17,7 +17,7 @@ import { reachOf, purgeHooks } from './rolesadmin.mjs';
 
 /* ------------------------------------------------------------------ categories: the shared list, recoloured and extended by each person */
 const pairs = (v) => { const out = {}; String(v || '').split('|').forEach((p) => { const i = p.indexOf('='); if (i < 1) return; const k = p.slice(0, i).trim(), col = p.slice(i + 1).trim(); if (k && /^#[0-9a-fA-F]{3,8}$/.test(col)) out[k] = col; }); return out; };
-export async function sharedCats(c) { if (!c.sharedCats) { c.sharedCats = {}; (await c.db.all('SELECT name, color FROM categories ORDER BY sort, name')).forEach((r) => { c.sharedCats[r.name] = r.color; }); } return c.sharedCats; }
+export async function sharedCats(c) { if (!c.sharedCats) { const m = {}; (await c.db.all('SELECT name, color FROM categories ORDER BY sort, name')).forEach((r) => { m[r.name] = r.color; }); c.sharedCats = m; } return c.sharedCats; }   // filled first, kept second: work that runs side by side never sees it half-filled
 export async function catsFor(c, cfg) {
   const base = Object.assign({}, await sharedCats(c)), extra = pairs(cfg['Extra Categories']), mine = pairs(cfg['Category Colors']);
   Object.keys(extra).forEach((k) => { base[k] = extra[k]; });
@@ -91,7 +91,7 @@ export async function changeTest(c) {
     return me.level < (levels[byId] === undefined ? 99 : levels[byId]);
   };
 }
-export async function userNames(c) { if (!c.userNames) { c.userNames = {}; (await c.db.all('SELECT id, name, email FROM users')).forEach((u) => { c.userNames[u.id] = u.name || u.email; }); } return c.userNames; }
+export async function userNames(c) { if (!c.userNames) { const m = {}; (await c.db.all('SELECT id, name, email FROM users')).forEach((u) => { m[u.id] = u.name || u.email; }); c.userNames = m; } return c.userNames; }   // filled first, kept second: work that runs side by side never sees it half-filled
 /** Every entry this person's planner shows: their own, the shared ones they made, and the shared ones that are for them. */
 export async function visibleEvents(c, me, myId) {
   const sharedOk = hasFeature(me, 'planner.shared');
@@ -128,22 +128,24 @@ export function occursOn(e, day) {
 export const MANAGED = '(Managed in the Announcements tab. Edit or delete it there.)';
 
 async function getPlanner(c) {
-  const me = await whoIs(c), cfg = await cfgFor(c), myId = await viewedId(c, me), names = await userNames(c), may = await changeTest(c), canShare = hasFeature(me, 'planner.editShared');
-  const rows = await visibleEvents(c, me, myId), events = [];
+  const me = await whoIs(c), myId = await viewedId(c, me), canShare = hasFeature(me, 'planner.editShared'), events = [];
+  // The Planner is asked for more often than anything else. Its separate lists are fetched side by side, so the answer
+  // takes as long as the slowest of them and not all of them added together.
+  const [cfg, names, may, rows, todos, off] = await Promise.all([cfgFor(c), userNames(c), changeTest(c), visibleEvents(c, me, myId),
+    myId ? c.db.all('SELECT id, text, done, sort, date, category FROM todos WHERE user_id = ?1 ORDER BY sort, id', myId) : [], daysOff(c), sharedCats(c)]);
   for (const e of rows) {
     const shared = !e.owner_id, mine = e.by_id === myId;
     let notes = e.notes || ''; if (String(e.id).indexOf('an_') === 0 && mine) notes = notes.replace(/\s+$/, '') + '\n' + MANAGED;
     events.push({ ID: e.id, Title: e.title, Category: e.category, Start: e.start, End: e.end, AllDay: !!e.all_day, RRULE: e.rrule, Exceptions: e.exceptions, Notes: notes, Owner: shared ? 'ALL' : me.email, Audience: e.audience,
       From: e.by_id && !mine ? (names[e.by_id] || '') : '', Lock: shared && !(canShare && (await may(e.by_id))) ? true : undefined });
   }
-  const todos = myId ? await c.db.all('SELECT id, text, done, sort, date, category FROM todos WHERE user_id = ?1 ORDER BY sort, id', myId) : [];
   const g = (k) => ((cfg[k] !== undefined && cfg[k] !== '') ? cfg[k] : DEFAULTS[k]);
   const out = { view: g('Default View') || 'Month', weekStart: g('Week Starts On') || 'Sunday', refresh: +g('Refresh Seconds') || 60, style: g('Event Style'), maxEvents: g('Max Events Per Day'),
     priority: cfg['Priority Order'] || '', legacyPriority: g('Priority Categories'), holidayColor: g('Holiday Color'), showHolidays: g('Show Holidays') };
   return { events: events, cats: await catsFor(c, cfg), todos: todos.map((t) => ({ ID: t.id, Text: t.text, Done: !!t.done, Order: t.sort, Date: t.date, Category: t.category })), cfg: out,
     me: { email: me.email, level: me.level, canShare: canShare, tools: hasFeature(me, 'planner.tools'), sharedOk: hasFeature(me, 'planner.shared'), roles: me.roles, readOnly: !!me.readOnly, canEdit: can(me, 'Planner') === 'edit',
       previewing: me.previewing || '', reach: reachOf(me, await roleData(c)) },
-    holidays: holOnly(await daysOff(c)), holBad: 0, today: today(c) };
+    holidays: holOnly(off), holBad: 0, today: today(c) };
 }
 /** A shared entry may only name roles within the sender's reach. With no role: part, it goes to everyone within reach, never to everyone. */
 async function clampAudience(c, spec, me) {

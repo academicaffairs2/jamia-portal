@@ -215,7 +215,7 @@
   }
   window.ANN = { open: openPage, warm: warmPage, reload: reloadList, filter: setFilter, newPost: newPost, edit: editPost, cancel: cancelForm, submit: submitForm, del: deletePost,
     allToggle: toggleAll, addDays: addDays, dropDays: dropDays, limits: dateLimits, hint: showHint, who: drawWho, people: drawPeople, pick: pickPeople };
-  setInterval(function () { var pg = document.getElementById('pg10'); if (pg && !pg.hidden && !document.hidden && !modalOpen()) loadList(drawList); }, 60000);
+  JTM.every(function () { var pg = document.getElementById('pg10'); if (pg && !pg.hidden && !document.hidden && !modalOpen()) loadList(drawList); }, 60000);
 })();
 </script>
 <script>JTM.page(JTM.NUM['Announcements'], { open: ANN.open, warm: ANN.warm });</script>

@@ -217,6 +217,7 @@ async function dbQuery(c, sql) {
   if (words.some((w) => guardOf(w) === 'secret')) fail('The sealed tables (creds, sessions, res_parts) cannot be read with a question.');
   let res;
   try { res = await c.db.raw.prepare('SELECT * FROM (' + s + ') LIMIT ' + (MAX_QUERY_ROWS + 1)).all(); } catch (e) { fail(sqlWhy(e)); }
+  c.db.n++; c.db.trips++; c.db.tally(res);
   const rows = res.results || [], more = rows.length > MAX_QUERY_ROWS;
   return { cols: rows.length ? Object.keys(rows[0]) : [], rows: rows.slice(0, MAX_QUERY_ROWS), more: more, read: (res.meta && res.meta.rows_read) || 0 };
 }
@@ -232,6 +233,7 @@ async function dbExec(c, sql, confirm) {
   if (String(confirm || '') !== (everyLine ? 'CHANGE EVERY LINE' : 'CHANGE')) fail(everyLine ? 'This statement has no WHERE, so it changes every line of the table. Type CHANGE EVERY LINE to run it.' : 'Type CHANGE to run it.');
   let res;
   try { res = await c.db.raw.prepare(s).run(); } catch (e) { fail(sqlWhy(e)); }
+  c.db.n++; c.db.trips++; c.db.tally(res);
   const n = (res.meta && res.meta.changes) || 0;
   await audit(c, 'db.sql', touched[0] || '', '', null, null, clean(s, 280) + ' [' + n + ' line(s)]');
   for (const tname of touched) await afterChange(c, tname);

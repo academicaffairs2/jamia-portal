@@ -233,7 +233,7 @@
   function badge() { if (window.navBadges) navBadges(); }          // one call refreshes the circle on every tab
   window.ACT = { open: openPage, warm: warmPage, badge: badge, reload: reload, view: setView, compose: compose, cancel: cancel, send: send, toChanged: toChanged,
     reply: reply, closeReply: closeReply, confirmReply: confirmReply, dismiss: dismiss };
-  setInterval(function () { var pg = document.getElementById('pg12'); if (pg && !pg.hidden && !document.hidden && !(g('m') && g('m').classList.contains('show'))) { load(draw, true); loadStatus(); } }, 90000);
+  JTM.every(function () { var pg = document.getElementById('pg12'); if (pg && !pg.hidden && !document.hidden && !(g('m') && g('m').classList.contains('show'))) { load(draw, true); loadStatus(); } }, 90000);
 })();
 </script>
 <script>JTM.page(JTM.NUM['Action Center'], { open: ACT.open, warm: ACT.warm });</script>

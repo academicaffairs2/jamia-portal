@@ -28,7 +28,7 @@ export const classDays = (c) => (dayRule((c.set || {})['Class Days']) || {}).day
 const weekday = (day) => new Date(day + 'T12:00:00Z').getUTCDay();
 const describe = (status, note) => WORD[status] + (note ? ' (' + (status === 'T' ? 'arrived ' : '') + note + ')' : '');
 
-async function campusTz(c) { if (!c.campusTz) { c.campusTz = {}; (await c.db.all('SELECT name, tz FROM campuses')).forEach((r) => { c.campusTz[r.name] = r.tz; }); } return c.campusTz; }
+async function campusTz(c) { if (!c.campusTz) { const m = {}; (await c.db.all('SELECT name, tz FROM campuses')).forEach((r) => { m[r.name] = r.tz; }); c.campusTz = m; } return c.campusTz; }   // filled first, kept second: work that runs side by side never sees it half-filled
 /** The classes this person may see here, each with what it is called. own: a student. */
 async function myClasses(c) {
   const me = await whoIs(c), keys = await myTeachingKeys(c), camps = myCampuses(me);

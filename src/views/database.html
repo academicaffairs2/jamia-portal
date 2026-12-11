@@ -72,6 +72,7 @@
     <button type="button" class="btn btn-sm btn-outline-dark" data-db-mode="sql" role="tab">Ask Or Change In SQL</button>
     <button type="button" class="btn btn-sm btn-outline-dark" data-db-mode="history" role="tab">History</button>
     <button type="button" class="btn btn-sm btn-outline-dark" data-db-mode="import" role="tab">Bring In The Old Portal</button>
+    <button type="button" class="btn btn-sm btn-outline-dark" data-db-mode="speed" role="tab">Speed</button>
   </div>
 </div>
 <div class="db-wrap">
@@ -115,7 +116,38 @@
     S.mode = m;
     document.querySelectorAll('[data-db-mode]').forEach(function (b) { const on = b.dataset.dbMode === m; b.classList.toggle('btn-dark', on); b.classList.toggle('btn-outline-dark', !on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     drawList();
-    if (m === 'tables') openTable(S.table, true); else if (m === 'sql') drawSql(); else if (m === 'import') drawImport(); else loadHistory(1);
+    if (m === 'tables') openTable(S.table, true); else if (m === 'sql') drawSql(); else if (m === 'import') drawImport(); else if (m === 'speed') drawSpeed(); else loadHistory(1);
+  }
+
+  /* ---------------------------------------------------------------- speed
+     What each request made in this tab cost: how long the person waited, how much of that was the server, how many journeys
+     the server made to the database, and the rows the database counted. core.js keeps the figures (JTM.speed). */
+  function drawSpeed() {
+    const L = (JTM.speed && JTM.speed.list) || [], mid = function (a) { if (!a.length) return null; const b = a.slice().sort(function (x, y) { return x - y; }); return b[Math.floor((b.length - 1) / 2)]; };
+    const ms = function (v) { return v === null || v === undefined ? '' : v.toLocaleString() + ' ms'; }, num = function (v) { return v === null || v === undefined ? '' : Math.round(v).toLocaleString(); };
+    const by = {}, edge = {}, ran = {};
+    L.forEach(function (r) {
+      const g = by[r.fn] = by[r.fn] || { fn: r.fn, n: 0, ms: [], server: [], trips: [], read: 0, written: 0, had: 0 };
+      g.n++; g.ms.push(r.ms); if (r.server !== null) { g.had++; g.server.push(r.server); g.trips.push(r.trips); g.read += r.read; g.written += r.written; }
+      if (r.edge) edge[r.edge] = (edge[r.edge] || 0) + 1;
+      ran[r.ran || ''] = (ran[r.ran || ''] || 0) + 1;
+    });
+    const rows = Object.keys(by).map(function (k) { const g = by[k]; g.mid = mid(g.ms); g.max = Math.max.apply(null, g.ms); g.srv = mid(g.server); g.tr = mid(g.trips); return g; }).sort(function (a, b) { return b.mid - a.mid; });
+    const list = function (o) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).map(function (k) { return esc(k) + ' (' + o[k] + ')'; }).join(', '); };
+    const where = Object.keys(ran).filter(Boolean).length ? list(Object.keys(ran).filter(Boolean).reduce(function (o, k) { o[k.indexOf('remote-') === 0 ? 'beside the database, at ' + k.slice(7) : k.indexOf('local-') === 0 ? 'near this device, at ' + k.slice(6) : k] = ran[k]; return o; }, {}))
+      : 'not reported. Cloudflare has not chosen a place yet, or this is a copy running on a computer';
+    const all = L.map(function (r) { return r.ms; }), srv = L.filter(function (r) { return r.server !== null; });
+    S.speedRows = rows;
+    body().innerHTML = '<div class="db-card"><div class="db-head"><h3>Speed</h3><div class="about">Every request this tab has made since it was opened (the latest 600), slowest kind first. Use the portal for a few minutes, then press Refresh.</div></div>' +
+      '<div class="db-bar"><button type="button" class="btn btn-dark btn-sm" data-db="sp-refresh">Refresh</button><button type="button" class="btn btn-outline-dark btn-sm" data-db="sp-csv"' + (rows.length ? '' : ' disabled') + '>Download A Copy</button><button type="button" class="btn btn-outline-dark btn-sm" data-db="sp-clear">Start Again</button></div>' +
+      (!L.length ? '<div class="db-empty">Nothing measured yet. Open a few pages, then come back and press Refresh.</div>' :
+      '<div class="db-sql" style="padding-bottom:.2rem"><p class="hint" style="margin:0 0 .35rem"><b>' + L.length.toLocaleString() + '</b> requests. A typical one took <b>' + ms(mid(all)) + '</b> from this device, of which <b>' + ms(mid(srv.map(function (r) { return r.server; }))) + '</b> was the server. ' +
+        'Together they read <b>' + num(srv.reduce(function (t, r) { return t + r.read; }, 0)) + '</b> rows and wrote <b>' + num(srv.reduce(function (t, r) { return t + r.written; }, 0)) + '</b>.</p>' +
+        '<p class="hint" style="margin:0 0 .35rem">Reached Cloudflare at: ' + (list(edge) || 'not reported') + '. The server code ran: ' + where + '.</p>' +
+        '<p class="hint" style="margin:0">The whole wait is what the person feels. The server part is nearly all waiting for the database, one journey after another. The rest is the road between this device and Cloudflare.</p></div>' +
+      '<div class="db-scroll"><table class="db-grid"><thead><tr>' + ['Request', 'Times', 'Whole wait, typical', 'Slowest', 'On the server, typical', 'Journeys to the database', 'Rows read, each', 'Rows written, each'].map(function (h) { return '<th><button type="button" tabindex="-1">' + h + '</button></th>'; }).join('') + '</tr></thead><tbody>' +
+        rows.map(function (g) { return '<tr><td>' + esc(g.fn) + '</td><td class="num">' + g.n + '</td><td class="num">' + ms(g.mid) + '</td><td class="num">' + ms(g.max) + '</td><td class="num">' + ms(g.srv) + '</td><td class="num">' + num(g.tr) + '</td><td class="num">' + (g.had ? num(g.read / g.had) : '') + '</td><td class="num">' + (g.had ? num(g.written / g.had) : '') + '</td></tr>'; }).join('') +
+        '</tbody></table></div>') + '</div>';
   }
 
   /* ---------------------------------------------------------------- bringing the old portal in
@@ -390,6 +422,9 @@
       else if (k === 'run') runSql();
       else if (k === 'imp-check') runImport(true, b);
       else if (k === 'imp-go') runImport(false, b);
+      else if (k === 'sp-refresh') drawSpeed();
+      else if (k === 'sp-clear') { JTM.speed.clear(); drawSpeed(); }
+      else if (k === 'sp-csv' && S.speedRows) JTM.csv.save('speed-' + new Date().toISOString().slice(0, 10) + '.csv', ['Request,Times,Whole wait typical ms,Slowest ms,On the server typical ms,Journeys to the database,Rows read each,Rows written each'].concat(S.speedRows.map(function (g) { return [g.fn, g.n, g.mid, g.max, g.srv === null ? '' : g.srv, g.tr === null ? '' : g.tr, g.had ? Math.round(g.read / g.had) : '', g.had ? Math.round(g.written / g.had) : ''].map(JTM.csv.cell).join(','); })));
       else if (k === 'res-csv' && S.lastRes) JTM.csv.save('question-' + new Date().toISOString().slice(0, 10) + '.csv', [S.lastRes.cols.map(JTM.csv.cell).join(',')].concat(S.lastRes.rows.map(function (r) { return S.lastRes.cols.map(function (c) { const v = fmt(r[c]); return JTM.csv.cell(/^[=+\-@]/.test(v) ? "'" + v : v); }).join(','); })).join('\n') + '\n');
       else if (k === 'h-prev') loadHistory(Math.max(1, S.hPage - 1));
       else if (k === 'h-next') loadHistory(S.hPage + 1);
