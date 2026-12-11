@@ -232,7 +232,7 @@
     };
   }
   const xml = function (t) { return new DOMParser().parseFromString(t, 'application/xml'); };
-  const tags = function (node, name) { return Array.prototype.slice.call(node.getElementsByTagName(name)); };
+  const tags = function (node, name) { return Array.prototype.slice.call(node.getElementsByTagNameNS('*', name)); };   // whatever prefix the file gives its tags
   const p2 = function (n) { return ('0' + n).slice(-2); };
   /* A date cell holds a count of days since 30 December 1899. */
   function serialDay(v) {
@@ -244,13 +244,13 @@
   async function readBook(file) {
     const get = await unzip(await file.arrayBuffer()), wb = xml(await get('xl/workbook.xml')), rels = {}, strings = [], dateStyle = [];
     tags(xml(await get('xl/_rels/workbook.xml.rels')), 'Relationship').forEach(function (r) { rels[r.getAttribute('Id')] = r.getAttribute('Target'); });
-    const ss = await get('xl/sharedStrings.xml'); if (ss) tags(xml(ss), 'si').forEach(function (si) { strings.push(tags(si, 't').filter(function (t) { return t.parentNode.nodeName !== 'rPh'; }).map(function (t) { return t.textContent; }).join('')); });
+    const ss = await get('xl/sharedStrings.xml'); if (ss) tags(xml(ss), 'si').forEach(function (si) { strings.push(tags(si, 't').filter(function (t) { return t.parentNode.localName !== 'rPh'; }).map(function (t) { return t.textContent; }).join('')); });
     const st = await get('xl/styles.xml');
     if (st) { const sx = xml(st), custom = {}; tags(sx, 'numFmt').forEach(function (f) { custom[f.getAttribute('numFmtId')] = f.getAttribute('formatCode') || ''; });
       const xfs = tags(sx, 'cellXfs')[0]; if (xfs) tags(xfs, 'xf').forEach(function (x) { const id = Number(x.getAttribute('numFmtId')), code = custom[id]; dateStyle.push((id >= 14 && id <= 22) || (id >= 45 && id <= 47) || (code !== undefined && /[dmyhs]/i.test(code.replace(/"[^"]*"|\[[^\]]*\]|\\./g, '')) && !/^[#0,.\s%]*$/.test(code))); }); }
     const out = [];
     for (const sh of tags(wb, 'sheet')) {
-      const target = rels[sh.getAttribute('r:id')] || '', text = await get(target.charAt(0) === '/' ? target.slice(1) : 'xl/' + target), grid = []; if (!text) continue;
+      const target = rels[sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')] || '', text = await get(target.charAt(0) === '/' ? target.slice(1) : 'xl/' + target), grid = []; if (!text) continue;
       tags(xml(text), 'row').forEach(function (row) {
         const line = [];
         tags(row, 'c').forEach(function (c) {
