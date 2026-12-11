@@ -6,8 +6,8 @@
  *
  * THE ORDER THAT WORKS: roles, role access, role features, then people, rosters, alumni, holidays, periods, and last the
  * gradebook classes. Passwords are never brought over: the old ones are sealed, so each person is given a new one here.
- * History (attendance, marks, evaluations, conduct, exam scores) is not part of this: it is loaded table by table when the
- * records are approved to move.
+ * History (Academic Coursework and Personal Development attendance, conduct, evaluation scores) has its own kinds:
+ * see history.mjs. They come after the rosters, since every mark is filed under a student who is already here.
  *
  *   kind       pasted from                         headings looked for
  *   roles      settings workbook, Roles            Order, Role, Level, Campus, Data Scope, Programs, Read Only, Active
@@ -41,9 +41,10 @@ import { makeAccounts } from './students.mjs';
 import { alumniAccounts, alumniRole, cleanQuals, DOING } from './alumni.mjs';
 import { daysOffChanged, PERSONAL_KEYS } from './settings.mjs';
 import { stamp, gbCfg } from './gradebook.mjs';
+import { HISTORY, HISTORY_KINDS } from './history.mjs';
 
 const MAX = 400;
-const KINDS = ['roles', 'access', 'features', 'people', 'roster', 'alumni', 'holidays', 'periods', 'classes', 'categories', 'planner', 'todos'];
+const KINDS = ['roles', 'access', 'features', 'people', 'roster', 'alumni', 'holidays', 'periods', 'classes', 'categories', 'planner', 'todos'].concat(HISTORY_KINDS);
 /** A row's cell by any of the names the heading may have, whatever the capitals or spaces around it. */
 function getter(row) { const m = {}; Object.keys(row || {}).forEach((k) => { m[String(k).trim().toLowerCase()] = row[k]; }); return (...names) => { for (const n of names) { const v = m[n.toLowerCase()]; if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim(); } return ''; }; }
 const yes = (v) => truthy(v) || /^(y|x|active)$/i.test(String(v).trim());
@@ -354,10 +355,11 @@ async function importOld(c, kind, rows, opt) {
   if (KINDS.indexOf(kind) < 0) fail('Choose what is being brought in.'); opt = opt || {};
   rows = asObjects(rows);
   if (!Array.isArray(rows) || !rows.length) fail('Paste the rows first, with their headings on the first line.');
-  if (rows.length > MAX) fail('At most ' + MAX + ' rows at a time. Paste the rest in a second go: nothing is added twice.');
+  /* A tab of history is taken whole: its sittings are put back as the tab has them, so half a tab would drop the other half's marks. */
+  if (HISTORY[kind] ? rows.length > 3000 : rows.length > MAX) fail(HISTORY[kind] ? 'That is more than 3,000 rows: bring it in one month at a time.' : 'At most ' + MAX + ' rows at a time. Paste the rest in a second go: nothing is added twice.');
   const out = { kind: kind, check: opt.check === true, rows: rows.length, add: 0, update: 0, skipped: [], notes: [] };
   out.skip = (i, why) => { out.skipped.push({ line: i + 2, why: why }); }; out.note = (i, why) => { out.notes.push({ line: i + 2, why: why }); };
-  await DO[kind](c, rows, opt, out);
+  await (DO[kind] || HISTORY[kind])(c, rows, opt, out);
   delete out.skip; delete out.note;
   if (!out.check) await audit(c, 'import.' + kind, '', '', null, { rows: out.rows, added: out.add, updated: out.update, skipped: out.skipped.length }, String(opt.campus || ''));
   return out;

@@ -207,3 +207,13 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
 10. History (attendance, marks, evaluations, conduct, exam scores) is not imported. Cut over at the start of a term or year,
     or load history as a separate piece of work once moving real records has been approved.
 11. Passwords are not carried over (the old ones cannot be read, by design). Everyone is given a new one.
+
+## 11 December: Database page organized, old portal's set-up brought in, history importer
+
+- Done: Database page in areas with names beside numbers, pick-lists, Lines, counts kept right after direct changes.
+- Done: import queue (schema v12), planner / categories / alumni-account kinds, people-after-rosters rule.
+- Done on the live site through the queue: roles, access, features, staff, six rosters, alumni, holidays, periods,
+  gradebook classes, planner categories, the owner's planner.
+- Done: history kinds (ac_month, pd_month, conduct_log, eval_scores), paste and whole-workbook upload. Checks: api_history, ui_history.
+- Open: the history itself is brought in by choosing the old sheets' Excel downloads on the live site (not retyped by hand).
+- Open: class-period sheets, gradebook workbooks, exam scores, tier adjustments are not imported (the ones looked at held test entries or none).

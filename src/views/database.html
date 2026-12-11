@@ -53,6 +53,13 @@
   .db-sql textarea:focus { outline:2px solid var(--accent); border-color:transparent; }
   .db-sql .row2 { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-top:.6rem; }
   .db-sql .hint { color:var(--mute); font-size:.82rem; }
+  .db-book { border:1px solid var(--line); border-radius:10px; padding:.6rem .8rem; margin:0 0 .9rem; background:var(--soft, transparent); }
+  .db-book > summary { cursor:pointer; font-weight:600; }
+  .db-bfile { border-top:1px solid var(--line); padding:.6rem 0; overflow-x:auto; }
+  .db-bfile .db-grid { width:100%; }
+  .db-bfile .db-grid td, .db-bfile .db-grid th { vertical-align:top; padding-right:1rem; }
+  .db-bfile .db-grid td:last-child { min-width:17rem; }
+  .db-bfile select, .db-book .row2 select { width:auto !important; max-width:15rem; display:inline-block; }
   .db-msg { margin:.8rem 1rem 0; padding:.6rem .8rem; border-radius:10px; font-size:.86rem; background:color-mix(in srgb,var(--bad) 12%,transparent); color:var(--bad); }
   .db-msg.good { background:color-mix(in srgb,var(--ok) 12%,transparent); color:var(--ok); }
   .db-h { padding:.7rem 1rem; border-bottom:1px solid var(--line); display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.2rem .8rem; font-size:.86rem; }
@@ -188,6 +195,10 @@
     ['classes', 'Gradebook Classes', 'Settings workbook, GB Classes tab. Headings: Campus, Year, Period, Term, Subject, Status. Bring the periods in first.'],
     ['categories', 'Planner Categories', 'Settings workbook, Categories tab. Headings: Category, Color.'],
     ['planner', "One Person's Planner", 'Settings workbook, Events tab. Headings: ID, Title, Category, Start, End, AllDay, RRULE, Exceptions, Notes, Owner, Audience, Created By. Only the entries under the email typed above are brought in, and they go to your own Planner. Entries an announcement made are left out.'],
+    ['ac_month', 'History: Academic Coursework Attendance, One Month', 'An Academic Coursework attendance sheet, one month tab. Headings: Student Name, Grade, then a column for each day. Choose the campus. A student is found by his name on that campus, so bring the rosters in first.'],
+    ['pd_month', 'History: Personal Development, One Month', 'A Personal Development attendance sheet, one tab (one kind of record for one month). Headings: Grade, Student Name, then a column for each sitting; or, for the duty lists, Date/Time, Grade, Name, Attendance. Choose the campus and which record it is.'],
+    ['conduct_log', 'History: Behavior & Conduct Log', 'A Behavior & Conduct sheet, a Weekly Log tab. Headings: Timestamp, Entry Date, Student Name, Grade, the six categories, Weekly Raw Total (/60), Submitted By. A line whose six scores do not add up to its total is left out.'],
+    ['eval_scores', 'History: Evaluation Scores', 'The Evaluations results sheet, one campus tab. Headings: Student Name, Grade, then August to July. Only the overall score is brought in; a month already filled in here is left as it is.'],
     ['todos', "One Person's To-Dos", 'Settings workbook, Todos tab. Headings: ID, Text, Done, Order, Date, Category, Owner. Only the to-dos under the email typed above are brought in, and they go to your own list.']
   ];
   /* What is copied from a spreadsheet arrives as lines of cells with a tab between them; a cell that holds a line break or a tab is wrapped in quotes. */
@@ -204,32 +215,157 @@
     row.push(cur); rows.push(row);
     return rows.filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); });
   }
+  /* ---- A WHOLE WORKBOOK OF HISTORY. An old sheet downloaded as an Excel file is read here, on this computer: the file is a
+     zip of small XML pages, and the browser can open both by itself. Each tab is matched to the record it holds and sent to
+     the same importer the pasted rows go to, one tab at a time, whole. ---- */
+  async function unzip(buf) {
+    const dv = new DataView(buf), u8 = new Uint8Array(buf), td = new TextDecoder(), files = {}; let e = buf.byteLength - 22;
+    while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('That is not an Excel file. In the sheet choose File, Download, Microsoft Excel.');
+    const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+    for (let i = 0; i < n; i++) { const nl = dv.getUint16(p + 28, true); files[td.decode(u8.subarray(p + 46, p + 46 + nl))] = { method: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), at: dv.getUint32(p + 42, true) }; p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true); }
+    return async function (name) {
+      const f = files[name]; if (!f) return '';
+      const start = f.at + 30 + dv.getUint16(f.at + 26, true) + dv.getUint16(f.at + 28, true), raw = u8.subarray(start, start + f.size);
+      if (f.method === 0) return td.decode(raw);
+      return await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    };
+  }
+  const xml = function (t) { return new DOMParser().parseFromString(t, 'application/xml'); };
+  const tags = function (node, name) { return Array.prototype.slice.call(node.getElementsByTagName(name)); };
+  const p2 = function (n) { return ('0' + n).slice(-2); };
+  /* A date cell holds a count of days since 30 December 1899. */
+  function serialDay(v) {
+    const d = new Date(Math.round((Number(v) - 25569) * 86400) * 1000); if (isNaN(d)) return String(v);
+    const day = d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
+    return Number(v) % 1 === 0 ? day : day + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ':' + p2(d.getUTCSeconds());
+  }
+  /** file: an .xlsx File. Gives [{ tab, grid }], every cell as the text the sheet shows. */
+  async function readBook(file) {
+    const get = await unzip(await file.arrayBuffer()), wb = xml(await get('xl/workbook.xml')), rels = {}, strings = [], dateStyle = [];
+    tags(xml(await get('xl/_rels/workbook.xml.rels')), 'Relationship').forEach(function (r) { rels[r.getAttribute('Id')] = r.getAttribute('Target'); });
+    const ss = await get('xl/sharedStrings.xml'); if (ss) tags(xml(ss), 'si').forEach(function (si) { strings.push(tags(si, 't').filter(function (t) { return t.parentNode.nodeName !== 'rPh'; }).map(function (t) { return t.textContent; }).join('')); });
+    const st = await get('xl/styles.xml');
+    if (st) { const sx = xml(st), custom = {}; tags(sx, 'numFmt').forEach(function (f) { custom[f.getAttribute('numFmtId')] = f.getAttribute('formatCode') || ''; });
+      const xfs = tags(sx, 'cellXfs')[0]; if (xfs) tags(xfs, 'xf').forEach(function (x) { const id = Number(x.getAttribute('numFmtId')), code = custom[id]; dateStyle.push((id >= 14 && id <= 22) || (id >= 45 && id <= 47) || (code !== undefined && /[dmyhs]/i.test(code.replace(/"[^"]*"|\[[^\]]*\]|\\./g, '')) && !/^[#0,.\s%]*$/.test(code))); }); }
+    const out = [];
+    for (const sh of tags(wb, 'sheet')) {
+      const target = rels[sh.getAttribute('r:id')] || '', text = await get(target.charAt(0) === '/' ? target.slice(1) : 'xl/' + target), grid = []; if (!text) continue;
+      tags(xml(text), 'row').forEach(function (row) {
+        const line = [];
+        tags(row, 'c').forEach(function (c) {
+          const ref = /^([A-Z]+)/.exec(c.getAttribute('r') || ''); let col = line.length; if (ref) { col = 0; ref[1].split('').forEach(function (ch) { col = col * 26 + ch.charCodeAt(0) - 64; }); col--; }
+          const t = c.getAttribute('t'), v = tags(c, 'v')[0], raw = v ? v.textContent : ''; let val = raw;
+          if (t === 's') val = strings[Number(raw)] || ''; else if (t === 'inlineStr') val = tags(c, 't').map(function (x) { return x.textContent; }).join(''); else if (t === 'b') val = raw === '1' ? 'TRUE' : 'FALSE';
+          else if (raw !== '' && t !== 'str' && t !== 'e' && dateStyle[Number(c.getAttribute('s'))]) val = serialDay(raw);
+          while (line.length < col) line.push(''); line[col] = String(val);
+        });
+        const at = Number(row.getAttribute('r')) - 1; while (grid.length < at) grid.push([]); grid.push(line);
+      });
+      out.push({ tab: sh.getAttribute('name') || '', grid: grid });
+    }
+    return out;
+  }
+  const letters = function (v) { return String(v || '').toLowerCase().replace(/[^a-z]/g, ''); };
+  const WHAT = { ac_month: 'Academic Coursework attendance', pd_month: 'Personal Development', conduct_log: 'Behavior & Conduct log', eval_scores: 'Evaluation scores' };
+  /** What a tab holds, from its name and its row of headings. kind '' with a reason: it is left out. */
+  function tabKind(tab, grid, fileName, camps) {
+    let at = -1; for (let i = 0; i < Math.min(grid.length, 6) && at < 0; i++) if ((grid[i] || []).slice(0, 4).some(function (c) { return ['student name', 'name', 'timestamp', 'date/time'].indexOf(String(c).trim().toLowerCase()) > -1; })) at = i;
+    if (at < 0) return { kind: '', why: 'no row of headings the portal knows' };
+    const rows = grid.slice(at).filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); }), h = rows[0].map(function (c) { return String(c).trim().toLowerCase(); }), o = { rows: rows, n: rows.length - 1, kind: '', pd: '', campus: '' };
+    const pd = PD_KINDS.filter(function (k) { return letters(tab).indexOf(letters(k)) === 0; })[0], camp = camps.filter(function (c) { return letters(tab) === letters(c); })[0];
+    if (o.n < 1) o.why = 'no rows under the headings';
+    else if (/^weekly log/i.test(tab) && h.indexOf('entry date') > -1) o.kind = 'conduct_log';
+    else if (pd) { o.kind = 'pd_month'; o.pd = pd; }
+    else if (h.indexOf('august') > -1 && h.indexOf('student name') > -1) { o.kind = 'eval_scores'; o.campus = camp || ''; }
+    else if (h[0] === 'student name' && /^[a-z]{3,9} \d{4}$/i.test(tab.trim())) { if (/\bP-?\d+\b|period/i.test(fileName)) o.why = 'a class period sheet: these are not brought in from here'; else if (h.length < 3) o.why = 'no days were taken in this month'; else o.kind = 'ac_month'; }
+    else o.why = 'not a tab of records';
+    return o;
+  }
+  function bookBox() {
+    const K = S.book = S.book || { files: [], year: '' }, camps = (window.CAMPUSES || []).map(function (c) { return c.name || c; });
+    const sel = function (cls, f, l, cur, list, blank) { return '<select class="form-select form-select-sm" style="width:auto" data-bk="' + cls + ':' + f + ':' + l + '" aria-label="' + blank + '"><option value="">' + blank + '</option>' + list.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>'; };
+    return '<details class="db-book" id="db_book"' + (K.files.length || K.open ? ' open' : '') + '><summary>A Whole Workbook Of History</summary>' +
+      '<p class="hint" style="margin:.5rem 0">Open an old attendance, conduct or evaluations sheet, choose <b>File, Download, Microsoft Excel</b>, and pick the file here. It is read on this computer. Every tab is matched to the record it holds; <b>Check All</b> says what would happen and changes nothing. A tab brought in twice adds nothing twice.</p>' +
+      '<div class="row2" style="margin:0 0 .5rem"><input type="file" id="db_bf" accept=".xlsx" multiple aria-label="Excel files downloaded from the old sheets"><label class="hint" for="db_by">Academic year of evaluation scores</label><input id="db_by" class="form-control form-control-sm" style="width:7rem" placeholder="2026-27" value="' + esc(K.year || '') + '"></div>' +
+      K.files.map(function (f, fi) {
+        return '<div class="db-bfile"><div class="row2" style="margin:0 0 .3rem"><b>' + esc(f.name) + '</b>' + sel('c', fi, -1, f.campus, camps.map(function (c) { return [c, c]; }), 'Which campus?') + '<button type="button" class="btn btn-sm btn-link" data-db="book-drop" data-i="' + fi + '">Remove</button></div>' +
+          (f.err ? '<div style="color:var(--bad)">' + esc(f.err) + '</div>' : '<table class="db-grid"><thead><tr><th>Tab</th><th>What It Holds</th><th>Rows</th><th>Result</th></tr></thead><tbody>' + f.lots.map(function (l, li) {
+            return '<tr><td>' + esc(l.tab) + '</td><td>' + (l.kind || !l.why ? sel('k', fi, li, l.kind, Object.keys(WHAT).map(function (k) { return [k, WHAT[k]]; }), 'Leave out') + (l.kind === 'pd_month' ? ' ' + sel('p', fi, li, l.pd, PD_KINDS.map(function (k) { return [k, k]; }), 'Which record?') : '') + (l.kind === 'eval_scores' ? ' ' + sel('e', fi, li, l.campus, camps.map(function (c) { return [c, c]; }), 'Which campus?') : '') : '<span class="hint">Left out: ' + esc(l.why) + '</span>') + '</td><td>' + (l.n || '') + '</td><td>' + (l.res || '') + '</td></tr>';
+          }).join('') + '</tbody></table>') + '</div>';
+      }).join('') +
+      (K.files.length ? '<div class="row2"><button type="button" class="btn btn-outline-dark btn-sm" data-db="book-check">Check All</button><button type="button" class="btn btn-dark btn-sm" data-db="book-go">Bring In All</button><span class="hint" id="db_bn">' + esc(K.say || '') + '</span></div>' : '') + '</details>';
+  }
+  function bookWire() {
+    const K = S.book, box = document.getElementById('db_book'); if (!box) return;
+    box.ontoggle = function () { K.open = box.open; };
+    document.getElementById('db_by').onchange = function () { K.year = this.value.trim(); };
+    document.getElementById('db_bf').onchange = function () {
+      const camps = (window.CAMPUSES || []).map(function (c) { return c.name || c; }), list = Array.prototype.slice.call(this.files); if (!list.length) return;
+      keepImport(); K.say = 'Reading...';
+      Promise.all(list.map(function (file) {
+        const f = { name: file.name, campus: camps.filter(function (c) { return file.name.toLowerCase().indexOf(c.toLowerCase()) > -1; })[0] || '', lots: [] };
+        return readBook(file).then(function (tabs) { f.lots = tabs.map(function (t) { const o = tabKind(t.tab, t.grid, file.name, camps); o.tab = t.tab; return o; }); return f; }, function (e) { f.err = e.message || 'The file could not be read.'; return f; });
+      })).then(function (fs) { fs.forEach(function (f) { K.files = K.files.filter(function (x) { return x.name !== f.name; }); K.files.push(f); }); K.say = ''; drawImport(); });
+    };
+    box.onchange = function (ev) {
+      const d = ev.target.getAttribute && ev.target.getAttribute('data-bk'); if (!d) return; const p = d.split(':'), f = K.files[Number(p[1])], l = f && f.lots[Number(p[2])], v = ev.target.value;
+      if (p[0] === 'c') f.campus = v; else if (p[0] === 'k') { l.kind = v; l.res = ''; } else if (p[0] === 'p') l.pd = v; else if (p[0] === 'e') l.campus = v;
+      keepImport(); drawImport();
+    };
+  }
+  function runBook(check, btn) {
+    const K = S.book, todo = []; keepImport();
+    K.files.forEach(function (f) { (f.lots || []).forEach(function (l) { if (l.kind) todo.push({ f: f, l: l }); }); });
+    const miss = todo.filter(function (x) { return !(x.l.kind === 'eval_scores' ? (x.l.campus || x.f.campus) : x.f.campus) || (x.l.kind === 'pd_month' && !x.l.pd); })[0];
+    if (!todo.length) { toast('There is no tab to bring in.', true); return; }
+    if (miss) { toast('Choose the campus' + (miss.l.kind === 'pd_month' && !miss.l.pd ? ' and the record' : '') + ' for ' + miss.f.name + ', ' + miss.l.tab + '.', true); return; }
+    let at = 0, bad = 0;
+    const list = function (title, l) { return l.length ? '<details><summary style="cursor:pointer">' + l.length + ' ' + title + '</summary>' + l.map(function (x) { return '<div class="hint">Line ' + x.line + ': ' + esc(x.why) + '</div>'; }).join('') + '</details>' : ''; };
+    const start = function () { btn.disabled = true; next(); };
+    function next() {
+      if (at >= todo.length) { K.say = (check ? 'Checked ' : 'Brought in ') + todo.length + (todo.length === 1 ? ' tab' : ' tabs') + (check ? ', nothing changed.' : '.') + (bad ? ' ' + bad + ' could not be read: see the list.' : ''); drawImport(); if (!check) { toast('Brought in'); loadTables(function () {}); } return; }
+      const x = todo[at++], l = x.l; K.say = (check ? 'Checking ' : 'Bringing in ') + at + ' of ' + todo.length + '...'; const n = document.getElementById('db_bn'); if (n) n.textContent = K.say;
+      api('importOld', l.kind, l.rows, { campus: l.kind === 'eval_scores' ? (l.campus || x.f.campus) : x.f.campus, kind: l.pd || '', year: K.year || '', check: check }).then(function (r) {
+        const what = r.sittings !== undefined ? r.sittings + (r.sittings === 1 ? ' sitting, ' : ' sittings, ') + r.marks + ' marks' : r.lines !== undefined ? r.lines + ' conduct lines' : (r.scores || 0) + ' scores';
+        l.res = '<b>' + (check ? 'Would bring in ' : 'Brought in ') + what + '</b>' + (r.update ? ' (' + r.update + ' already here, put back as the tab has them)' : '') + list('left out', r.skipped || []) + list('worth a look', r.notes || []); next();
+      }, function (e) { bad++; l.res = '<span style="color:var(--bad)">' + esc(e.message) + '</span>'; next(); });
+    }
+    if (check) return start();
+    JTM.confirm('Bring these ' + todo.length + (todo.length === 1 ? ' tab' : ' tabs') + ' into the portal? Run Check All first if you have not. A sitting already here is put back as the tab has it, never doubled.', { title: 'Bring In History', ok: 'Bring In' }).then(function (yes) { if (yes) start(); });
+  }
+  const HIST = ['ac_month', 'pd_month', 'conduct_log', 'eval_scores'], PD_KINDS = ['Dars/Tilawat Schedule', 'Dars/Tilawat Attendance', 'Madani Muzakara', 'Weekly Ijtima', 'Weekly Risala/Neik Amaal', 'Qafila/One Day in the Path'];
+  const isHist = function (k) { return HIST.indexOf(k) > -1; };
   function drawImport() {
     S.imp = S.imp || { kind: 'roles', campus: '', program: 'Jamia', text: '', res: null };
     const I = S.imp, k = IMP.filter(function (x) { return x[0] === I.kind; })[0], camps = (window.CAMPUSES || []).map(function (c) { return c.name || c; });
-    document.getElementById('db_body').innerHTML = '<div class="db-sql"><p class="hint" style="margin:0 0 .7rem">Copy the rows out of the old portal, <b>with their row of headings</b>, and paste them below. Do it in the order of the list: roles first, gradebook classes last. <b>Check</b> reads the rows and says what would happen, changing nothing. Passwords are not brought over: set a new one for each person under Roles &amp; Users. Attendance, marks and other history are not part of this.</p>' +
+    document.getElementById('db_body').innerHTML = '<div class="db-sql"><p class="hint" style="margin:0 0 .7rem">Copy the rows out of the old portal, <b>with their row of headings</b>, and paste them below. Do it in the order of the list: roles first, gradebook classes last. <b>Check</b> reads the rows and says what would happen, changing nothing. Passwords are not brought over: set a new one for each person under Roles &amp; Users. History comes last, after the rosters: one tab at a time by pasting, or a whole workbook at once below.</p>' + bookBox() +
       '<div class="row2" style="margin:0 0 .6rem;flex-wrap:wrap"><label class="hint" for="db_ik">Bringing in</label><select id="db_ik" class="form-select" style="width:auto">' + IMP.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === I.kind ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>' +
-      (I.kind === 'roster' ? '<select id="db_ic" class="form-select" style="width:auto" aria-label="Campus of this roster"><option value="">Which campus?</option>' + camps.map(function (c) { return '<option' + (c === I.campus ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select><select id="db_ip" class="form-select" style="width:auto" aria-label="Programme of this roster"><option' + (I.program === 'Jamia' ? ' selected' : '') + '>Jamia</option><option' + (I.program === 'Hifz' ? ' selected' : '') + '>Hifz</option></select>' : '') + '</div>' +
+      (I.kind === 'roster' || isHist(I.kind) ? '<select id="db_ic" class="form-select" style="width:auto" aria-label="Campus of these rows"><option value="">Which campus?</option>' + camps.map(function (c) { return '<option' + (c === I.campus ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' + (I.kind === 'roster' ? '<select id="db_ip" class="form-select" style="width:auto" aria-label="Programme of this roster"><option' + (I.program === 'Jamia' ? ' selected' : '') + '>Jamia</option><option' + (I.program === 'Hifz' ? ' selected' : '') + '>Hifz</option></select>' : '') +
+        (I.kind === 'pd_month' ? '<select id="db_ipk" class="form-select" style="width:auto" aria-label="Which Personal Development record"><option value="">Which record?</option>' + PD_KINDS.map(function (x) { return '<option' + (x === I.pd ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' : '') +
+        (I.kind === 'eval_scores' ? '<input id="db_iy" class="form-control" style="width:8rem" aria-label="Academic year of these scores" placeholder="2026-27" value="' + esc(I.year || '') + '">' : '') : '') + '</div>' +
       (I.kind === 'planner' || I.kind === 'todos' ? '<div class="row2" style="margin:0 0 .6rem"><label class="hint" for="db_io">The email these are under in the old portal</label><input id="db_io" class="form-control" style="width:auto;min-width:17rem" type="email" autocomplete="off" value="' + esc(I.owner || (window.ME && ME.email) || '') + '"></div>' : '') +
       '<p class="hint" style="margin:0 0 .5rem">' + esc(k[2]) + '</p>' +
       '<textarea id="db_it" spellcheck="false" aria-label="Rows pasted from the old portal" placeholder="Paste the rows here, headings first" style="min-height:11rem;white-space:pre;overflow:auto">' + esc(I.text) + '</textarea>' +
       '<div class="row2"><button type="button" class="btn btn-outline-dark btn-sm" data-db="imp-check">Check</button><button type="button" class="btn btn-dark btn-sm" data-db="imp-go">Bring In</button><span class="hint" id="db_in"></span></div><div id="db_ir">' + (I.res || '') + '</div></div>';
     document.getElementById('db_ik').onchange = function () { keepImport(); S.imp.kind = this.value; S.imp.res = null; S.imp.text = ''; drawImport(); };
+    bookWire();
     count();
     document.getElementById('db_it').oninput = count;
   }
   function count() { const t = document.getElementById('db_it'), n = t ? Math.max(0, cellsOf(t.value).length - 1) : 0, box = document.getElementById('db_in'); if (box) box.textContent = n ? n + (n === 1 ? ' row' : ' rows') + ' under the headings' : ''; }
-  function keepImport() { const I = S.imp, t = document.getElementById('db_it'), cmp = document.getElementById('db_ic'), pr = document.getElementById('db_ip'); if (t) I.text = t.value; if (cmp) I.campus = cmp.value; if (pr) I.program = pr.value; const ow = document.getElementById('db_io'); if (ow) I.owner = ow.value.trim(); }
+  function keepImport() { const I = S.imp, t = document.getElementById('db_it'), cmp = document.getElementById('db_ic'), pr = document.getElementById('db_ip'); if (t) I.text = t.value; if (cmp) I.campus = cmp.value; if (pr) I.program = pr.value; const ow = document.getElementById('db_io'); if (ow) I.owner = ow.value.trim(); const pk = document.getElementById('db_ipk'); if (pk) I.pd = pk.value; const yr = document.getElementById('db_iy'); if (yr) I.year = yr.value.trim(); }
   function runImport(check, btn) {
     keepImport(); const I = S.imp, cells = cellsOf(I.text);
     if (cells.length < 2) { toast('Paste the rows first, with their headings on the first line.', true); return; }
-    if (I.kind === 'roster' && !I.campus) { toast('Choose the campus of this roster.', true); return; }
+    if ((I.kind === 'roster' || isHist(I.kind)) && !I.campus) { toast('Choose the campus these rows belong to.', true); return; }
+    if (I.kind === 'pd_month' && !I.pd) { toast('Choose which Personal Development record this is.', true); return; }
     const head = cells[0].map(function (h) { return String(h).trim(); }), rows = cells.slice(1).map(function (r) { const o = {}; head.forEach(function (h, i) { if (h) o[h] = r[i] === undefined ? '' : r[i]; }); return o; });
     const go = function () {
-      btn.disabled = true; const all = { add: 0, update: 0, skipped: [], notes: [], accounts: 0, noId: 0 }, size = 300; let at = 0;
+      btn.disabled = true; const all = { add: 0, update: 0, skipped: [], notes: [], accounts: 0, noId: 0 }, size = isHist(I.kind) ? 3000 : 300; let at = 0;
       (function next() {
         if (at >= rows.length) return done(all);
-        api('importOld', I.kind, rows.slice(at, at + size), { campus: I.campus, program: I.program, owner: I.owner || '', check: check }).then(function (r) {
+        api('importOld', I.kind, rows.slice(at, at + size), { campus: I.campus, program: I.program, owner: I.owner || '', kind: I.pd || '', year: I.year || '', check: check }).then(function (r) {
           all.add += r.add || 0; all.update += r.update || 0; all.accounts += r.accounts || 0; all.noId += r.noId || 0;
           (r.skipped || []).forEach(function (x) { all.skipped.push({ line: x.line + at, why: x.why }); }); (r.notes || []).forEach(function (x) { all.notes.push({ line: x.line + at, why: x.why }); });
           at += size; next();
@@ -485,6 +621,9 @@
       else if (k === 'run') runSql();
       else if (k === 'imp-check') runImport(true, b);
       else if (k === 'imp-go') runImport(false, b);
+      else if (k === 'book-check') runBook(true, b);
+      else if (k === 'book-go') runBook(false, b);
+      else if (k === 'book-drop') { S.book.files.splice(Number(b.getAttribute('data-i')), 1); keepImport(); drawImport(); }
       else if (k === 'sp-refresh') drawSpeed();
       else if (k === 'sp-clear') { JTM.speed.clear(); drawSpeed(); }
       else if (k === 'sp-csv' && S.speedRows) JTM.csv.save('speed-' + new Date().toISOString().slice(0, 10) + '.csv', ['Request,Times,Whole wait typical ms,Slowest ms,On the server typical ms,Journeys to the database,Rows read each,Rows written each'].concat(S.speedRows.map(function (g) { return [g.fn, g.n, g.mid, g.max, g.srv === null ? '' : g.srv, g.tr === null ? '' : g.tr, g.had ? Math.round(g.read / g.had) : '', g.had ? Math.round(g.written / g.had) : ''].map(JTM.csv.cell).join(','); })));

@@ -104,3 +104,29 @@ code ran. Use the portal for a few minutes first, then press Refresh. Look here 
   workbooks or deploys anywhere a person can read.
 - Student records are handled with the same care a school gives them under FERPA: least access, every Developer
   change on the Database page is recorded and can be undone, password hashes and file contents are sealed from that page.
+
+## The Database page, and bringing the old portal in (11 December)
+
+**Database page.** The tables are listed under ten areas (People, Students, Campuses And Classes, Class Attendance, Gradebook,
+Programs, Reports And Year End, Planner And Notices, Help And Resources, Settings And Sign-In), each with a plain title above
+its raw name, and a Find A Table box. A cell that points at another table shows the name beside the number; a cell with a
+fixed list of values is changed from a pick-list; **Lines** on a student, person, class, role, sitting or folder opens the
+other table showing only that one's lines. A mark or a day changed straight in the table recounts the day and the month, so
+the pages and reports agree with the table.
+
+**Bringing things in** (Database, Bring In The Old Portal). Three ways, one importer behind all of them:
+
+1. Paste the rows of one tab, headings first, and choose what they are.
+2. Choose a whole workbook downloaded from the old sheets as an Excel file. It is read in the browser (no library, nothing
+   sent anywhere but the portal), every tab is matched to the record it holds, Check All changes nothing, Bring In All files it.
+3. Leave lots in the `import_queue` table (kind, opt, rows as a JSON list of lists). The five-minute job works through them
+   as the owner, a few each run, and writes what happened beside each.
+
+The order: roles, access, features, people, rosters, alumni (an Account column joins a graduate to a staff account), people
+again (adds staff roles to students who tutor), holidays, periods, classes, categories, planner. Then history, which needs the
+rosters: `ac_month`, `pd_month`, `conduct_log`, `eval_scores` (see `worker/mod/history.mjs`). A history tab is taken whole and
+can be brought in again without doubling anything. Not built: class-period attendance sheets, gradebook workbooks, exam
+scores and tier adjustments from the old workbook.
+
+**No archiving.** The old sheets were emptied into archive files each month. Here every month stays in the same tables and
+every page reads any month from them, so there is no archive step and nothing to restore.
