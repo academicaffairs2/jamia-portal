@@ -29,7 +29,7 @@ async def main():
         await portal_open(pg)
         await pg.screenshot(path='/tmp/shots/02-portal.png')
         names = await pg.evaluate("Array.from(document.querySelectorAll('.nav-list .navb')).filter(b=>!b.hidden).map(navName)")
-        ok('the menu has every page and the Database, with the Gradebook inside Islamic Studies', len(names) == 17 and names[0] == 'Planner' and names[-1] == 'Database' and 'Gradebook' not in names, names)
+        ok('the menu has every page and the Database, with the Gradebook inside Islamic Studies', len(names) == 18 and names[0] == 'Planner' and names[-1] == 'Database' and 'Gradebook' not in names, names)
         heads = await pg.evaluate("Array.from(document.querySelectorAll('.navsec')).filter(b=>!b.hidden).map(b=>b.textContent)")
         ok('in the four groups', heads == ['Overview', 'Students & Staff', 'Programs', 'General'], heads)
         ok('the portal opens on the first page', await pg.evaluate("JTM.current()") == 2)

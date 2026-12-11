@@ -6,14 +6,14 @@
  * hundreds of gaps. Holidays and excused days are never due.
  */
 import { fail, addDays } from '../core/util.mjs';
-import { register } from '../core/api.mjs';
+import { register, saveSettings } from '../core/api.mjs';
 import { whoIs } from '../core/roles.mjs';
 import { sameGrade, gradeOrd, today } from '../core/school.mjs';
 import { HOL_PROGS, daysOff } from './settings.mjs';
 import { gbPeriods, gbCfg, gbClasses, stamp } from './gradebook.mjs';
 import { PROGS, slotsOf, dueOn, progCampuses, selfStudent } from './programs.mjs';
 import { classDays } from './attendance.mjs';
-import { rpWho, rpCampusOk, rpStudents, rpCtx, rpGradebook, rpScore, rpConduct, rpEval, yearSpan, nice, r1, pctTxt, yrOf, RP_PD, RP_MONTHS, lastOf, offLine, periodLabel } from './reports.mjs';
+import { semesters, rpWho, rpCampusOk, rpStudents, rpCtx, rpGradebook, rpScore, rpConduct, rpEval, yearSpan, nice, r1, pctTxt, yrOf, RP_PD, RP_MONTHS, lastOf, offLine, periodLabel } from './reports.mjs';
 import { yearMonths } from './evals.mjs';
 
 const cell = (v, c) => (c ? { v: v, c: c } : v);
@@ -40,9 +40,12 @@ export function presets(ctx) {
   const t = ctx.today, yr = ctx.yr, end = t > yr.end ? yr.end : t, clip = (d) => (d < yr.start ? yr.start : d > end ? end : d);
   const p = t.split('-').map(Number), back = new Date(Date.UTC(p[0], p[1] - 4, p[2])).toISOString().slice(0, 10);
   const term = (ctx.terms || []).filter((x) => x.name === ctx.term && x.start && x.end)[0];
+  /* A semester's dates score that semester alone (see rpScore); the one today falls in comes first, an earlier one after Full Year. */
+  const sems = semesters(ctx), now = sems.filter((x) => x.a <= t.slice(0, 7) && t.slice(0, 7) <= x.b)[0] || null;
   const sem = term ? [term.start, term.end] : (t.slice(5, 7) >= '08' ? [yr.a + '-08-01', yr.a + '-12-31'] : [(yr.a + 1) + '-01-01', yr.end]);
   return [{ k: 'month', label: 'This Month', from: clip(t.slice(0, 8) + '01'), to: end }, { k: 'three', label: 'Last 3 Months', from: clip(addDays(back, 1)), to: end },
-    { k: 'semester', label: 'This Semester', from: clip(sem[0]), to: clip(sem[1]) }, { k: 'year', label: 'Full Year', from: yr.start, to: end }];
+    { k: 'semester', label: now ? now.name : 'This Semester', from: clip(sem[0]), to: clip(sem[1]), sem: now ? now.name : '' }, { k: 'year', label: 'Full Year', from: yr.start, to: end }]
+    .concat(sems.map((x, i) => ({ k: 'sem' + (i + 1), label: x.name, from: clip(x.a + '-01'), to: clip(lastOf(x.b)), sem: x.name, begun: x.a + '-01' <= end })).filter((x) => (!now || x.sem !== now.name) && x.begun));
 }
 function rangeOf(ctx, q) {
   const pre = presets(ctx), ok = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
@@ -169,7 +172,7 @@ function peopleRows(people) {
 function studentDoc(st, ctx, range, mode, keys, w) {
   const sc = rpScore(st, ctx), from = range.from, to = range.to, blocks = [], pg = (ctx.gb.pages[st.sid] || []), full = mode !== 'islamic', t = sc.tier;
   const h = hero('Student Report', st.name, ctx.campus + ' Campus, ' + st.year, range, ctx);
-  if (full) h.tier = { n: t.n, kind: t.kind, label: t.label, sub: t.kind === 'hifz' ? t.why : 'for the ' + ctx.yr.name + ' year so far', adjusted: t.kind === 'adjusted', why: t.why };
+  if (full) h.tier = { n: t.n, kind: t.kind, label: t.label, sub: t.kind === 'hifz' ? t.why : sc.sem ? 'for ' + sc.sem + ' alone' : 'for the ' + ctx.yr.name + ' year so far', adjusted: t.kind === 'adjusted', why: t.why };
   blocks.push(h);
   { const xn = excNote(ctx, from, to); if (xn) blocks.push({ t: 'note', text: xn }); }
   const mine = ctx.per.filter((p) => sameGrade(p.grade, st.grade) && (!keys || keys.indexOf(p.key) > -1));
@@ -331,9 +334,16 @@ async function rpOptions(c) {
       classes: per.map((p) => ({ key: p.key, year: yrOf(p.grade), period: p.period, subject: periodLabel(p.name, cls.filter((x) => x.key === p.key && x.term === cfg.term && x.status === 'open')) })) });
   }
   return { level: w.level, excusedDev: w.dev, teacher: w.level === 5, hifzOk: w.hifz && out.some((k) => k.students.some((x) => x.year === 'Hifz')), year: yr.name, campuses: out, presets: presets({ today: t, yr: yr, term: cfg.term, terms: cfg.terms || [] }),
-    canAdjust: w.level <= 4 && w.edit, canExam: w.edit, canSave: w.edit, canRefresh: false, live: true, source: /gradebook/i.test(String((c.set || {})['Tier Islamic Source'] || '')) ? 'Gradebook' : 'Final examinations', last: stamp(c), cadence: '' };
+    canAdjust: w.level <= 4 && w.edit, canExam: w.edit, canSource: w.level <= 2 && w.edit, canSave: w.edit, canRefresh: false, live: true, source: /gradebook/i.test(String((c.set || {})['Tier Islamic Source'] || '')) ? 'Gradebook' : 'Final examinations', last: stamp(c), cadence: '' };
 }
 /** kind: 'campus' | 'year' | 'class' | 'student'. q: { campus, grade, key, id, preset, from, to, hifz } */
+/** Where the Islamic Curriculum's 600 points come from: the final examinations entered here, or the Gradebook. The Supervisor and above. */
+async function rpSourceSave(c, src) {
+  const w = await rpWho(c); if (w.level > 2) fail('Only the Supervisor and above can change where the scores come from.', 403);
+  const v = /gradebook/i.test(String(src || '')) ? 'Gradebook' : 'Final examinations';
+  await saveSettings(c, { 'Tier Islamic Source': v });
+  return { ok: true, source: v };
+}
 async function rpReport(c, kind, q) {
   const w = await rpWho(c); q = q || {};
   if (kind === 'student') {
@@ -418,6 +428,7 @@ async function rpArchiveDelete(c, id) {
 register({
   rpOptions: { rule: ['Progress Reports', 'view'], run: rpOptions },
   rpReport: { rule: ['Progress Reports', 'view'], run: rpReport },
+  rpSourceSave: { rule: ['Progress Reports', 'edit'], write: true, run: rpSourceSave },
   rpMineDoc: { rule: 'session', run: rpMineDoc },
   rpArchiveSave: { rule: ['Progress Reports', 'edit'], run: rpArchiveSave },
   rpArchiveList: { rule: ['Progress Reports', 'view'], run: rpArchiveList },

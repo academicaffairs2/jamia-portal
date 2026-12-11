@@ -131,10 +131,11 @@ export async function rpCtx(c, campus, opts) {
   const ctx = { c: c, campus: campus, yr: yr, today: t, end: end, per: per, cls: cls, labels: labels, term: cfg.term, terms: cfg.terms || [], cfg: cfg, exams: E, adj: A, conduct: C, evals: V, roll: R, movers: Object.keys(moved).map(Number), people: people, hol: hol, one: one,
     gradebook: /gradebook/i.test(String(s['Tier Islamic Source'] || '')), minMarks: minMarks === null ? 3 : minMarks, minDays: minDays === null ? 5 : minDays, weights: conductWeights(c), range: null, rangeMap: null, gb: null };
   /** Attendance of one student in one thing (kind isl + class id, ac + '', pd + kind) for the year so far, or for one month. */
-  ctx.count = (kind, ref, sid, month) => { const o = blank(), r = R[kind + '|' + ref + '|' + sid]; if (!r) return o; Object.keys(r).forEach((m) => { if (month && m !== month) return; if (m > end.slice(0, 7)) return; const x = r[m]; o.P += x[0]; o.T += x[1]; o.A += x[2]; o.E += x[3]; }); return done(o); };
+  ctx.count = (kind, ref, sid, month, span) => { const o = blank(), r = R[kind + '|' + ref + '|' + sid]; if (!r) return o; Object.keys(r).forEach((m) => { if (month && m !== month) return; if (span && (m < span[0] || m > span[1])) return; if (m > end.slice(0, 7)) return; const x = r[m]; o.P += x[0]; o.T += x[1]; o.A += x[2]; o.E += x[3]; }); return done(o); };
   /** ... and for the dates of the report (set by ctx.setRange). */
   ctx.inRange = (kind, ref, sid) => { const x = ctx.rangeMap && ctx.rangeMap[kind + '|' + ref + '|' + sid]; return x ? done({ P: x[0], T: x[1], A: x[2], E: x[3] }) : blank(); };
-  ctx.setRange = async (range) => { ctx.range = range; ctx.rangeMap = await rangeCounts(ctx, range.from, range.to); };
+  /* A report for one semester scores that semester alone; any other dates give the year: the semesters averaged. */
+  ctx.setRange = async (range) => { ctx.range = range; ctx.sem = range.sem ? semesters(ctx).filter((x) => x.name === range.sem)[0] || null : null; ctx.rangeMap = await rangeCounts(ctx, range.from, range.to); };
   return ctx;
 }
 /** Whole months come from att_roll; the odd days at either end are counted from the marks themselves. */
@@ -198,12 +199,13 @@ export async function rpGradebook(ctx) {
 }
 
 /* ------------------------------------------------------------------ the points */
-function islamic(st, ctx) {
+function islamic(st, ctx, only) {
   const subs = {}, sems = [];
   if (ctx.gradebook) {
     const mine = (ctx.gb && ctx.gb.res[st.sid]) || {}, byTerm = {};
     ctx.cls.forEach((x) => { const r = mine[x.id]; if (!r || r.pct === null || r.pct === undefined) return; (byTerm[x.term] = byTerm[x.term] || {})[ctx.labels[x.id]] = [r.pct, r.counted]; });
     Object.keys(byTerm).forEach((term) => {
+      if (only && term !== only) return;
       const names = Object.keys(byTerm[term]); if (!names.length) return; let sum = 0;
       names.forEach((n) => { sum += byTerm[term][n][0]; const x = subs[n] || (subs[n] = { name: n, sum: 0, n: 0, counted: 0 }); x.sum += byTerm[term][n][0]; x.n++; x.counted += byTerm[term][n][1]; });
       sems.push(sum / names.length / 100);
@@ -211,6 +213,7 @@ function islamic(st, ctx) {
   } else {
     const e = ctx.exams[st.sid] || {};
     Object.keys(e).forEach((sem) => {
+      if (only && sem !== only) return;
       let a = 0, b = 0; Object.keys(e[sem]).forEach((id) => { const x = e[sem][id], n = x[2] || id; a += x[0]; b += x[1]; const y = subs[n] || (subs[n] = { name: n, sum: 0, n: 0, counted: 0 }); y.sum += x[0] / x[1] * 100; y.n++; y.counted += 99; });
       if (b) sems.push(a / b);
     });
@@ -233,18 +236,42 @@ export function rpEval(ctx, sid, from, to) {
   return out;
 }
 export const tierName = (n) => { const t = RP_TIERS.filter((x) => x[0] === n)[0]; return t ? 'Tier ' + n + ', ' + t[1] : 'No tier'; };
-/** One student's points for the year so far (or for one month: month 'yyyy-mm'), the rules that bind, and the tier they lead to. */
+/** The two semesters of the year, as the months each covers. From the Gradebook's semesters when both carry dates; otherwise August to December and January to July. */
+export function semesters(ctx) {
+  const y = ctx.yr.a, t = (ctx.terms || []).filter((x) => x.start && x.end).slice(0, 2);
+  return t.length === 2 ? t.map((x) => ({ name: x.name, a: x.start.slice(0, 7), b: x.end.slice(0, 7) })) : [{ name: 'Semester 1', a: y + '-08', b: y + '-12' }, { name: 'Semester 2', a: (y + 1) + '-01', b: (y + 1) + '-07' }];
+}
+const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length;
+/** One stretch of whole months (a to b, 'yyyy-mm'), each programme scored on its own full scale from what was entered in it. */
+function stretch(st, ctx, a, b) {
+  const from = a + '-01', to = lastOf(b) < ctx.today ? lastOf(b) : ctx.today, span = [a, b]; let pd = 0, any = false;
+  const areas = RP_PD.map((x) => { const k = ctx.count('pd', x.k, st.sid, '', span), pts = k.pct === null ? 30 : k.pct * 30; if (k.P + k.T + k.A + k.E > 0) any = true; pd += pts; return { name: x.name, P: k.P, T: k.T, A: k.A, E: k.E, n: k.n, pct: k.pct, pts: pts }; });
+  return { areas: areas, pd: pd, anyPd: any, conduct: rpConduct(ctx, st.sid, from, to), evals: rpEval(ctx, st.sid, from, to) };
+}
+/** One student's points, the rules that bind, and the tier they lead to.
+ *    month 'yyyy-mm'      that month alone
+ *    ctx.sem set          that semester alone (a report asked for one semester)
+ *    neither              THE YEAR: each semester that has begun is scored on its own full scale, and the semesters with
+ *                         something entered are averaged, programme by programme. Until the second semester begins the
+ *                         year is the first semester. */
 export function rpScore(st, ctx, month) {
-  const from = month ? month + '-01' : ctx.yr.start, to = month ? (lastOf(month) < ctx.today ? lastOf(month) : ctx.today) : ctx.today, o = { ic: null, ac: null, pd: null, bc: null };
-  let pd = 0;
-  o.areas = RP_PD.map((a) => { const k = ctx.count('pd', a.k, st.sid, month), pts = k.pct === null ? 30 : k.pct * 30; pd += pts; return { name: a.name, P: k.P, T: k.T, A: k.A, E: k.E, n: k.n, pct: k.pct, pts: pts }; });
-  o.pd = pd;
-  o.conduct = rpConduct(ctx, st.sid, from, to); o.bc = o.conduct.pts;
-  o.evals = rpEval(ctx, st.sid, from, to); o.ac = o.evals.pts;
-  o.isl = st.hifz ? { pts: null, sems: 0, subjects: [], src: '' } : islamic(st, ctx); o.ic = o.isl.pts;
-  o.att = st.hifz ? [] : ctx.per.filter((p) => sameGrade(p.grade, st.grade)).map((p) => Object.assign({ key: p.key, period: p.period }, ctx.count('isl', String(p.id), st.sid, month)));
+  const o = { ic: null, ac: null, pd: null, bc: null }, one = !month && ctx.sem ? ctx.sem : null, cur = ctx.end.slice(0, 7);
+  const begun = semesters(ctx).filter((x) => x.a <= cur), parts = month ? [stretch(st, ctx, month, month)] : one ? [stretch(st, ctx, one.a, one.b)] : begun.map((x) => stretch(st, ctx, x.a, x.b));
+  if (parts.length < 2) {
+    const x = parts[0] || stretch(st, ctx, ctx.yr.start.slice(0, 7), cur);
+    o.areas = x.areas; o.pd = x.pd; o.conduct = x.conduct; o.bc = x.conduct.pts; o.evals = x.evals; o.ac = x.evals.pts;
+  } else {
+    const whole = stretch(st, ctx, begun[0].a, begun[begun.length - 1].b), withPd = parts.filter((x) => x.anyPd), withC = parts.filter((x) => x.conduct.pts !== null), withE = parts.filter((x) => x.evals.pts !== null);
+    o.areas = whole.areas.map((ar, i) => Object.assign({}, ar, { pts: withPd.length ? mean(withPd.map((x) => x.areas[i].pts)) : 30 })); o.pd = o.areas.reduce((a, b) => a + b.pts, 0);
+    o.conduct = Object.assign({}, whole.conduct, { cats: whole.conduct.cats.map((k, j) => Object.assign({}, k, { pts: withC.length ? mean(withC.map((x) => x.conduct.cats[j].pts)) : null })), pts: withC.length ? mean(withC.map((x) => x.conduct.pts)) : null }); o.bc = o.conduct.pts;
+    o.evals = Object.assign({}, whole.evals, { pts: withE.length ? mean(withE.map((x) => x.evals.pts)) : null }); o.ac = o.evals.pts;
+    o.sems = begun.map((x, i) => ({ name: x.name, ac: parts[i].evals.pts, pd: parts[i].anyPd ? parts[i].pd : null, bc: parts[i].conduct.pts, ic: st.hifz ? null : islamic(st, ctx, x.name).pts }));
+  }
+  o.sem = one ? one.name : '';
+  o.isl = st.hifz ? { pts: null, sems: 0, subjects: [], src: '' } : islamic(st, ctx, one ? one.name : null); o.ic = o.isl.pts;
+  o.att = st.hifz ? [] : ctx.per.filter((p) => sameGrade(p.grade, st.grade)).map((p) => Object.assign({ key: p.key, period: p.period }, ctx.count('isl', String(p.id), st.sid, month, one ? [one.a, one.b] : null)));
   const a = ctx.adj[st.sid] || null; o.calc = { ic: o.ic, ac: o.ac, pd: o.pd, bc: o.bc }; o.adj = null;
-  if (a && !ctx.noAdjust) {
+  if (a && !ctx.noAdjust && !one) {                                     // an adjustment is for the year, not for one semester
     o.adj = { tier: a.tier, note: a.note, by: a.by, at: a.at, parts: [] };
     ['ic', 'ac', 'pd', 'bc'].forEach((k) => { if (a[k] !== null && a[k] !== undefined) { o[k] = Math.max(0, Math.min(RP_MAX[k], a[k])); o.adj.parts.push(k); } });
   }

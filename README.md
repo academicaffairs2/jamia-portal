@@ -130,3 +130,23 @@ scores and tier adjustments from the old workbook.
 
 **No archiving.** The old sheets were emptied into archive files each month. Here every month stays in the same tables and
 every page reads any month from them, so there is no archive step and nothing to restore.
+
+## Other Attendance, moved students, semesters (11 December, later)
+
+**Other Attendance.** A page of its own for attendance the Developer adds himself (a morning roll call, a weekend class). Its
+**Set Up** tab, for the Developer only, keeps the list: name, the days it is expected (`Mon-Fri`, `Mon, Wed`, `Fri`, `LAST`),
+the sittings in a day if more than one, who is on the list (everyone, Jamia, Hifz), the campuses, and whether it is a rota.
+The kinds are kept in the Settings key `Other Attendance` and are taken, looked back at and logged exactly like the built-in
+kinds (`prog` `xa` in `pg_days`). They carry no points, are not in a tier, and are not watched by Campus Status. The page is on
+the menu once one kind is in use. Staff take it, Teachers and Tutors look, a student sees his own marks.
+
+**A student who moves campus.** His marks stay with him: the month-by-month count (`att_roll`) is keyed by the campus of the
+sitting as well, and a report gathers a student's lines from every campus. History taken at the old campus is brought in by
+naming him in "At another campus now" on the import screen.
+
+**Semesters.** The year's points are the average of its semesters: each semester that has begun is scored on the full scale
+of each programme (600, 360, 180, 60) from what was entered in it, and the semesters with something entered are averaged,
+programme by programme. Until the second semester begins the year is the first semester. A report for one semester (the
+semester's own button among the dates) scores that semester alone, and adjustments are for the year only. Semesters are the
+Gradebook's two semesters when both carry dates, otherwise August to December and January to July.
+The Supervisor and above switch the Islamic Curriculum between the final examinations and the Gradebook on the Progress Reports page.

@@ -16,6 +16,9 @@ const N1 = (await dev.call('gbAddLine', H11, 'Semester 1', 'Nahw')).id, S1 = (aw
 let o = await ph.call('rpOptions');
 ok('a principal may generate for his campus: its years, students and classes', o.campuses.length === 1 && o.campuses[0].campus === 'Houston' && o.campuses[0].students.length === 3 && o.campuses[0].years.map((y) => y.label + ':' + y.n).join() === '1st Year:3' && o.hifzOk === false && (await dev.call('rpOptions')).campuses.filter((k) => k.campus === 'Houston')[0].students.length === 4 && o.campuses[0].classes.length === 2 && o.campuses[0].classes[0].subject === 'Nahw' &&
   o.presets.length === 4 && o.canAdjust && o.canExam && o.source === 'Final examinations' && o.live === true, o.campuses[0]);
+ok('the semester in progress is one of the choices, by its name, and scores that semester alone', o.presets[2].label === 'Semester 1' && o.presets[2].sem === 'Semester 1' && o.presets[3].k === 'year' && o.canSource === false && (await dev.call('rpOptions')).canSource === true);
+ok('only the Supervisor and above choose between the examinations and the Gradebook', /Only the Supervisor and above/.test(await ph.why('rpSourceSave', 'Gradebook')) && (await dev.call('rpSourceSave', 'Gradebook')).source === 'Gradebook' && (await dev.call('rpOptions')).source === 'Gradebook' && (await dev.call('rpSourceSave', 'Final examinations')).source === 'Final examinations' && (await dev.call('rpOptions')).source === 'Final examinations');
+await dev.call('dbExec', "DELETE FROM settings WHERE key = 'Tier Islamic Source'", 'CHANGE');
 const id = {}; o.campuses[0].students.forEach((s) => { id[s.name] = s.id; });
 o = await th.call('rpOptions');
 ok('a teacher gets his own classes and their students, no Hifz', o.teacher === true && o.campuses[0].classes.length === 1 && o.campuses[0].students.length === 3 && !o.canAdjust);
