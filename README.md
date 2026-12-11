@@ -203,3 +203,18 @@ links stay), signs them out, and takes the Parent role off staff in the same pos
 subjects by semester, the monthly evaluations, the six areas of Personal Development with how many were attended, the six
 lines of conduct, the three tier rules, and the Principal's comments; and the card itself, which can be saved as a PDF.
 Nothing live, no other student, no rosters, reports or programs. Schema v15. Checks: `test/api_parents.mjs`, `test/ui_parents.py`.
+
+**Added the same night: the child's progress, requests and announcements for parents (schema v16).**
+- *Progress So Far*: for each child the parent sees the overview the student has of himself (tier, score, four programs,
+  live), and View The Full Report opens the student's own full report (attendance class by class, every subject, each
+  program) for This Month, Last 3 Months, This Semester or Full Year. `ppChild`, `ppChildReport`, built on `overviewOf` and
+  `overviewDoc`; both refuse any student not linked to the account. Looking only.
+- *Requests And Messages*: a parent writes to the Principal of the child's campus (the USA Supervisor where there is none);
+  it is an ordinary request in the Principal's Action Center, titled "Parent of <student>". The Principal's answer shows on
+  the parent's page and puts a circle on their menu until seen. The Principal can also write first (Message, beside the
+  account); the parent answers on their page and the answer reaches his Action Center under Sent. At most five requests
+  waiting and ten a day per parent. Parents have no Action Center.
+- *Announcements For Parents* (`parent_news`): posted by the Principal and above on the Parent Portal page, for their
+  campus (every campus only for a role over all of them), all years or some, optionally until a date. Parents see those
+  that reach one of their children; new ones carry a circle until opened; a changed one is new again. A Principal also sees,
+  to read only, what was posted to every campus. Separate from the school's Announcements page (staff and students).

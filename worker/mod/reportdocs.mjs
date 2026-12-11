@@ -470,10 +470,16 @@ async function rpReport(c, kind, q) {
 async function rpMineDoc(c) {
   const me = await whoIs(c); if ((me.isOwner && !me.previewing) || me.rowScope !== 'own' || !me.email) return null;
   const s = await selfStudent(c, me); if (!s) return null;
+  return overviewDoc(c, s, 3, 'My Overview');
+}
+/** One student's whole report as he sees it himself: every program, class by class and subject by subject. For the student, or for
+ *  his parent (the caller has checked who is asking). s: { id, campus }; i: which stretch of dates (0 this month, 1 three months,
+ *  2 this semester, 3 the full year); title: 'My Overview' for the student, otherwise the student's name is used. */
+export async function overviewDoc(c, s, i, title) {
   const st = (await rpStudents(c, s.campus, true, s.id))[0]; if (!st) return null;
-  const ctx = await rpCtx(c, s.campus, { student: s.id }), range = presets(ctx)[3]; await ctx.setRange(range); await rpGradebook(ctx);
+  const ctx = await rpCtx(c, s.campus, { student: s.id }), ps = presets(ctx), range = ps[Number(i) >= 0 && Number(i) <= 3 ? Number(i) : 3] || ps[3]; await ctx.setRange(range); await rpGradebook(ctx);
   const doc = studentDoc(st, ctx, range, 'own', null, { name: 'the portal' });
-  doc.blocks[0].kind = 'My Overview'; doc.title = 'My Overview';
+  doc.blocks[0].kind = title || 'Progress Report'; doc.title = title || st.name + ', ' + range.label;
   doc.blocks.forEach((b) => { if (b.t === 'foot') b.text = 'Worked out from what has been entered in the portal up to this moment.'; });
   return doc;
 }

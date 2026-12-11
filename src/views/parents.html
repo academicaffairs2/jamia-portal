@@ -38,17 +38,29 @@
   .pp-rule { display:flex; gap:.55rem; padding:.35rem 0; font-size:.88rem; } .pp-rule i { flex:0 0 1.2rem; height:1.2rem; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:.72rem; font-weight:700; background:var(--soft); color:var(--mute); }
   .pp-rule i.y { background:#dff3e8; color:#116246; } .pp-rule i.x { background:#fde2e2; color:#a12d2d; } .pp-rule b { display:block; }
   .pp-note { color:var(--mute); font-size:.84rem; margin:.2rem 0 .6rem; }
+  .pp-h4 { font-family:Newsreader,Georgia,serif; font-size:1.12rem; margin:1.2rem 0 .15rem; display:flex; flex-wrap:wrap; gap:.3rem .8rem; align-items:baseline; justify-content:space-between; } .pp-h4:first-child { margin-top:0; } .pp-h4 small { font:500 .78rem Inter,system-ui,sans-serif; color:var(--mute); }
+  .pp-tile em { display:block; font-style:normal; font-size:.74rem; color:var(--mute); margin-top:.15rem; } .pp-tile.main em { color:#fff; opacity:.9; }
+  .pp-form textarea { flex:1 1 100%; min-height:84px; } .pp-form select { flex:0 1 200px; }
+  .pp-reqs { background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); margin-top:1rem; padding:1rem 1.1rem 1.1rem; }
+  .pp-reqs h3 { font-family:Newsreader,Georgia,serif; font-size:1.3rem; margin:0 0 .2rem; }
+  .pp-req { border-top:1px solid var(--line); padding:.75rem 0 .2rem; } .pp-req header { display:flex; flex-wrap:wrap; gap:.3rem .6rem; align-items:baseline; } .pp-req header b { flex:1 1 200px; } .pp-req header span { font-size:.78rem; color:var(--mute); }
+  .pp-req p { white-space:pre-wrap; margin:.3rem 0; font-size:.9rem; overflow-wrap:anywhere; } .pp-req .ans { background:var(--soft); border-radius:10px; padding:.5rem .7rem; margin:.4rem 0; } .pp-req .ans span { display:block; font-size:.76rem; color:var(--mute); margin-bottom:.15rem; }
+  .pp-req.fresh { border-left:3px solid #1f7a5c; padding-left:.7rem; }
+  .pp-tabs { display:flex; flex-wrap:wrap; gap:.4rem; margin:.2rem 0 .4rem; } .pp-tabs .pp-pill b { display:inline-grid; place-items:center; min-width:1.2rem; height:1.2rem; margin-left:.35rem; border-radius:99px; background:#c23a3a; color:#fff; font-size:.7rem; padding:0 .3rem; }
+  .pp-checks { display:flex; flex-wrap:wrap; gap:.25rem .9rem; flex:1 1 100%; font-size:.84rem; align-items:center; } .pp-checks label { display:flex; gap:.3rem; align-items:center; white-space:nowrap; } .pp-form .pp-checks input, .pp-form input[type=date] { flex:none; }
+  .pp-until { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; font-size:.84rem; color:var(--mute); } .pp-until input { width:auto; }
   @media (max-width:640px) { .pp-st { grid-template-columns:1fr; } .pp-tools input { width:100%; } .pp-khead h3 { font-size:1.25rem; } }
 </style>
 <script>
 (function () {
-  var N = JTM.NUM['Parent Portal'], D = null, host = null, F = { campus: '', q: '', open: '', sel: {} };
+  var N = JTM.NUM['Parent Portal'], D = null, host = null, F = { campus: '', q: '', open: '', sel: {}, range: {}, tab: 'main' }, L = {}, R = null, NW = null;
+  var RANGES = ['This Month', 'Last 3 Months', 'This Semester', 'Full Year'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   function say(m, bad) { if (window.toast) window.toast(m, bad); }
   function day(d) { var p = String(d || '').slice(0, 10).split('-'); return p.length === 3 ? (+p[2]) + ' ' + MONTHS[+p[1] - 1] + ' ' + p[0] : ''; }
   function num(v) { return String(Math.round(v * 10) / 10); }
-  function load() { return api('ppHome').then(function (d) { D = d; draw(); }, function (er) { if (host) host.innerHTML = '<div class="soon-card"><h3 class="serif">This page did not load</h3><div class="mute">' + h(er.message) + '</div></div>'; }); }
+  function load() { return api('ppHome').then(function (d) { D = d; draw(); if (d.parent) more(); else getNews(); }, function (er) { if (host) host.innerHTML = '<div class="soon-card"><h3 class="serif">This page did not load</h3><div class="mute">' + h(er.message) + '</div></div>'; }); }
 
   /* ---------------------------------------------------------------- staff: the accounts */
   function flag(g) {
@@ -63,6 +75,10 @@
     if (kind === 'pw') return '<div class="pp-form"><input class="form-control form-control-sm" id="pp_pw" value="' + h(F.pw || '') + '" aria-label="Password for ' + h(g.name) + '" autocomplete="off" spellcheck="false">' +
       '<button class="btn btn-dark btn-sm" data-pp="pw-save" data-u="' + g.id + '">Save Password</button><button class="btn btn-outline-dark btn-sm" data-pp="shut">Cancel</button>' +
       '<small>Give this password to the parent with the username <b>' + h(g.username) + '</b>. They choose their own the first time they sign in. It cannot be read back after you save.</small></div>';
+    if (kind === 'msg') return '<div class="pp-form"><input class="form-control form-control-sm" id="pp_mt" maxlength="120" placeholder="What it is about" aria-label="What the message is about">' +
+      '<textarea class="form-control form-control-sm" id="pp_mb" maxlength="2000" placeholder="Your message to ' + h(g.name) + ' about ' + h(st.name) + '" aria-label="Message"></textarea>' +
+      '<button class="btn btn-dark btn-sm" data-pp="msg-save" data-s="' + st.id + '" data-u="' + g.id + '">Send Message</button><button class="btn btn-outline-dark btn-sm" data-pp="shut">Cancel</button>' +
+      '<small>The parent reads it in their portal. Their answer comes to your Action Center, under Sent. A parent\'s own requests arrive in your Action Center like any other request.</small></div>';
     var name = g && kind === 'edit' ? g.name : '', mail = g && kind === 'edit' ? g.email : '';
     return '<div class="pp-form"><input class="form-control form-control-sm" id="pp_name" placeholder="Parent\'s name" value="' + h(name) + '" aria-label="Parent\'s name">' +
       '<input class="form-control form-control-sm" id="pp_mail" type="email" placeholder="Parent\'s email" value="' + h(mail) + '" aria-label="Parent\'s email">' +
@@ -75,18 +91,21 @@
     gs.forEach(function (g) {
       out += '<div class="pp-acc"><div class="pp-who"><b>' + h(g.name) + '</b><span>' + h(g.email) + ', username ' + h(g.username) + '</span></div>' + flag(g) +
         (D.canEdit ? '<div class="pp-btns"><button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="pw" data-s="' + st.id + '" data-u="' + g.id + '">' + (g.password ? 'New Password' : 'Set Password') + '</button>' +
+          (g.active ? '<button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="msg" data-s="' + st.id + '" data-u="' + g.id + '">Message</button>' : '') +
           '<button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="edit" data-s="' + st.id + '" data-u="' + g.id + '">Edit</button>' +
           '<button class="btn btn-outline-dark btn-sm" data-pp="remove" data-s="' + st.id + '" data-u="' + g.id + '">Remove</button></div>' : '') +
-        form('pw', st, g) + form('edit', st, g) + '</div>';
+        form('pw', st, g) + form('edit', st, g) + form('msg', st, g) + '</div>';
     });
     if (gs.length && gs.length < D.max && D.canEdit) out += '<div class="pp-none"><button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="second" data-s="' + st.id + '">Add A Second Account</button></div>' + form('second', st, null);
     return out + '</div></div>';
   }
   function drawStaff() {
     var cs = D.campuses, ci = Math.max(0, cs.map(function (c) { return c.campus; }).indexOf(F.campus)), c = cs[ci], q = F.q.trim().toLowerCase();
-    var out = '<div class="pp-top"><div><h2>Parent Portal</h2><p>A parent account sees only the report cards released for the students linked to it. One account serves a whole family. An account closes by itself once all of its students have left the roster.</p></div>' +
-      '<div class="pp-tools">' + (cs.length > 1 ? cs.map(function (x) { return '<button class="pp-pill' + (x === c ? ' on' : '') + '" data-pp="campus" data-c="' + h(x.campus) + '">' + h(x.campus) + '</button>'; }).join('') : '') +
+    var out = '<div class="pp-top"><div><h2>Parent Portal</h2><p>A parent account sees only the students linked to it: their progress in every program, the report cards you release, and the announcements here. Parents write to you through it, and their requests arrive in your Action Center. One account serves a whole family, and it closes by itself once all of its students have left the roster.</p></div>' +
+      '<div class="pp-tools"' + (F.tab === 'news' ? ' hidden' : '') + '>' + (cs.length > 1 ? cs.map(function (x) { return '<button class="pp-pill' + (x === c ? ' on' : '') + '" data-pp="campus" data-c="' + h(x.campus) + '">' + h(x.campus) + '</button>'; }).join('') : '') +
       '<input class="form-control form-control-sm" id="pp_q" type="search" placeholder="Find a student or parent" value="' + h(F.q) + '" aria-label="Find a student or parent"></div></div>';
+    out += '<div class="pp-tabs">' + [['main', 'Parent Accounts'], ['news', 'Announcements For Parents']].map(function (t) { return '<button class="pp-pill' + (F.tab === t[0] ? ' on' : '') + '" data-pp="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    if (F.tab === 'news') { host.innerHTML = out + news(); return; }
     if (!c) { host.innerHTML = out + '<div class="pp-box"><div class="pp-empty">No students are on the roster yet.</div></div>'; return; }
     var list = c.students.filter(function (s) { return !q || (s.name + ' ' + s.guardians.map(function (g) { return g.name + ' ' + g.email + ' ' + g.username; }).join(' ')).toLowerCase().indexOf(q) > -1; }), years = [];
     list.forEach(function (s) { if (years.indexOf(s.year) < 0) years.push(s.year); });
@@ -99,6 +118,8 @@
   function find(sid) { var r = null; D.campuses.forEach(function (c) { c.students.forEach(function (s) { if (String(s.id) === String(sid)) r = s; }); }); return r; }
   function act(b) {
     var k = b.getAttribute('data-pp'), sid = b.getAttribute('data-s'), uid = b.getAttribute('data-u');
+    if (k === 'tab') { F.tab = b.getAttribute('data-t'); F.open = ''; return drawStaff(); }
+    if (k.indexOf('news-') === 0) return newsAct(k, b);
     if (k === 'campus') { F.campus = b.getAttribute('data-c'); F.open = ''; return drawStaff(); }
     if (k === 'shut') { F.open = ''; return drawStaff(); }
     if (k === 'open') { var kind = b.getAttribute('data-k'); F.open = kind + ':' + sid + ':' + (uid || ''); F.pw = kind === 'pw' ? JTM.pw.make() : ''; drawStaff(); var f = document.querySelector('#pg' + N + ' .pp-form input'); if (f) f.focus(); return; }
@@ -112,6 +133,10 @@
       var why = JTM.pw.check(pw, g && g.username, g && g.name); if (why) return say(why, true);
       b.disabled = true;
       return JTM.pw.seal(pw).then(function (sealed) { return api('ppPassword', uid, sealed); }).then(function () { F.open = ''; say('Saved. Give the parent the password now: it cannot be read back.'); return load(); }, function (er) { b.disabled = false; say(er.message, true); });
+    }
+    if (k === 'msg-save') {
+      b.disabled = true;
+      return api('ppMessage', { userId: uid, studentId: sid, title: document.getElementById('pp_mt').value, body: document.getElementById('pp_mb').value }).then(function () { F.open = ''; say('Sent. The answer will come to your Action Center, under Sent.'); drawStaff(); }, function (er) { b.disabled = false; say(er.message, true); });
     }
     if (k === 'remove') {
       if (!b._sure) { b._sure = true; b.textContent = 'Click Again To Remove'; setTimeout(function () { b._sure = false; b.textContent = 'Remove'; }, 5000); return; }
@@ -146,8 +171,95 @@
     if (b.comment) out += '<details class="pp-det" open><summary>Comments From The Principal</summary><div style="white-space:pre-wrap;padding-bottom:.6rem">' + h(b.comment) + '</div></details>';
     return out;
   }
+  /* The child as of this moment: the same overview the student has of himself, and his full report for a stretch of dates. */
+  function live(k, i) {
+    var d = L[k.id], ri = F.range[k.id] === undefined ? 3 : F.range[k.id], out = '<h4 class="pp-h4">Progress So Far<small>' + (d && d.as ? 'as of ' + h(day(d.as) + ', ' + String(d.as).slice(11, 16)) : 'every program, up to this moment') + '</small></h4>';
+    if (d === undefined) out += '<div class="skel" aria-label="Loading"><i></i><i></i></div>';
+    else if (!d) out += '<div class="pp-note">The figures could not be worked out just now. Open the page again in a moment.</div>';
+    else {
+      var t = d.tier || {};
+      out += '<div class="pp-sum" data-live="' + k.id + '">' + (d.hifz ? '' : '<div class="pp-tile main"><span>Tier Composite Score</span><b>' + (t.kind === 'pending' ? 'pending' : num(d.tcs)) + '</b>' + (t.kind === 'pending' ? '' : '<i> / 1200</i>') + '</div><div class="pp-tile main"><span>Tier</span><b>' + h(t.kind === 'pending' ? 'pending' : t.n === 0 ? 'No tier' : 'Tier ' + t.n) + '</b>' + (t.next ? '<em>' + h(t.next) + '</em>' : '') + '</div>') +
+        d.gauges.map(function (g) { return '<div class="pp-tile"><span>' + h(g.name) + '</span>' + (g.pts === null || g.pts === undefined ? '<b>pending</b><i> of ' + g.max + '</i>' : '<b>' + num(g.pts) + '</b><i> / ' + g.max + '</i>') + '<em>' + h(g.note || '') + (g.adjusted ? ' Adjusted by the administration.' : '') + '</em></div>'; }).join('') + '</div>' +
+        (t.why ? '<div class="pp-why">' + h(t.why) + '</div>' : '');
+    }
+    return out + '<div class="pp-acts"><div class="pp-rel" style="margin:0">' + RANGES.map(function (r, j) { return '<button class="pp-pill' + (j === ri ? ' on' : '') + '" data-pk="range" data-i="' + i + '" data-j="' + j + '">' + r + '</button>'; }).join('') + '</div>' +
+      '<button class="btn btn-dark btn-sm" data-pk="report" data-i="' + i + '">View The Full Report</button><small>Attendance class by class, every subject and grade, and each program. To look at only.</small></div>';
+  }
+  /* Requests to the Principal and messages from him. */
+  function reqs() {
+    var ks = D.children, out = '<div class="pp-reqs" id="pp_reqs"><h3>Requests And Messages</h3><div class="pp-note">A request goes to the Principal of your child\'s campus. The answer appears here.</div>';
+    if (ks.length) out += '<div class="pp-form">' + (ks.length > 1 ? '<select class="form-select form-select-sm" id="pp_rk" aria-label="Which child">' + ks.map(function (k) { return '<option value="' + k.id + '">About ' + h(k.name) + '</option>'; }).join('') + '</select>' : '') +
+      '<input class="form-control form-control-sm" id="pp_rt" maxlength="120" placeholder="What it is about" aria-label="What the request is about"><textarea class="form-control form-control-sm" id="pp_rb" maxlength="2000" placeholder="Write your request to the Principal" aria-label="Your request"></textarea>' +
+      '<button class="btn btn-dark btn-sm" data-pk="send">Send To The Principal</button></div>';
+    if (R === null) out += '<div class="skel" aria-label="Loading"><i></i></div>';
+    else if (!R.length) out += '<div class="pp-note" style="margin-top:.7rem">Nothing has been sent or received yet.</div>';
+    else out += R.map(function (q) {
+      var st = q.status === 'Open' ? 'Waiting for an answer' : q.status === 'Acknowledged' ? 'Seen, being looked into' : q.status === 'Done' ? 'Answered' : q.status;
+      return '<div class="pp-req' + (q.fresh ? ' fresh' : '') + '" data-req="' + h(q.id) + '"><header><b>' + h(q.title) + '</b><span>' + (q.mine ? 'You, ' : 'From ' + h(q.from) + ', ') + h(day(q.created)) + '</span><span class="pp-flag' + (q.open ? ' wait' : q.status === 'Cancelled' ? '' : ' ok') + '">' + h(q.mine ? st : q.open ? 'Waiting for your answer' : 'You answered') + '</span></header><p>' + h(q.body) + '</p>' +
+        (q.response ? '<div class="ans"><span>' + (q.mine ? 'Answer' + (q.answeredBy ? ' from ' + h(q.answeredBy) : '') + ', ' + h(day(q.updated)) : 'Your answer, ' + h(day(q.updated))) + '</span>' + h(q.response) + '</div>' : '') +
+        (q.mine && q.open ? '<div class="pp-btns"><button class="btn btn-outline-dark btn-sm" data-pk="cancel" data-q="' + h(q.id) + '">Take Back</button></div>' : '') +
+        (!q.mine && q.open ? '<div class="pp-form"><textarea class="form-control form-control-sm" maxlength="2000" placeholder="Write your answer" aria-label="Your answer"></textarea><button class="btn btn-dark btn-sm" data-pk="answer" data-q="' + h(q.id) + '">Send Answer</button></div>' : '') + '</div>';
+    }).join('');
+    return out + '</div>';
+  }
+  /* After the page is up: each child's live figures (one request each, so none is slow), then the requests and announcements. */
+  function more() {
+    D.children.forEach(function (k) { if (L[k.id] !== undefined && L[k.id] !== null) return; api('ppChild', k.id).then(function (d) { L[k.id] = d || null; redraw(); }, function () { L[k.id] = null; redraw(); }); });
+    getReqs(); getNews();
+  }
+  function badges() { if (window.navBadges) window.navBadges(); }
+  function getReqs() { return api('ppRequests').then(function (r) { R = r; redraw(); if (r.some(function (q) { return q.mine && q.fresh; }) && !(window.ME && ME.previewing)) api('ppSeen').then(badges, function () {}); }, function () { R = []; redraw(); }); }
+  /* Draws again without losing what is being typed. */
+  function redraw() {
+    if (!host || !D) return; var keep = {}, a = document.activeElement, aid = a && host.contains(a) ? a.id : '';
+    ['pp_rt', 'pp_rb', 'pp_rk', 'pp_nt', 'pp_nb', 'pp_nu', 'pp_nc'].forEach(function (id) { var x = document.getElementById(id); if (x) keep[id] = x.value; });
+    var top = window.scrollY; draw();
+    Object.keys(keep).forEach(function (id) { var x = document.getElementById(id); if (x) x.value = keep[id]; });
+    if (aid && document.getElementById(aid)) document.getElementById(aid).focus(); window.scrollTo(0, top);
+  }
+  /* ---------------------------------------------------------------- announcements for parents */
+  function yr(g) { return g === 'Hifz' ? 'Hifz' : String(g).replace(/^(\d+(?:st|nd|rd|th))\s+Grade$/i, '$1 Year'); }
+  function getNews() { return api('ppNews').then(function (d) { NW = d; redraw(); if (d.parent && F.tab === 'news') seenNews(); }, function () { NW = { items: [] }; redraw(); }); }
+  function seenNews() { if (!NW || !NW.parent || !NW.items.some(function (n) { return n.fresh; }) || (window.ME && ME.previewing)) return; NW.seen = true; redraw(); api('ppNewsSeen').then(badges, function () {}); }
+  function newsItem(n, staff) {
+    var who = staff ? (n.campus === 'ALL' ? 'Every campus' : h(n.campus)) + ', ' + (n.grades.length ? n.grades.map(yr).map(h).join(', ') : 'every year') + (n.until ? ', shown until ' + h(day(n.until)) : '') : '';
+    return '<div class="pp-req' + (n.fresh ? ' fresh' : '') + '" data-news="' + n.id + '"><header><b>' + h(n.title) + '</b><span>' + h(n.by || 'The Principal') + ', ' + h(day(n.posted)) + (n.updated ? ' (changed ' + h(day(n.updated)) + ')' : '') + '</span>' +
+      (staff ? '<span class="pp-flag' + (n.ended ? '' : ' ok') + '">' + (n.ended ? 'No longer shown' : 'Shown to parents') + '</span>' : n.fresh ? '<span class="pp-flag ok">New</span>' : '') + '</header>' +
+      (staff ? '<div class="pp-note" style="margin:.1rem 0">' + who + '</div>' : '') + '<p>' + h(n.body) + '</p>' +
+      (staff && NW.canEdit && !n.locked ? '<div class="pp-btns"><button class="btn btn-outline-dark btn-sm" data-pp="news-edit" data-n="' + n.id + '">Edit</button><button class="btn btn-outline-dark btn-sm" data-pp="news-del" data-n="' + n.id + '">Remove</button></div>' : '') + '</div>';
+  }
+  function newsForm() {
+    var e = F.edit ? NW.items.filter(function (n) { return n.id === F.edit; })[0] : null, gs = e ? e.grades : [];
+    return '<div class="pp-form" id="pp_nform"><select class="form-select form-select-sm" id="pp_nc" aria-label="Campus">' + NW.campuses.map(function (c) { return '<option value="' + h(c) + '"' + (e && e.campus === c ? ' selected' : '') + '>' + (c === 'ALL' ? 'Every campus' : h(c)) + '</option>'; }).join('') + '</select>' +
+      '<input class="form-control form-control-sm" id="pp_nt" maxlength="160" placeholder="Title" aria-label="Title" value="' + h(e ? e.title : '') + '">' +
+      '<textarea class="form-control form-control-sm" id="pp_nb" maxlength="4000" placeholder="The announcement for parents" aria-label="Announcement">' + h(e ? e.body : '') + '</textarea>' +
+      '<div class="pp-checks"><span>For:</span>' + NW.grades.map(function (g) { return '<label><input type="checkbox" class="pp-ng" value="' + h(g) + '"' + (gs.indexOf(g) > -1 ? ' checked' : '') + '>' + h(yr(g)) + '</label>'; }).join('') + '<span class="mute">(none ticked: every year)</span></div>' +
+      '<label class="pp-until">Show to parents until <input type="date" class="form-control form-control-sm" id="pp_nu" value="' + h(e ? e.until : '') + '" aria-label="Show until"> leave empty to show it until it is removed</label>' +
+      '<button class="btn btn-dark btn-sm" data-pp="news-save">' + (e ? 'Save Changes' : 'Post To Parents') + '</button>' + (e ? '<button class="btn btn-outline-dark btn-sm" data-pp="news-cancel">Cancel</button>' : '') + '</div>';
+  }
+  function news() {
+    var staff = NW && !NW.parent, out = '<div class="pp-reqs"><h3>Announcements' + (staff ? ' For Parents' : '') + '</h3><div class="pp-note">' + (staff ? 'Parents see these in their portal, for their own child\'s campus and year. They are separate from the school\'s Announcements page, which staff and students see.' : 'From the Principal of your child\'s campus.') + '</div>';
+    if (!NW) return out + '<div class="skel" aria-label="Loading"><i></i></div></div>';
+    if (staff && NW.canEdit) out += newsForm();
+    out += NW.items.length ? NW.items.map(function (n) { return newsItem(n, staff); }).join('') : '<div class="pp-note" style="margin-top:.7rem">' + (staff ? 'Nothing has been posted for parents yet.' : 'No announcements right now.') + '</div>';
+    return out + '</div>';
+  }
+  function newsAct(k, b) {
+    if (k === 'news-edit') { F.edit = +b.getAttribute('data-n'); drawStaff(); var t = document.getElementById('pp_nt'); if (t) { t.focus(); t.scrollIntoView({ block: 'center' }); } return; }
+    if (k === 'news-cancel') { F.edit = 0; return drawStaff(); }
+    if (k === 'news-del') {
+      if (!b._sure) { b._sure = true; b.textContent = 'Click Again To Remove'; setTimeout(function () { b._sure = false; b.textContent = 'Remove'; }, 5000); return; }
+      b.disabled = true; return api('ppNewsDelete', b.getAttribute('data-n')).then(function () { say('Removed'); return getNews(); }, function (er) { b.disabled = false; say(er.message, true); });
+    }
+    if (k === 'news-save') {
+      var gs = [].map.call(document.querySelectorAll('#pg' + N + ' .pp-ng:checked'), function (x) { return x.value; }); b.disabled = true;
+      return api('ppNewsSave', { id: F.edit || 0, campus: document.getElementById('pp_nc').value, grades: gs, title: document.getElementById('pp_nt').value, body: document.getElementById('pp_nb').value, until: document.getElementById('pp_nu').value })
+        .then(function () { say(F.edit ? 'Saved' : 'Posted. Parents see it now.'); F.edit = 0; ['pp_nt', 'pp_nb', 'pp_nu'].forEach(function (id) { var x = document.getElementById(id); if (x) x.value = ''; }); NW = null; return getNews(); }, function (er) { b.disabled = false; say(er.message, true); });
+    }
+  }
   function kid(k, i) {
     var out = '<div class="pp-kid" data-kid="' + k.id + '"><div class="pp-khead"><h3>' + h(k.name) + '</h3><span>' + h(k.year) + ', Jamia tul Madinah ' + h(k.campus) + (k.no ? ', Student ID ' + h(k.no) : '') + '</span></div><div class="pp-kbody">';
+    out += live(k, i) + '<h4 class="pp-h4">Report Cards<small>released by the Principal</small></h4>';
     if (!k.cards.length) return out + '<div class="pp-empty">No report card has been released yet. It will appear here as soon as the Principal releases it.</div></div></div>';
     var si = Math.min(F.sel[k.id] || 0, k.cards.length - 1), r = k.cards[si], b = r.card, mine = b.tier === null || b.tier === undefined ? -1 : b.tier, pend = b.programs.some(function (p) { return p.pts === null || p.pts === undefined; }) || (!b.hifz && (b.ic === null || b.ic === undefined));
     if (k.cards.length > 1) out += '<div class="pp-rel">' + k.cards.map(function (c, j) { return '<button class="pp-pill' + (j === si ? ' on' : '') + '" data-pk="pick" data-i="' + i + '" data-j="' + j + '">' + h(c.label + ', ' + c.year) + '</button>'; }).join('') + '</div>';
@@ -159,13 +271,26 @@
     return out + '</div></div>';
   }
   function drawParent() {
-    var ks = D.children, out = '<div class="pp-top"><div><h2>' + (ks.length === 1 ? 'Your Child\'s Progress' : 'Your Children\'s Progress') + '</h2><p>Report cards appear here when the Principal releases them. Each shows the points earned and what they were worked out from.</p></div></div>';
+    var ks = D.children, out = '<div class="pp-top"><div><h2>' + (ks.length === 1 ? 'Your Child\'s Progress' : 'Your Children\'s Progress') + '</h2><p>Each child\'s progress in every program as it stands now, the report cards the Principal has released, the school\'s announcements, and your requests to the Principal.</p></div></div>';
     if (!ks.length) out += '<div class="pp-kid"><div class="pp-empty">No student on the roster is linked to this account. Ask the Principal of your child\'s campus.</div></div>';
-    host.innerHTML = out + ks.map(kid).join('');
+    if (!ks.length) { host.innerHTML = out; return; }
+    var fresh = (R || []).filter(function (q) { return q.fresh; }).length, newN = NW && !NW.seen ? NW.items.filter(function (n) { return n.fresh; }).length : 0;
+    out += '<div class="pp-tabs">' + [['main', ks.length === 1 ? 'My Child' : 'My Children', 0], ['news', 'Announcements', newN], ['reqs', 'Requests And Messages', fresh]].map(function (t) { return '<button class="pp-pill' + (F.tab === t[0] ? ' on' : '') + '" data-pk="tab" data-t="' + t[0] + '">' + t[1] + (t[2] ? '<b>' + t[2] + '</b>' : '') + '</button>'; }).join('') + '</div>';
+    host.innerHTML = out + (F.tab === 'news' ? news() : F.tab === 'reqs' ? reqs() : ks.map(kid).join(''));
   }
   function actParent(b) {
-    var k = b.getAttribute('data-pk'), kd = D.children[+b.getAttribute('data-i')], j = +b.getAttribute('data-j'); if (!kd) return;
-    if (k === 'pick') { F.sel[kd.id] = j; return drawParent(); }
+    var k = b.getAttribute('data-pk'), kd = D.children[+b.getAttribute('data-i')], j = +b.getAttribute('data-j'), qid = b.getAttribute('data-q');
+    if (k === 'tab') { F.tab = b.getAttribute('data-t'); if (F.tab === 'news') seenNews(); return redraw(); }
+    if (k === 'send') {
+      var sel = document.getElementById('pp_rk'), sid = sel ? sel.value : D.children[0].id; b.disabled = true;
+      return api('ppRequestSend', { studentId: sid, title: document.getElementById('pp_rt').value, body: document.getElementById('pp_rb').value }).then(function (r) { document.getElementById('pp_rt').value = ''; document.getElementById('pp_rb').value = ''; say('Sent to the ' + r.to.replace(/\s*\(.*$/, '') + '.'); return getReqs(); }, function (er) { b.disabled = false; say(er.message, true); });
+    }
+    if (k === 'cancel') { b.disabled = true; return api('ppRequestCancel', qid).then(function () { say('Taken back'); return getReqs(); }, function (er) { b.disabled = false; say(er.message, true); }); }
+    if (k === 'answer') { var ta = b.parentNode.querySelector('textarea'); b.disabled = true; return api('ppRequestAnswer', qid, ta.value).then(function () { say('Answer sent'); badges(); return getReqs(); }, function (er) { b.disabled = false; say(er.message, true); }); }
+    if (!kd) return;
+    if (k === 'range') { F.range[kd.id] = j; return redraw(); }
+    if (k === 'report') { var ri = F.range[kd.id] === undefined ? 3 : F.range[kd.id]; b.disabled = true; b.textContent = 'Working It Out'; return Promise.all([JTM.lib('reports'), api('ppChildReport', kd.id, ri)]).then(function (got) { b.disabled = false; b.textContent = 'View The Full Report'; if (got[1]) window.RPT.showDoc(got[1]); else say('The report could not be worked out just now.', true); }, function (er) { b.disabled = false; b.textContent = 'View The Full Report'; say(er.message, true); }); }
+    if (k === 'pick') { F.sel[kd.id] = j; return redraw(); }
     if (k === 'card') { var r = kd.cards[j]; b.disabled = true; JTM.lib('reports').then(function () { b.disabled = false; window.RPT.showCard(kd.name + ', ' + r.label + ' Report Card', r); }, function (er) { b.disabled = false; say(er.message, true); }); }
   }
 

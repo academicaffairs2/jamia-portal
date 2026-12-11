@@ -87,6 +87,69 @@ b = await th.call('boot');
 ok('a teacher who is a parent keeps one account and gains the Parent role', r.made === false && b.me.roleChoices.indexOf('Parent') > -1 && b.me.level === 5, b.me.roleChoices);
 ok('his password stays with Roles & Users', /also has a staff account/.test(await refused(ph, 'ppPassword', uid['th@example.test'], sealed('Parent-Pass-4'))));
 
+/* ---------------- a parent's look at the child */
+let live = await khan.call('ppChild', id['Ali Khan']);
+ok('a parent sees the child\'s progress in every program as it stands now', live && live.name === 'Ali Khan' && live.gauges.map((g) => g.name).join() === 'Islamic Curriculum,Academic Coursework,Personal Development,Behavior & Conduct' && !!live.tier, live);
+let rep = await khan.call('ppChildReport', id['Ali Khan'], 3);
+ok('and the child\'s full report, for the year or a shorter stretch', rep && /Ali Khan, Full Year/.test(rep.title) && rep.blocks.length > 3 && /Ali Khan, This Month/.test((await khan.call('ppChildReport', id['Ali Khan'], 0)).title), rep && rep.title);
+ok('but never a child who is not linked to the account', /not linked to your account/.test(await refused(khan, 'ppChild', id['Umar Farooq'])) && /not linked to your account/.test(await refused(khan, 'ppChildReport', id['Zaid Omar'], 3)));
+ok('and staff cannot use the parent\'s view', /parent's own account/.test(await refused(ph, 'ppChild', id['Ali Khan'])));
+
+/* ---------------- requests and messages */
+r = await khan.call('ppRequestSend', { studentId: id['Bilal Khan'], title: 'Pick-up on Friday', body: 'May I collect Bilal early on Friday for a family wedding?' });
+ok('a parent sends a request, and it goes to the Principal of that child\'s campus', r.to === ROLE.P('Houston'), r);
+let ac = await ph.call('getActionCenter', {});
+let got = ac.items.filter((x) => x.kind === 'request' && /Pick-up on Friday/.test(x.title))[0];
+ok('it arrives in the Principal\'s Action Center, saying whose parent it is', !!got && /Parent of Bilal Khan/.test(got.title) && /Mr Khan, parent of Bilal Khan \(1st Year, Houston\)/.test(got.body), got);
+ok('the other campus\'s Principal does not get it', !(await pb.call('getActionCenter', {})).items.some((x) => /Pick-up/.test(x.title)));
+ok('a parent cannot write about a child who is not theirs', /not linked/.test(await refused(khan, 'ppRequestSend', { studentId: id['Zaid Omar'], title: 'x', body: 'y' })));
+let pr = await khan.call('ppRequests');
+ok('the parent sees it waiting', pr.length === 1 && pr[0].mine && pr[0].open && !pr[0].fresh, pr);
+await ph.call('updateRequest', got.id, 'Done', 'Yes, please sign him out at the office.');
+pr = await khan.call('ppRequests'); b = await khan.call('getNavBadges');
+ok('the Principal answers in his Action Center, and the parent sees the answer, marked new', pr[0].status === 'Done' && pr[0].response === 'Yes, please sign him out at the office.' && pr[0].answeredBy === 'Principal H' && pr[0].fresh === true && b['Parent Portal'] === 1, [pr[0], b]);
+await khan.call('ppSeen');
+ok('once seen, the circle clears', !(await khan.call('getNavBadges'))['Parent Portal'] && (await khan.call('ppRequests'))[0].fresh === false);
+r = await khan.call('ppRequestSend', { studentId: id['Ali Khan'], title: 'Another', body: 'A second question.' });
+await khan.call('ppRequestCancel', r.id);
+ok('a parent can take back a request not yet answered, but not one that was', (await khan.call('ppRequests')).filter((x) => x.id === r.id)[0].status === 'Cancelled' && /already been answered/.test(await refused(khan, 'ppRequestCancel', got.id)));
+for (let i = 0; i < 5; i++) await khan.call('ppRequestSend', { studentId: id['Ali Khan'], title: 'Q' + i, body: 'Question ' + i });
+ok('no more than five requests wait at once', /5 requests waiting/.test(await refused(khan, 'ppRequestSend', { studentId: id['Ali Khan'], title: 'Q6', body: 'Six' })));
+r = await ph.call('ppMessage', { userId: uid['khan.family@example.test'], studentId: id['Ali Khan'], title: 'Parent meeting', body: 'Can you come in on Sunday at 11?' });
+pr = await khan.call('ppRequests'); let msg = pr.filter((x) => x.id === r.id)[0];
+ok('the Principal writes to a parent, and the parent sees it waiting for an answer', !!msg && !msg.mine && msg.open && msg.from === 'Principal H' && /About Ali Khan: Parent meeting/.test(msg.title) && (await khan.call('getNavBadges'))['Parent Portal'] === 1, msg);
+ok('only to a parent of that child, at his own campus', /not linked/.test(await refused(ph, 'ppMessage', { userId: uid['khan.family@example.test'], studentId: id['Umar Farooq'], title: 'x', body: 'y' })) && /not at one of your campuses|only covers/.test(await refused(pb, 'ppMessage', { userId: uid['khan.family@example.test'], studentId: id['Ali Khan'], title: 'x', body: 'y' })));
+await khan.call('ppRequestAnswer', r.id, 'Yes, I will be there.');
+let sent = (await ph.call('getActionCenter', {})).sent.filter((x) => x.id === r.id)[0];
+ok('the parent answers, and the answer reaches the Principal under Sent', !!sent && sent.status === 'Done' && sent.response === 'Yes, I will be there.', sent);
+
+/* ---------------- announcements for parents */
+let nw = await ph.call('ppNews');
+ok('the Principal can post for his campus only, for every year or some', nw.parent === false && nw.canEdit === true && nw.campuses.join() === 'Houston' && nw.grades.indexOf('Hifz') > -1 && nw.items.length === 0, nw);
+ok('a Principal cannot post for every campus or another campus', /only covers/.test(await refused(ph, 'ppNewsSave', { campus: 'ALL', title: 'x', body: 'y' })) && /only covers/.test(await refused(ph, 'ppNewsSave', { campus: 'Baltimore', title: 'x', body: 'y' })));
+ok('a teacher cannot post at all', /do not have access/.test(await refused(th, 'ppNewsSave', { campus: 'Houston', title: 'x', body: 'y' })) || /Principal and above/.test(await refused(th, 'ppNewsSave', { campus: 'Houston', title: 'x', body: 'y' })));
+const n1 = await ph.call('ppNewsSave', { campus: 'Houston', title: 'Winter break', body: 'The campus closes from 22 December.' });
+const n2 = await ph.call('ppNewsSave', { campus: 'Houston', grades: ['2nd Grade'], title: 'Second year trip', body: 'A trip for the 2nd year.' });
+const n3 = await dev.call('ppNewsSave', { campus: 'ALL', title: 'From the head office', body: 'A word to every family.' });
+const n4 = await ph.call('ppNewsSave', { campus: 'Houston', title: 'Old news', body: 'Over already.', until: '2020-01-01' });
+const n5 = await pb.call('ppNewsSave', { campus: 'Baltimore', title: 'Baltimore only', body: 'Only for Baltimore.' });
+nw = await khan.call('ppNews');
+ok('a parent sees what reaches their children: their campus, their years, every campus, and nothing ended', nw.parent === true && nw.items.map((x) => x.title).sort().join() === 'From the head office,Winter break' && nw.items.every((x) => x.fresh), nw.items.map((x) => x.title));
+ok('the menu circle counts the new ones', (await khan.call('getNavBadges'))['Parent Portal'] === 2);
+await khan.call('ppNewsSeen');
+ok('once seen they are no longer new', (await khan.call('ppNews')).items.every((x) => !x.fresh) && !(await khan.call('getNavBadges'))['Parent Portal']);
+await ph.call('ppNewsSave', { id: n1.id, campus: 'Houston', title: 'Winter break (dates changed)', body: 'The campus closes from 23 December.' });
+nw = await khan.call('ppNews');
+ok('a changed announcement is new again', nw.items.filter((x) => x.id === n1.id)[0].fresh === true && nw.items.filter((x) => x.id === n1.id)[0].title === 'Winter break (dates changed)');
+ok('the other Baltimore family sees only Baltimore\'s and every campus\'s', (await omar.call('ppNews')).items.map((x) => x.title).sort().join() === 'Baltimore only,From the head office');
+nw = await ph.call('ppNews');
+ok('the Principal sees his campus\'s and what every campus was sent (to read only), the ended one marked', nw.items.length === 4 && nw.items.filter((x) => x.id === n3.id)[0].locked === true && /not for your campus/.test(await refused(ph, 'ppNewsDelete', n3.id)) && nw.items.filter((x) => x.id === n4.id)[0].ended === true && !nw.items.some((x) => x.id === n5.id), nw.items.map((x) => x.title));
+ok('he cannot change or remove another campus\'s', /not for your campus/.test(await refused(ph, 'ppNewsDelete', n5.id)) && /not for your campus/.test(await refused(ph, 'ppNewsSave', { id: n5.id, campus: 'Houston', title: 'x', body: 'y' })));
+await ph.call('ppNewsDelete', n2.id);
+ok('he removes his own', !(await ph.call('ppNews')).items.some((x) => x.id === n2.id));
+ok('parents cannot post', /only view|do not have access|Principal and above/.test(await refused(khan, 'ppNewsSave', { campus: 'Houston', title: 'x', body: 'y' })));
+ok('a parent account still changes nothing else', /only view|do not have access/.test(await refused(khan, 'saveAnnouncement', { title: 'x', message: 'y', campuses: ['ALL'], grades: ['ALL'] })));
+
 /* ---------------- closing */
 ok('while a child is on the roster the account stays open', (await dev.call('ppCloseNow')).closed === 0);
 await dev.call('dbExec', "UPDATE students SET status = 'alumni' WHERE id = " + id['Ali Khan'], 'CHANGE');

@@ -401,6 +401,10 @@ async function rpExamOne(c, q) {
 async function rpMine(c) {
   const me = await whoIs(c); if ((me.isOwner && !me.previewing) || me.rowScope !== 'own' || !me.email) return null;
   const s = await selfStudent(c, me); if (!s) return null;
+  return overviewOf(c, s);
+}
+/** The same overview for one student: his own, or his parent's look at it (the caller has checked who is asking). s: { id, campus }. */
+export async function overviewOf(c, s) {
   const st = (await rpStudents(c, s.campus, true, s.id))[0]; if (!st) return null;
   const ctx = await rpCtx(c, s.campus, { student: s.id }); if (ctx.gradebook && !st.hifz) await rpGradebook(ctx);
   const sc = rpScore(st, ctx), t = sc.tier, adjd = (k) => !!(sc.adj && sc.adj.parts.indexOf(k) > -1), g = [];
