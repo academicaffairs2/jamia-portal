@@ -65,7 +65,20 @@
   .pc-t .wait, .pc-tcs em { color:#8a6a1c; font-size:10.5px; font-style:normal; } .pc-t .low { background:#fff1c2; } .pc-t .bad { background:#e25b5b; color:#fff; } .pc-t .bad i { color:#fff; }
   .pc-t tfoot td { background:#d9ead3; font-weight:700; height:23px; } .pc-t .big { font-size:14px; }
   .pc-t td[data-card-score] { cursor:pointer; } .pc-t td[data-card-score]:hover, .pc-t td[data-card-score]:focus { box-shadow:inset 0 0 0 2px #1f7a5c; outline:none; } .pc-t td input { width:64px; height:18px; padding:0 4px; border:1px solid #1f7a5c; border-radius:4px; font:inherit; text-align:center; }
-  .rv-gaps a { color:inherit; font-weight:600; } .rv-adjform { margin-top:.5rem; padding:.55rem .6rem; background:var(--card); border:1px solid var(--line); border-radius:10px; color:var(--ink); } .rv-rel { display:flex; flex-wrap:wrap; gap:.4rem .6rem; align-items:center; margin-top:.5rem; } .rv-rel span { flex:1 1 260px; } .rv-kept.rv-rel { margin-top:0; }
+  .rv-gaps a { color:inherit; font-weight:600; } .rv-adjform { margin-top:.7rem; padding:.85rem 1rem .8rem; background:#fffdf6; border:1px solid #ecd9a3; border-radius:12px; color:#2b2a26; }
+  #rv_cardnote { color-scheme:light; }
+  .ra-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .8rem; margin-bottom:.65rem; } .ra-head b { font-size:.95rem; color:#1f7a5c; } .ra-head span { font-size:.8rem; color:#7b6a45; }
+  .ra-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(128px,1fr)); gap:.7rem .8rem; }
+  .ra-f { display:flex; flex-direction:column; gap:.25rem; min-width:0; margin:0; } .ra-l { font-size:.78rem; font-weight:600; color:#4a4433; }
+  .ra-w { font-size:.74rem; font-weight:400; color:#8a7b5a; }
+  .ra-in { display:flex; align-items:center; gap:.4rem; } .ra-in input { flex:1; min-width:0; } .ra-in i { font-style:normal; font-size:.78rem; color:#8a7b5a; white-space:nowrap; }
+  .rv-adjform .form-control, .rv-adjform .form-select, #rv_adjwho { background-color:#fff; border-color:#d9cba4; color:#2b2a26; }
+  .rv-adjform .form-select, #rv_adjwho { background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%234a4433' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e"); background-repeat:no-repeat; background-position:right .6rem center; background-size:12px 10px; padding-right:2rem; }
+  .rv-adjform .form-control:focus, .rv-adjform .form-select:focus, #rv_adjwho:focus { border-color:#1f7a5c; box-shadow:0 0 0 .2rem rgba(31,122,92,.15); }
+  .ra-why { margin-top:.75rem; }
+  .ra-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem .8rem; margin-top:.75rem; padding-top:.65rem; border-top:1px solid #f0e3bf; }
+  .ra-btns { display:flex; flex-wrap:wrap; gap:.4rem; margin-left:auto; }
+  .ra-save { background:#1f7a5c; border-color:#1f7a5c; color:#fff; font-weight:600; } .ra-save:hover, .ra-save:focus { background:#186449; border-color:#186449; color:#fff; } .ra-save:disabled { background:#8fb9a8; border-color:#8fb9a8; color:#fff; } .rv-rel { display:flex; flex-wrap:wrap; gap:.4rem .6rem; align-items:center; margin-top:.5rem; } .rv-rel span { flex:1 1 260px; } .rv-kept.rv-rel { margin-top:0; }
   .pc-t.roomy td { height:26px; font-size:12.5px; } .pc-t.tight td { height:18px; font-size:11px; } .pc-t.tighter td { height:14px; font-size:10px; }
   .pc-tcs { border:1px solid #b9d8c8; border-radius:8px; overflow:hidden; background:#fff; } .pc-tcs .lh { background:#1f7a5c; color:#fff; font-weight:700; padding:4px 10px; font-size:11px; }
   .pc-tcs .ln { display:flex; align-items:baseline; gap:3px; padding:4px 10px; border-bottom:1px solid #dcebe2; } .pc-tcs .ln span { flex:1; } .pc-tcs .ln b { font-size:13px; }
@@ -349,12 +362,12 @@
     if (doc.data.canRelease) {
       var r = doc.data.release, many = cards.length > 1;
       h += '<div class="rv-rel"><span id="rv_relsay">' + (r ? 'Released to students and parents as ' + e(doc.data.label) + ' on ' + e(when(r.at)) + ' by ' + e(r.by) + (r.n < cards.length ? ' (' + r.n + ' of ' + cards.length + ' cards)' : '') + '. They see the cards as they stood then, not later changes.' : 'Students and parents do not see ' + (many ? 'these cards' : 'this card') + ' until ' + (many ? 'they are' : 'it is') + ' released.') + '</span>' +
-        '<button class="btn btn-dark btn-sm" id="rv_release" onclick="RPT.release(this)">' + (r ? 'Release Again' : 'Release To Students And Parents') + '</button>' + (r ? '<button class="btn btn-outline-dark btn-sm" id="rv_unrelease" onclick="RPT.releaseBack(this)">Take Back</button>' : '') + '</div>';
+        '<button class="btn btn-sm ra-save" id="rv_release" onclick="RPT.release(this)">' + (r ? 'Release Again' : 'Release To Students And Parents') + '</button>' + (r ? '<button class="btn btn-outline-secondary btn-sm" id="rv_unrelease" onclick="RPT.releaseBack(this)">Take Back</button>' : '') + '</div>';
     }
     var adjs = cards.filter(function (b) { return b.canAdjust; });
     if (adjs.length) h += '<div class="rv-rel" id="rv_adjbar"><span>To change a student\'s points or tier on the card, adjust them here. The worked-out figures stay on record beside the change.</span>' +
       '<select class="form-select form-select-sm" style="width:auto" id="rv_adjwho" onchange="RPT.cardAdj(this.value)"><option value="">Adjust a student</option>' + adjs.map(function (b) { return '<option value="' + e(b.id) + '"' + (String(S.cardAdj) === String(b.id) ? ' selected' : '') + '>' + e(b.name) + (b.adj ? ' (adjusted)' : '') + '</option>'; }).join('') + '</select></div>' + cardAdjForm(adjs);
-    g.id = 'rv_cardnote'; g.className = 'rv-kept rv-gaps'; g.innerHTML = h; el('rv_scroll').insertBefore(g, el('rv_scroll').firstChild);
+    g.id = 'rv_cardnote'; g.className = 'rv-kept rv-gaps'; g.setAttribute('data-bs-theme', 'light'); g.innerHTML = h; el('rv_scroll').insertBefore(g, el('rv_scroll').firstChild);
   }
   /* Releasing asks twice: the first press says what will happen, the second does it. */
   function twice(btn, text) { if (btn._sure) return true; var was = btn.textContent; btn._sure = true; btn.textContent = text; setTimeout(function () { if (btn.parentNode && btn._sure) { btn._sure = false; btn.textContent = was; } }, 7000); return false; }
@@ -382,12 +395,19 @@
   function cardAdjForm(adjs) {
     var b = adjs.filter(function (x) { return String(x.id) === String(S.cardAdj); })[0]; if (!b) return '';
     var a = b.adj || {}, c = b.calc || {}, has = function (k) { return a[k] !== null && a[k] !== undefined; }, v = function (k) { return has(k) ? a[k] : ''; };
-    return '<div class="rv-adjform" data-adj-for="' + e(b.id) + '"><div class="d-flex flex-wrap gap-2 align-items-end">' +
-      '<label class="small">Tier <span class="mute">(worked out: ' + e(c.label || 'pending') + ')</span><select id="rv_ca_tier" class="form-select form-select-sm"><option value="">As worked out</option>' + [4, 3, 2, 1, 0].map(function (n) { return '<option value="' + n + '"' + (a.tier === n ? ' selected' : '') + '>' + (n ? 'Tier ' + n + ', ' + TN[n] : 'No tier') + '</option>'; }).join('') + '</select></label>' +
-      [['ic', 'Islamic Curriculum', 600], ['ac', 'Academic Studies', 360], ['pd', 'Personal Development', 180], ['bc', 'Behavior & Conduct', 60]].map(function (k) { var w = c[k[0]]; return '<label class="small">' + k[1] + ', of ' + k[2] + ' <span class="mute">(worked out: ' + (w === null || w === undefined ? 'not entered' : num(w)) + ')</span><input id="rv_ca_' + k[0] + '" type="number" min="0" max="' + k[2] + '" step="any" class="form-control form-control-sm" style="width:7rem" value="' + e(v(k[0])) + '"></label>'; }).join('') +
-      '<label class="small flex-grow-1">Why (kept with the adjustment, not printed)<input id="rv_ca_note" class="form-control form-control-sm" maxlength="400" value="' + e(a.note || '') + '"></label>' +
-      '<button class="btn btn-dark btn-sm" onclick="RPT.cardAdjSave(false)">Save Adjustment</button>' + (b.adj ? '<button class="btn btn-outline-danger btn-sm" onclick="RPT.cardAdjSave(true)">Remove Adjustment</button>' : '') + '<button class="btn btn-outline-dark btn-sm" onclick="RPT.cardAdj(\'\')">Close</button></div>' +
-      '<div class="small mute mt-1">Leave a box empty to keep what the portal works out. While an adjustment stands, this student\'s exam scores are locked.' + (b.adj ? ' Last changed by ' + e(a.by) + (a.at ? ', ' + e(a.at) : '') + '.' : '') + '</div></div>';
+    var was = function (w) { return w === null || w === undefined ? 'not entered' : num(w); };
+    return '<div class="rv-adjform" data-adj-for="' + e(b.id) + '">' +
+      '<div class="ra-head"><b>Adjusting ' + e(b.name) + '</b><span>Leave a box empty to keep what the portal works out.</span></div>' +
+      '<div class="ra-grid">' +
+      '<label class="ra-f"><span class="ra-l">Tier</span><select id="rv_ca_tier" class="form-select form-select-sm"><option value="">As worked out</option>' + [4, 3, 2, 1, 0].map(function (n) { return '<option value="' + n + '"' + (a.tier === n ? ' selected' : '') + '>' + (n ? 'Tier ' + n + ', ' + TN[n] : 'No tier') + '</option>'; }).join('') + '</select><span class="ra-w">Worked out: ' + e(c.label || 'pending') + '</span></label>' +
+      [['ic', 'Islamic Curriculum', 600], ['ac', 'Academic Studies', 360], ['pd', 'Personal Development', 180], ['bc', 'Behavior & Conduct', 60]].map(function (k) {
+        return '<label class="ra-f"><span class="ra-l">' + k[1] + '</span><span class="ra-in"><input id="rv_ca_' + k[0] + '" type="number" min="0" max="' + k[2] + '" step="any" class="form-control form-control-sm" placeholder="' + e(c[k[0]] === null || c[k[0]] === undefined ? '' : num(c[k[0]])) + '" value="' + e(v(k[0])) + '"><i>/ ' + k[2] + '</i></span><span class="ra-w">Worked out: ' + was(c[k[0]]) + '</span></label>';
+      }).join('') +
+      '</div>' +
+      '<label class="ra-f ra-why"><span class="ra-l">Why <span class="ra-w">(kept with the adjustment, not printed)</span></span><input id="rv_ca_note" class="form-control form-control-sm" maxlength="400" value="' + e(a.note || '') + '"></label>' +
+      '<div class="ra-foot"><span class="ra-w">While an adjustment stands, this student\'s exam scores are locked.' + (b.adj ? ' Last changed by ' + e(a.by) + (a.at ? ', ' + e(a.at) : '') + '.' : '') + '</span>' +
+      '<span class="ra-btns"><button class="btn btn-sm btn-outline-secondary" onclick="RPT.cardAdj(\'\')">Close</button>' + (b.adj ? '<button class="btn btn-sm btn-outline-danger" onclick="RPT.cardAdjSave(true)">Remove Adjustment</button>' : '') +
+      '<button class="btn btn-sm ra-save" onclick="RPT.cardAdjSave(false)">Save Adjustment</button></span></div></div>';
   }
   function cardAdj(id) { S.cardAdj = id || ''; cardNote(); var f = el('rv_ca_ic'); if (f) f.focus(); }
   function cardAdjSave(remove) {
