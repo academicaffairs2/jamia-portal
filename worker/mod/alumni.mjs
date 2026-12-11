@@ -19,7 +19,7 @@ import { saveHooks, removeAccount } from './rolesadmin.mjs';
 
 export const AL_NOTE = 'Alumni';
 const QUAL_KINDS = ['Degree', 'Certification', 'Ijazah', 'Other'], QUAL_MAX = 15;
-const DOING = ['Teaching', 'Imamat', 'Further Islamic Study', 'University Or College', 'Working', 'Service In Dawat-e-Islami', 'Other'];
+export const DOING = ['Teaching', 'Imamat', 'Further Islamic Study', 'University Or College', 'Working', 'Service In Dawat-e-Islami', 'Other'];
 const yearOf = (v) => { const m = /^(19[5-9]\d|20\d\d)$/.exec(String(v == null ? '' : v).trim()); return m ? m[1] : ''; };
 const classOf = (g) => (g ? 'Class of ' + g : '');
 const parse = (v) => { try { const x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
@@ -155,7 +155,7 @@ async function alAddPerson(c, q) {
 }
 
 /* ------------------------------------------------------------------ the Alumni page */
-function cleanQuals(list) {
+export function cleanQuals(list) {
   const txt = (x, n) => clean(x, n), out = [];
   (Array.isArray(list) ? list : []).forEach((q) => {
     if (!q || out.length >= QUAL_MAX) return; const title = txt(q.title, 120); if (!title) return;

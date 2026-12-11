@@ -3,6 +3,9 @@
 import asyncio, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from ui_lib import *
+async def table(pg, name):
+    # a table sits inside its group in the list: open the group, then pick it
+    await pg.evaluate("document.querySelector('[data-db-t=%s]').closest('details').open = true" % name); await pg.click('[data-db-t=%s]' % name)
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -35,9 +38,17 @@ async def main():
         ok('the background is drawn by its own worker', await pg.evaluate("new Promise(r => { var n = 0; (function w() { if (window.BGFX || n++ > 40) return r(!!window.BGFX); setTimeout(w, 200); })(); })"))
         # the Database page
         await pg.click('#b18'); await pg.wait_for_selector('.db-grid tbody tr')
-        ok('the Database page opens on the first ordinary table that holds something', await pg.inner_text('.db-head h3') == 'campuses', await pg.inner_text('.db-head h3'))
+        ok('the Database page opens on the people, under their plain name', await pg.inner_text('.db-head h3 code') == 'users' and 'People: People' in ' '.join((await pg.inner_text('.db-head h3')).split()), await pg.inner_text('.db-head h3'))
+        areas = await pg.evaluate("[].map.call(document.querySelectorAll('.db-area > summary'), function (s) { return s.firstChild.textContent; })")
+        ok('the tables are grouped by what they are about, people first', areas[0] == 'People' and 'Class Attendance' in areas and 'Gradebook' in areas and 'Programs' in areas and len(areas) >= 9, areas)
+        ok('only the group in use is open', await pg.evaluate("[].filter.call(document.querySelectorAll('.db-area'), function (d) { return d.open; }).map(function (d) { return d.dataset.dbArea; }).join()") == 'People')
+        ok('the table list shows every table with its line count', await pg.locator('.db-t').count() >= 60 and 'Marks' in await pg.evaluate("document.querySelector('[data-db-t=att_marks] b').textContent"))
+        await pg.fill('#db_tfind', 'attend'); await pg.wait_for_timeout(200)
+        found = await pg.evaluate("[].map.call(document.querySelectorAll('.db-area[open] .db-t'), function (b) { return b.dataset.dbT; })")
+        ok('Find a table narrows the list as you type, keeping the cursor', 'att_marks' in found and 'pg_marks' in found and 'users' not in found and await pg.evaluate("document.activeElement.id") == 'db_tfind', found)
+        await pg.fill('#db_tfind', ''); await pg.wait_for_timeout(200)
+        await table(pg, 'campuses'); await wait(pg, "document.querySelector('.db-head h3 code').textContent === 'campuses'")
         await pg.screenshot(path='/tmp/shots/03-database.png')
-        ok('the table list shows every table with its line count', await pg.locator('.db-t').count() >= 13)
         ok('four campuses', await pg.locator('.db-grid tbody tr').count() == 4)
         # change a cell
         cell = pg.locator('.db-grid tbody tr').nth(0).locator('td[data-c=tz]')
@@ -63,7 +74,7 @@ async def main():
         await pg.locator('.db-grid tbody tr').nth(4).locator('[data-db=del]').click(); await pg.click('#jtmAsk [data-a=yes]')
         await wait(pg, "document.querySelectorAll('.db-grid tbody tr').length === 4"); ok('the line is removed', True)
         # find, sort
-        await pg.click('[data-db-t=roles]'); await wait(pg, "document.querySelector('.db-head h3').textContent === 'roles'")
+        await table(pg, 'roles'); await wait(pg, "document.querySelector('.db-head h3 code').textContent === 'roles'")
         await pg.fill('#db_find', 'houston'); await wait(pg, "document.querySelectorAll('.db-grid tbody tr').length === 6")
         ok('find narrows the table as you type, and keeps the cursor in the box', await pg.evaluate("document.activeElement.id") == 'db_find')
         await pg.fill('#db_find', ''); await wait(pg, "document.querySelectorAll('.db-grid tbody tr').length === 21")
@@ -72,12 +83,12 @@ async def main():
         await pg.select_option('#db_col', 'level'); await pg.fill('#db_is', '4'); await wait(pg, "document.querySelectorAll('.db-grid tbody tr').length === 3")
         ok('one column can be narrowed to a value', True)
         # sealed and read-only tables
-        await pg.click('[data-db-t=creds]'); await wait(pg, "document.querySelector('.db-head h3').textContent.indexOf('creds') === 0")
+        await table(pg, 'creds'); await wait(pg, "document.querySelector('.db-head h3 code').textContent === 'creds'")
         ok('a sealed table shows no secrets and offers no editing', await pg.locator('.db-grid td.ed').count() == 0 and await pg.locator('[data-db=add]').count() == 0 and await pg.locator('[data-db=export]').count() == 0 and 'hash' not in await pg.inner_text('.db-grid thead'))
-        await pg.click('[data-db-t=auth_log]'); await wait(pg, "document.querySelector('.db-head h3').textContent.indexOf('auth_log') === 0")
+        await table(pg, 'auth_log'); await wait(pg, "document.querySelector('.db-head h3 code').textContent === 'auth_log'")
         ok('a log can be read and copied out, not changed', await pg.locator('.db-grid td.ed').count() == 0 and await pg.locator('[data-db=del]').count() == 0 and await pg.locator('[data-db=export]').count() == 1)
         # download
-        await pg.click('[data-db-t=campuses]'); await wait(pg, "document.querySelector('.db-head h3').textContent === 'campuses'")
+        await table(pg, 'campuses'); await wait(pg, "document.querySelector('.db-head h3 code').textContent === 'campuses'")
         async with pg.expect_download() as dl: await pg.click('[data-db=export]')
         d = await dl.value; path = await d.path(); text = open(path, encoding='utf-8-sig').read()
         ok('a copy downloads as CSV', d.suggested_filename.startswith('campuses-') and text.splitlines()[0] == 'id,name,tz,sort,active,number,id_next' and len(text.splitlines()) == 5, text[:200])
@@ -91,6 +102,26 @@ async def main():
         await pg.set_input_files('#db_file', '/tmp/shots/bad.csv'); await pg.wait_for_selector('#db_note .db-msg')
         ok('a file with a column the table does not have is refused', 'zone' in await pg.inner_text('#db_note'))
         # SQL
+        # names beside numbers, a list to pick from, and from a person to their lines
+        await table(pg, 'user_roles'); await wait(pg, "document.querySelector('.db-head h3 code').textContent === 'user_roles' && !!document.querySelector('.db-grid tbody tr')")
+        first = await pg.locator('.db-grid tbody tr').nth(0).locator('td[data-c=role_id]').inner_text()
+        ok('a number is shown with the name it stands for', 'Developer' in first and 'role' in await pg.inner_text('.db-grid thead'), first)
+        await table(pg, 'roles'); await wait(pg, "document.querySelector('.db-head h3 code').textContent === 'roles'")
+        cell = pg.locator('.db-grid tbody tr').nth(1).locator('td[data-c=scope]'); was = (await cell.inner_text()).split()[0]
+        await cell.click(); await pg.wait_for_selector('.db-grid td.editing select')
+        opts = await pg.evaluate("[].map.call(document.querySelectorAll('.db-grid td.editing select option'), function (o) { return o.value; })")
+        ok('a cell with a fixed list is changed by picking from it', opts == ['all', 'campus', 'own'], opts)
+        await pg.select_option('.db-grid td.editing select', 'campus' if was != 'campus' else 'all'); await wait(pg, "!document.querySelector('.db-grid td.editing')")
+        ok('and the pick is saved', 'Saved' in await toast_text(pg) and (await cell.inner_text()).split()[0] != was)
+        await pg.click('#toast button'); await wait(pg, "document.querySelectorAll('.db-grid tbody tr')[1].querySelector('td[data-c=scope]').textContent.indexOf('%s') === 0" % was)
+        await table(pg, 'users'); await wait(pg, "document.querySelector('.db-head h3 code').textContent === 'users'")
+        await pg.locator('.db-grid tbody tr').nth(0).locator('[data-db=lines]').click(); await pg.wait_for_selector('#jtmAsk')
+        picks = await pg.evaluate("[].map.call(document.querySelectorAll('#jtmAsk .ask-pick button'), function (b) { return b.textContent; })")
+        ok('Lines offers the tables that hold something of that person', any('Roles Each Person Holds' in x for x in picks) and 'Dev One' in await pg.inner_text('#jtmAsk h4'), picks)
+        await pg.locator('#jtmAsk .ask-pick button', has_text='Roles Each Person Holds').click(); await pg.wait_for_selector('.db-chip')
+        ok('and opens it on their lines alone, saying whose', 'Dev One' in await pg.inner_text('.db-chip') and await pg.inner_text('.db-head h3 code') == 'user_roles' and await pg.locator('.db-grid tbody tr').count() == 1)
+        await pg.click('[data-db=unlink]'); await wait(pg, "!document.querySelector('.db-chip')")
+        ok('Show Every Line goes back to the whole table', await pg.locator('.db-grid tbody tr').count() >= 1)
         await pg.click('[data-db-mode=sql]'); await pg.wait_for_selector('#db_sql')
         await pg.fill('#db_sql', 'SELECT level, COUNT(*) AS n FROM roles GROUP BY level ORDER BY level'); await pg.click('[data-db=run]'); await pg.wait_for_selector('#db_res .db-grid tbody tr')
         ok('a question is answered in a table', await pg.locator('#db_res .db-grid tbody tr').count() == 9)

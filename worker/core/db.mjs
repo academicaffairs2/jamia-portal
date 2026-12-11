@@ -200,6 +200,13 @@ export const MIGRATIONS = [
        seen INTEGER NOT NULL DEFAULT 1)`,
     `CREATE INDEX help_reports_email ON help_reports(email)`,
     `CREATE INDEX help_reports_status ON help_reports(status)`
+  ] },
+  { v: 12, name: 'imports that wait their turn', sql: [
+    // Rows from the old portal put here are brought in by the portal itself, a few at a time, with nobody signed in
+    // (importer.mjs). rows: the lines as a JSON list of lists, headings first, exactly as the old sheet has them.
+    `CREATE TABLE import_queue (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, opt TEXT NOT NULL DEFAULT '{}', rows TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', result TEXT NOT NULL DEFAULT '',
+       queued_at TEXT NOT NULL DEFAULT '', done_at TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX import_queue_status ON import_queue(status, id)`
   ] }
 ];
 
@@ -255,7 +262,7 @@ export const TABLE_NOTES = {
   requests: { about: 'Action Center: requests sent from one person to another, or to everyone holding a role. to_id 0 means it went to a role.' },
   notice_read: { about: 'Action Center: the reminders and closed requests each person dismissed.', guard: 'system' },
   missed_log: { about: 'Campus Status: attendance that was due, was never entered, and is now more than a month old.', guard: 'log' },
-  att_roll: { about: 'Reports: each student\'s attendance counted month by month (kind isl a class period, ac Academic Coursework, pd a Personal Development kind). Worked out again by the portal whenever attendance is saved, so changing it by hand does not last.', guard: 'system' },
+  att_roll: { about: 'Reports: each student\'s attendance counted month by month (kind isl a class period, ac Academic Coursework, pd a Personal Development kind). Worked out again by the portal whenever attendance is saved, so changing it by hand does not last.', guard: 'system', guard: 'system' },
   exam_scores: { about: 'Reports: final examination scores, one line per student, semester and class.' },
   alumni_details: { about: 'Alumni: how to reach a graduate, what he is doing now and what he has completed since, as he last confirmed it. One line per graduate.' },
   year_close: { about: 'The close of each academic year: who started it, which steps are finished, when it ended.', guard: 'system' },
@@ -269,7 +276,32 @@ export const TABLE_NOTES = {
   report_archive: { about: 'Reports: a report saved to the archive, kept exactly as it stood on the day it was saved. doc holds the whole report.' },
   tier_adjust: { about: 'Reports: a tier or a score set by the administration for one student for one academic year, with the note saying why.' },
   gb_log: { about: 'Gradebook: every mark that was changed after it was first entered, and every column removed.', guard: 'log' },
-  gb_history: { about: 'Gradebook: each student\'s overall result week by week, for the trend line.', guard: 'system' }
+  gb_history: { about: 'Gradebook: each student\'s overall result week by week, for the trend line.', guard: 'system' },
+  import_queue: { about: 'Rows from the old portal waiting to be brought in, and what happened to each lot. The portal works through them itself, every five minutes. status: waiting, done or failed.' }
+};
+
+/** WHERE EACH TABLE SITS ON THE DATABASE PAGE: its area, and the plain name it is listed under. The areas are shown in this
+ *  order, and a table in its own area in the order written here, the ones people change most first. */
+export const AREAS = ['People', 'Students', 'Campuses And Classes', 'Class Attendance', 'Gradebook', 'Programs', 'Reports And Year End', 'Planner And Notices', 'Help And Resources', 'Settings And Sign-In'];
+export const TABLE_PLACE = {
+  users: ['People', 'People'], user_roles: ['People', 'Roles Each Person Holds'], roles: ['People', 'Roles'], role_access: ['People', 'Pages Each Role Can Open'],
+  role_features: ['People', 'What Each Role May Do'], user_settings: ['People', 'Each Person\'s Own Settings'],
+  students: ['Students', 'Students'], alumni_details: ['Students', 'Alumni Details'], rosters: ['Students', 'Rosters'], batches: ['Students', 'Batches Added'], student_ids: ['Students', 'Student IDs Issued'],
+  campuses: ['Campuses And Classes', 'Campuses'], classes: ['Campuses And Classes', 'Class Periods'], class_teachers: ['Campuses And Classes', 'Who Teaches Each Period'],
+  days_off: ['Campuses And Classes', 'Holidays And Excused Days'], subjects: ['Campuses And Classes', 'Subjects'], curriculum: ['Campuses And Classes', 'Subjects And Books'],
+  att_marks: ['Class Attendance', 'Marks'], att_days: ['Class Attendance', 'Days Taken'], att_changes: ['Class Attendance', 'Changes Made'],
+  gb_marks: ['Gradebook', 'Marks'], gb_items: ['Gradebook', 'Graded Columns'], gb_classes: ['Gradebook', 'Gradebook Classes'], assignments: ['Gradebook', 'Assignments'], exam_scores: ['Gradebook', 'Final Exam Scores'],
+  gb_terms: ['Gradebook', 'Semesters'], gb_types: ['Gradebook', 'Grade Types'], gb_weights: ['Gradebook', 'A Subject\'s Own Percentages'], gb_log: ['Gradebook', 'Changes Made'], gb_history: ['Gradebook', 'Week By Week Trend'],
+  pg_marks: ['Programs', 'Attendance Marks'], pg_days: ['Programs', 'Attendance Sittings'], evaluations: ['Programs', 'Monthly Evaluations'], conduct: ['Programs', 'Conduct Scores'],
+  pg_changes: ['Programs', 'Attendance Changes Made'], conduct_changes: ['Programs', 'Conduct Changes Made'],
+  tier_adjust: ['Reports And Year End', 'Tier Adjustments'], year_records: ['Reports And Year End', 'Results Of Past Years'], report_archive: ['Reports And Year End', 'Saved Reports'],
+  year_roster_before: ['Reports And Year End', 'Rosters Before Each Close'], year_close: ['Reports And Year End', 'Year Closes'], att_roll: ['Reports And Year End', 'Attendance Counted By Month'],
+  events: ['Planner And Notices', 'Planner Entries'], todos: ['Planner And Notices', 'To-Do Lists'], categories: ['Planner And Notices', 'Planner Categories'], announcements: ['Planner And Notices', 'Announcements'],
+  requests: ['Planner And Notices', 'Action Center Requests'], todo_archive: ['Planner And Notices', 'Cleared To-Dos'], notice_read: ['Planner And Notices', 'Dismissed Notices'], missed_log: ['Planner And Notices', 'Old Missed Attendance'],
+  help_entries: ['Help And Resources', 'Help Guide'], help_reports: ['Help And Resources', 'Help Reports'], res_folders: ['Help And Resources', 'Resource Folders'], res_items: ['Help And Resources', 'Resource Files And Links'],
+  res_parts: ['Help And Resources', 'File Contents'],
+  settings: ['Settings And Sign-In', 'Settings'], import_queue: ['Settings And Sign-In', 'Imports Waiting'], sessions: ['Settings And Sign-In', 'Who Is Signed In'], creds: ['Settings And Sign-In', 'Passwords'],
+  auth_log: ['Settings And Sign-In', 'Sign-In Log'], audit: ['Settings And Sign-In', 'Change Log'], throttle: ['Settings And Sign-In', 'Sign-In Slow-Downs'], meta: ['Settings And Sign-In', 'Database Version']
 };
 
 let ready = null;   // one check per running copy of the server, not one per request

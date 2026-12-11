@@ -11,16 +11,49 @@
  *   - Table and column names are checked against the database before they go anywhere near a statement, and every value
  *     travels as a bound parameter.
  */
-import { fail, clean, csvCell } from '../core/util.mjs';
+import { fail, clean, csvCell, isDay } from '../core/util.mjs';
 import { register, audit, bumpSettings } from '../core/api.mjs';
-import { TABLE_NOTES, safeName } from '../core/db.mjs';
+import { TABLE_NOTES, TABLE_PLACE, AREAS, safeName } from '../core/db.mjs';
 import { bumpRoles } from '../core/roles.mjs';
+import { rollStatements, rollAll } from './reports.mjs';
+import { daysOffChanged } from './settings.mjs';
 
 const PAGE = 50, MAX_QUERY_ROWS = 500, EXPORT_CHUNK = 1000, IMPORT_CHUNK = 200, BIG = 20000;
 /** What may be shown of a sealed table. */
 const SEALED_SHOW = { creds: ['user_id', 'must_change', 'failed', 'locked_until', 'updated_at'], sessions: ['user_id', 'created', 'expires', 'active_at'], res_parts: ['item_id', 'n'] };
 /** Tables whose changes mean the people or settings caches must be read again. */
 const ROLE_TABLES = { roles: 1, role_access: 1, role_features: 1, users: 1, user_roles: 1, campuses: 1 }, SET_TABLES = { settings: 1 };
+
+/* NAMES BESIDE NUMBERS. A cell that holds another line's number (a student, a person, a class period) is shown with that
+   line's name, and a search for the name finds the line. KIN says how each kind of line is named; LINK says which
+   columns point at which kind. A column's name decides it unless the table says otherwise. */
+const KIN = {
+  student: { table: 'students', key: 'id', label: `name || ' (' || campus || CASE WHEN status <> 'enrolled' THEN ', ' || status WHEN grade <> '' THEN ', ' || grade ELSE '' END || ')'`, find: 'name', title: 'student' },
+  user: { table: 'users', key: 'id', label: 'name', find: 'name', title: 'person' },
+  role: { table: 'roles', key: 'id', label: 'name', find: 'name', title: 'role' },
+  period: { table: 'classes', key: 'id', label: `campus || ', ' || year || ', ' || period`, find: `campus || ' ' || year || ' ' || period`, title: 'class period' },
+  sitting: { table: 'pg_days', key: 'id', label: `campus || ', ' || CASE prog WHEN 'ac' THEN 'Academic Coursework' ELSE 'Personal Development' END || CASE WHEN kind <> '' THEN ' ' || kind ELSE '' END || ', ' || day`, find: `campus || ' ' || kind || ' ' || day`, title: 'sitting' },
+  column: { table: 'gb_items', key: 'id', label: `title || CASE WHEN day <> '' THEN ' (' || day || ')' ELSE '' END`, find: 'title', title: 'graded column' },
+  gbclass: { table: 'gb_classes', key: 'id', label: `subject || ', ' || term`, find: 'subject', title: 'gradebook class' },
+  folder: { table: 'res_folders', key: 'id', label: 'name', find: 'name', title: 'folder' }
+};
+const LINK_BY_COLUMN = { student_id: 'student', user_id: 'user', from_id: 'user', to_id: 'user', by_id: 'user', owner_id: 'user', role_id: 'role', class_id: 'period' };
+const LINK_BY_TABLE = { 'gb_marks.item_id': 'column', 'gb_items.cls': 'gbclass', 'pg_marks.day_id': 'sitting', 'pg_changes.day_id': 'sitting', 'res_items.folder_id': 'folder', 'res_folders.parent_id': 'folder' };
+const linkOf = (table, col) => LINK_BY_TABLE[table + '.' + col] || (table === 'res_parts' || table === 'creds' || table === 'sessions' ? '' : LINK_BY_COLUMN[col]) || '';
+/* A CELL WITH A FIXED LIST. Shown as a list to pick from, and nothing else is accepted: a mark typed as "present" would
+   count as nothing at all. [value, what it means] */
+const MARKS = [['P', 'Present'], ['T', 'Tardy'], ['A', 'Absent'], ['E', 'Excused']];
+const CHOICES = {
+  'att_marks.status': MARKS, 'pg_marks.status': MARKS,
+  'students.status': [['enrolled', 'Enrolled'], ['alumni', 'Alumni'], ['left', 'Left']], 'students.program': [['Jamia', 'Jamia'], ['Hifz', 'Hifz']],
+  'role_access.access': [['none', 'None'], ['view', 'View'], ['edit', 'Edit']], 'roles.scope': [['all', 'Every campus'], ['campus', 'Own campus'], ['own', 'Own records only']],
+  'gb_classes.status': [['open', 'Open'], ['closed', 'Closed']], 'days_off.kind': [['holiday', 'Holiday'], ['excused', 'Excused day']], 'pg_days.prog': [['ac', 'Academic Coursework'], ['pd', 'Personal Development']],
+  'help_reports.status': [['New', 'New'], ['Looking Into It', 'Looking Into It'], ['Waiting For You', 'Waiting For You'], ['Done', 'Done'], ['Closed', 'Closed']],
+  'import_queue.status': [['waiting', 'Waiting'], ['done', 'Done'], ['failed', 'Failed']]
+};
+const choicesOf = (table, col) => CHOICES[table + '.' + col] || null;
+/** What the page is told about a column. */
+const colOut = (table, x) => { const k = linkOf(table, x.name), ch = choicesOf(table, x.name), o = { name: x.name, type: x.type, pk: x.pk, notNull: x.notNull }; if (k) { o.link = k; o.linkTitle = KIN[k].title; } if (ch) o.choices = ch; return o; };
 
 /* The free plan allows 50 statements for one request, so the page never asks table by table: the names and columns of
    every table come in ONE statement, and so do the line counts. */
@@ -66,7 +99,46 @@ function coerce(col, v) {
   const s = String(v); if (s.length > 100000) fail('That is too long for one cell.');
   return s;
 }
-async function afterChange(c, table) { if (ROLE_TABLES[table]) await bumpRoles(c); if (SET_TABLES[table]) await bumpSettings(c); }
+function allowed(table, col, v) {
+  const ch = choicesOf(table, col); if (!ch || v === null || v === '') return;
+  if (!ch.some((x) => String(x[0]) === String(v))) fail('"' + col + '" must be one of: ' + ch.map((x) => x[0] + ' (' + x[1] + ')').join(', ') + '.');
+}
+const DAY_COUNTS = (marks, where) => ['present', 'tardy', 'absent', 'excused'].map((k, i) => k + ' = (SELECT COUNT(*) FROM ' + marks + ' WHERE ' + where + " AND status = '" + 'PTAE'[i] + "')").join(', ') + ', total = (SELECT COUNT(*) FROM ' + marks + ' WHERE ' + where + ')';
+/* WHAT ELSE A CHANGE TOUCHES. A mark changed here must leave the portal as right as one changed on the attendance page:
+   the day's counts are counted again from its marks, and so is the month-by-month count the reports read (att_roll).
+   lines: the line as it was and as it is now (either may be missing). */
+async function afterChange(c, table, lines) {
+  if (ROLE_TABLES[table]) await bumpRoles(c);
+  if (SET_TABLES[table]) await bumpSettings(c);
+  const rows = (lines || []).filter(Boolean), seen = {};
+  if (table === 'att_marks' || table === 'att_days') {
+    for (const r of rows) {
+      const k = r.class_id + '|' + r.day; if (seen[k] || !isDay(String(r.day))) continue; seen[k] = 1;
+      const cls = await c.db.one('SELECT id, campus FROM classes WHERE id = ?1', r.class_id), st = [];
+      if (table === 'att_marks') st.push(c.db.st('UPDATE att_days SET ' + DAY_COUNTS('att_marks', 'class_id = ?1 AND day = ?2') + ' WHERE class_id = ?1 AND day = ?2', [r.class_id, r.day]));
+      if (cls) rollStatements(c, 'isl', { campus: cls.campus, from: r.day, to: r.day, classId: cls.id }).forEach((x) => st.push(x));
+      if (st.length) await c.db.batch(st);
+    }
+  } else if (table === 'pg_marks' || table === 'pg_days') {
+    for (const r of rows) {
+      const id = table === 'pg_marks' ? r.day_id : r._id || r.id; let d = table === 'pg_days' ? r : null;
+      if (!d) { if (seen[id]) continue; seen[id] = 1; d = await c.db.one('SELECT id, prog, campus, kind, day FROM pg_days WHERE id = ?1', id); }
+      const st = [];
+      if (table === 'pg_marks') st.push(c.db.st('UPDATE pg_days SET ' + DAY_COUNTS('pg_marks', 'day_id = ?1') + ' WHERE id = ?1', [id]));
+      if (d && isDay(String(d.day)) && (d.prog === 'ac' || d.prog === 'pd')) rollStatements(c, d.prog, { campus: d.campus, from: d.day, to: d.day, kind: d.kind || '' }).forEach((x) => st.push(x));
+      if (st.length) await c.db.batch(st);
+    }
+  } else if (table === 'days_off') {
+    c.daysOff = null; for (const f of daysOffChanged) { try { await f(c, true); } catch (e) {} }   // an excused day changes what counts
+  }
+}
+/** A whole day's attendance is not removed while its marks are still there: the two would no longer agree. */
+async function noMarksUnder(c, t, row) {
+  if (t.name !== 'att_days' && t.name !== 'pg_days') return;
+  const n = t.name === 'att_days' ? ((await c.db.one('SELECT COUNT(*) AS n FROM att_marks WHERE class_id = ?1 AND day = ?2', row.class_id, row.day)) || {}).n
+    : ((await c.db.one('SELECT COUNT(*) AS n FROM pg_marks WHERE day_id = ?1', row._id)) || {}).n;
+  if (n) fail('This line still has ' + n + (n === 1 ? ' mark' : ' marks') + ' under it. Change the marks themselves (' + (t.name === 'att_days' ? 'Class Attendance' : 'Programs') + ', Marks), or remove them first.');
+}
 function writable(t, what) {
   if (t.guard === 'log' || t.guard === 'system') fail('The "' + t.name + '" table is kept by the portal and can only be read.');
   if (t.guard === 'secret' && what !== 'delete') fail('The "' + t.name + '" table is sealed. A line can be removed, but not added or changed.');
@@ -85,9 +157,12 @@ async function dbTables(c) {
   const out = [];
   for (const n of names) {
     const t = { name: n, cols: await columnsOf(c, n), guard: guardOf(n) };
-    out.push({ name: n, about: (TABLE_NOTES[n] || {}).about || '', guard: t.guard, rows: counts[n] || 0, approx: !!approx[n], cols: shown(t).map((x) => ({ name: x.name, type: x.type, pk: x.pk, notNull: x.notNull })) });
+    const place = TABLE_PLACE[n] || ['Other', n];
+    out.push({ name: n, area: place[0], title: place[1], about: (TABLE_NOTES[n] || {}).about || '', guard: t.guard, rows: counts[n] || 0, approx: !!approx[n], cols: shown(t).map((x) => colOut(n, x)) });
   }
-  return { tables: out, page: PAGE };
+  const rank = (t) => { const a = AREAS.indexOf(t.area), k = Object.keys(TABLE_PLACE).indexOf(t.name); return (a < 0 ? 99 : a) * 1000 + (k < 0 ? 999 : k); };
+  out.sort((a, b) => rank(a) - rank(b));
+  return { tables: out, areas: AREAS.concat(out.some((t) => AREAS.indexOf(t.area) < 0) ? ['Other'] : []), page: PAGE };
 }
 /** One page of a table. o: { page, find, sort, dir, col, is } - find looks in every text column; col + is narrows to one value. */
 async function dbRows(c, table, o) {
@@ -96,7 +171,10 @@ async function dbRows(c, table, o) {
   const find = clean(o.find, 80);
   if (find) {
     const like = '%' + find.replace(/[\\%_]/g, (m) => '\\' + m) + '%';
-    where.push('(' + cols.map((x) => 'CAST(' + q(x.name) + " AS TEXT) LIKE ?" + (args.push(like)) + " ESCAPE '\\'").join(' OR ') + ')');
+    const parts = cols.map((x) => 'CAST(' + q(x.name) + " AS TEXT) LIKE ?" + (args.push(like)) + " ESCAPE '\\'");
+    /* and the lines whose student, person or class period has that name */
+    cols.forEach((x) => { const k = KIN[linkOf(t.name, x.name)]; if (k) parts.push(q(x.name) + ' IN (SELECT ' + q(k.key) + ' FROM ' + q(k.table) + ' WHERE ' + k.find + ' LIKE ?' + (args.push(like)) + " ESCAPE '\\')"); });
+    where.push('(' + parts.join(' OR ') + ')');
   }
   if (o.col && names.indexOf(String(o.col)) > -1) {
     if (o.is === null || o.is === '') where.push('(' + q(o.col) + ' IS NULL OR ' + q(o.col) + " = '')");
@@ -112,8 +190,17 @@ async function dbRows(c, table, o) {
   /* Counting reads every line, so a very large table is counted only when it has been narrowed; otherwise its highest line number stands in. */
   const high = ((top.results || [])[0] || {}).n || 0, approx = high > BIG && !where.length;
   const total = approx ? high : ((await c.db.one('SELECT COUNT(*) AS n FROM ' + q(t.name) + w, ...args)) || {}).n || 0;
-  return { table: t.name, guard: t.guard, about: (TABLE_NOTES[t.name] || {}).about || '', cols: cols.map((x) => ({ name: x.name, type: x.type, pk: x.pk, notNull: x.notNull })),
-    rows: rows.results || [], total: total, approx: approx, page: page, size: PAGE };
+  /* the names for the numbers on this page: one statement for each kind of line pointed at, all in one journey */
+  const list = rows.results || [], labels = {}, want = {};
+  cols.forEach((x) => { const k = linkOf(t.name, x.name); if (!k) return; const ids = Array.from(new Set(list.map((r) => r[x.name]).filter((v) => v !== null && v !== undefined && v !== '' && v !== 0))); if (ids.length) (want[k] = want[k] || { cols: [], ids: {} }, want[k].cols.push(x.name), ids.forEach((v) => { want[k].ids[v] = 1; })); });
+  const kins = Object.keys(want);
+  if (kins.length) {
+    const got = await c.db.batch(kins.map((k) => c.db.st('SELECT ' + q(KIN[k].key) + ' AS k, ' + KIN[k].label + ' AS v FROM ' + q(KIN[k].table) + ' WHERE ' + q(KIN[k].key) + ' IN (SELECT value FROM json_each(?1))', [JSON.stringify(Object.keys(want[k].ids).map((v) => (KIN[k].table === 'gb_items' || KIN[k].table === 'gb_classes' ? String(v) : Number(v))))])));
+    kins.forEach((k, i) => { const m = {}; ((got[i] && got[i].results) || []).forEach((r) => { m[r.k] = r.v; }); want[k].cols.forEach((cn) => { labels[cn] = m; }); });
+  }
+  const place = TABLE_PLACE[t.name] || ['Other', t.name];
+  return { table: t.name, area: place[0], title: place[1], guard: t.guard, about: (TABLE_NOTES[t.name] || {}).about || '', cols: cols.map((x) => colOut(t.name, x)),
+    rows: list, labels: labels, total: total, approx: approx, page: page, size: PAGE };
 }
 async function rowAt(c, t, id) {
   const r = await c.db.one('SELECT rowid AS _id, * FROM ' + q(t.name) + ' WHERE rowid = ?1', Number(id));
@@ -128,6 +215,7 @@ async function dbSaveRow(c, table, id, changes) {
   keys.forEach((k) => {
     const col = t.cols.filter((x) => x.name === k)[0]; if (!col) fail('There is no column called "' + clean(k, 40) + '" in ' + t.name + '.');
     const v = coerce(col, changes[k]); if (v === null && col.notNull) fail('"' + k + '" cannot be left empty.');
+    allowed(t.name, k, v);
     sets.push(q(k) + ' = ?' + (args.push(v))); after[k] = v;
   });
   args.push(Number(id));
@@ -135,29 +223,31 @@ async function dbSaveRow(c, table, id, changes) {
   catch (e) { fail(sqlWhy(e)); }
   const old = {}; keys.forEach((k) => { old[k] = before[k]; });
   const aid = await audit(c, 'db.update', t.name, String(id), old, after, '');
-  await afterChange(c, t.name);
-  return { ok: true, row: await rowAt(c, t, id), undo: aid };
+  const now = await rowAt(c, t, id);
+  await afterChange(c, t.name, [before, now]);
+  return { ok: true, row: now, undo: aid };
 }
 /** Adds a line. values: { column: value }; a column left out takes its default. */
 async function dbAddRow(c, table, values) {
   const t = await need(c, table); writable(t, 'insert');
   const keys = Object.keys(values || {}).filter((k) => values[k] !== '' && values[k] !== null && values[k] !== undefined), args = [];
-  keys.forEach((k) => { const col = t.cols.filter((x) => x.name === k)[0]; if (!col) fail('There is no column called "' + clean(k, 40) + '" in ' + t.name + '.'); args.push(coerce(col, values[k])); });
+  keys.forEach((k) => { const col = t.cols.filter((x) => x.name === k)[0]; if (!col) fail('There is no column called "' + clean(k, 40) + '" in ' + t.name + '.'); const v = coerce(col, values[k]); allowed(t.name, k, v); args.push(v); });
   let made;
   try { made = keys.length ? await c.db.run('INSERT INTO ' + q(t.name) + ' (' + keys.map(q).join(', ') + ') VALUES (' + keys.map((k, i) => '?' + (i + 1)).join(', ') + ')', ...args) : await c.db.run('INSERT INTO ' + q(t.name) + ' DEFAULT VALUES'); }
   catch (e) { fail(sqlWhy(e)); }
   const row = await rowAt(c, t, made.id), copy = Object.assign({}, row); delete copy._id;
   const aid = await audit(c, 'db.insert', t.name, String(made.id), null, copy, '');
-  await afterChange(c, t.name);
+  await afterChange(c, t.name, [row]);
   return { ok: true, row: row, undo: aid };
 }
 async function dbDeleteRow(c, table, id) {
   const t = await need(c, table); writable(t, 'delete');
   const before = await rowAt(c, t, id), copy = {};
+  await noMarksUnder(c, t, before);
   (t.guard === 'secret' ? shown(t) : t.cols).forEach((x) => { copy[x.name] = before[x.name]; });   // a sealed line is recorded without its secret
   await c.db.run('DELETE FROM ' + q(t.name) + ' WHERE rowid = ?1', Number(id));
   const aid = await audit(c, 'db.delete', t.name, String(id), copy, null, t.guard === 'secret' ? 'sealed line: cannot be undone' : '');
-  await afterChange(c, t.name);
+  await afterChange(c, t.name, [before]);
   return { ok: true, undo: t.guard === 'secret' ? 0 : aid };
 }
 /** Puts back what one change did. Only changes made on this page, only once, and only on tables that may be written. */
@@ -167,6 +257,7 @@ async function dbUndo(c, auditId) {
   if (a.undone) fail('That change has already been undone.');
   const t = await need(c, a.tbl); if (t.guard) fail('Changes to the "' + t.name + '" table cannot be undone.');
   const before = a.before ? JSON.parse(a.before) : null, id = Number(a.row_id), have = {}; t.cols.forEach((x) => { have[x.name] = 1; });
+  let was = null; try { was = await rowAt(c, t, id); } catch (e) {}       // the line as it stands now, if it is there
   try {
     if (a.action === 'db.update') {
       const keys = Object.keys(before).filter((k) => have[k]); await rowAt(c, t, id);
@@ -180,7 +271,8 @@ async function dbUndo(c, auditId) {
   } catch (e) { if (e && e.name === 'UserError') throw e; fail('It could not be undone: ' + sqlWhy(e)); }
   await c.db.run('UPDATE audit SET undone = 1 WHERE id = ?1', a.id);
   await audit(c, 'db.undo', t.name, String(id), null, null, 'undid change ' + a.id);
-  await afterChange(c, t.name);
+  let now = null; try { now = await rowAt(c, t, id); } catch (e) {}
+  await afterChange(c, t.name, [was, now]);
   return { ok: true, table: t.name };
 }
 /** The changes made on this page, newest first. */
@@ -237,7 +329,17 @@ async function dbExec(c, sql, confirm) {
   const n = (res.meta && res.meta.changes) || 0;
   await audit(c, 'db.sql', touched[0] || '', '', null, null, clean(s, 280) + ' [' + n + ' line(s)]');
   for (const tname of touched) await afterChange(c, tname);
+  /* a statement can change many marks at once, on any days: every day's counts and this year's monthly counts are worked out again */
+  if (touched.some((w) => w === 'att_marks' || w === 'att_days' || w === 'pg_marks' || w === 'pg_days')) await recountAttendance(c);
   return { ok: true, changed: n };
+}
+
+async function recountAttendance(c) {
+  await c.db.batch([
+    c.db.st('UPDATE att_days SET ' + DAY_COUNTS('att_marks', 'class_id = att_days.class_id AND day = att_days.day')),
+    c.db.st('UPDATE pg_days SET ' + DAY_COUNTS('pg_marks', 'day_id = pg_days.id'))
+  ]);
+  await rollAll(c);
 }
 
 /* ---- copies out and lines in ---- */
@@ -269,6 +371,7 @@ async function dbImport(c, table, rows) {
   catch (e) { fail('Nothing was added. ' + sqlWhy(e)); }
   await audit(c, 'db.import', t.name, '', null, null, rows.length + ' line(s) added');
   await afterChange(c, t.name);
+  if (t.name === 'att_marks' || t.name === 'att_days' || t.name === 'pg_marks' || t.name === 'pg_days') await recountAttendance(c);
   return { ok: true, added: rows.length };
 }
 

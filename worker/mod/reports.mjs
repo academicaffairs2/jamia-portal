@@ -54,7 +54,7 @@ const NOT_EXCUSED = (day, campus, prog) => `NOT EXISTS (SELECT 1 FROM days_off h
   AND (h.campuses = '' OR h.campuses = ${campus} COLLATE NOCASE) AND (h.programs = '' OR instr(',' || h.programs || ',', ',${prog},') > 0))`;
 const SUMS = (col) => `SUM(${col} = 'P') AS p, SUM(${col} = 'T') AS t, SUM(${col} = 'A') AS a, SUM(${col} = 'E') AS e`;
 /** Counts again, from the marks themselves. where: { campus?, from, to (days), classId?, prog?, kind? }. One statement to clear, one to count. */
-function rollStatements(c, what, w) {
+export function rollStatements(c, what, w) {
   const m0 = w.from.slice(0, 7), m1 = w.to.slice(0, 7), d0 = m0 + '-01', d1 = m1 + '-31', st = [];
   if (what === 'isl') {
     const one = w.classId ? ' AND ref = ?4' : '', a = [m0, m1, w.campus || ''].concat(w.classId ? [String(w.classId)] : []);

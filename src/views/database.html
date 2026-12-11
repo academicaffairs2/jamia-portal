@@ -62,11 +62,31 @@
   .db-h .d b { color:var(--ink); font-weight:600; }
   .db-h .d del { color:var(--bad); text-decoration:none; } .db-h .d ins { color:var(--ok); text-decoration:none; }
   .db-h.undone { opacity:.6; }
+  .db-area { border-top:1px solid var(--line); } .db-area:first-of-type { border-top:0; }
+  .db-area > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:.45rem; padding:.5rem .55rem; font:700 .8rem Inter,sans-serif; color:var(--ink); border-radius:9px; }
+  .db-area > summary::-webkit-details-marker { display:none; }
+  .db-area > summary::before { content:''; width:.42rem; height:.42rem; border-right:2px solid var(--mute); border-bottom:2px solid var(--mute); transform:rotate(-45deg); transition:transform .15s; flex:none; }
+  .db-area[open] > summary::before { transform:rotate(45deg); }
+  .db-area > summary:hover { background:var(--soft); } .db-area > summary:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .db-area > summary span { margin-left:auto; color:var(--mute); font-weight:500; font-size:.74rem; }
+  .db-area .db-t { padding-left:1.35rem; flex-wrap:wrap; row-gap:0; }
+  .db-t b { font-weight:inherit; flex:1 1 0; min-width:0; }
+  .db-t code { flex:1 0 100%; order:3; font:.68rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--mute); background:none; padding:0; }
+  .db-tfind { margin:.15rem .2rem .45rem; } .db-tfind input { font-size:.84rem; padding:.32rem .6rem; }
+  .db-head h3 code { font:.74rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--mute); background:var(--soft); padding:.12rem .4rem; border-radius:6px; }
+  .db-head h3 .ar { color:var(--mute); font-weight:500; }
+  .db-grid td small.id { color:var(--mute); font-size:.72rem; margin-left:.35rem; font-variant-numeric:tabular-nums; }
+  .db-grid td.editing select { display:block; width:100%; min-width:150px; border:0; outline:2px solid var(--accent); background:var(--card); color:var(--ink); font:inherit; padding:.34rem .5rem; }
+  .db-grid td.act { white-space:nowrap; }
+  .db-go { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:7px; padding:.12rem .45rem; cursor:pointer; font-size:.74rem; white-space:nowrap; }
+  .db-go:hover, .db-go:focus-visible { border-color:var(--accent); color:var(--accent); outline:0; }
+  .db-chip { display:inline-flex; align-items:center; gap:.5rem; margin:.6rem 1rem 0; padding:.3rem .35rem .3rem .7rem; border-radius:999px; background:color-mix(in srgb,var(--accent) 12%,transparent); font-size:.84rem; }
+  .db-chip button { border:0; background:var(--card); border-radius:999px; padding:.1rem .6rem; font-size:.78rem; cursor:pointer; color:var(--ink); }
   @media (max-width: 900px) { .db-wrap { grid-template-columns:1fr; } .db-list { display:none; } .db-pick { display:block; } .db-modes { margin-left:0; } }
 </style>
 
 <div class="db-top">
-  <div><h2>Database</h2><p>Every table the portal keeps, opened directly. Each change made here is recorded and can be undone from History.</p></div>
+  <div><h2>Database</h2><p>Everything the portal keeps, grouped by what it is about. Open a group, pick a table, and change a cell where it sits. Each change is recorded and can be undone from History.</p></div>
   <div class="db-modes" role="tablist" aria-label="Database views">
     <button type="button" class="btn btn-sm btn-dark" data-db-mode="tables" role="tab">Tables</button>
     <button type="button" class="btn btn-sm btn-outline-dark" data-db-mode="sql" role="tab">Ask Or Change In SQL</button>
@@ -95,19 +115,23 @@
 
   /* ---------------------------------------------------------------- the list of tables */
   function drawList() {
-    const groups = [['Tables', (t) => !t.guard], ['Kept By The Portal', (t) => !!t.guard]];
-    $('db_list').innerHTML = groups.map(function (g) {
-      const list = S.tables.filter(g[1]); if (!list.length) return '';
-      return '<h3>' + g[0] + '</h3>' + list.map(function (t) {
-        return '<button type="button" class="db-t' + (t.name === S.table && S.mode === 'tables' ? ' on' : '') + '" data-db-t="' + esc(t.name) + '" title="' + esc(t.about) + '">' + esc(t.name) + (t.guard === 'secret' ? ' <i>sealed</i>' : '') + '<span>' + (t.approx ? 'about ' : '') + t.rows.toLocaleString() + '</span></button>';
-      }).join('');
-    }).join('');
-    $('db_pick').innerHTML = S.tables.map(function (t) { return '<option value="' + esc(t.name) + '"' + (t.name === S.table ? ' selected' : '') + '>' + esc(t.name) + ' (' + t.rows.toLocaleString() + ')</option>'; }).join('');
+    const f = (S.tfind || '').trim().toLowerCase(), cur = tOf(S.table), areas = S.areas && S.areas.length ? S.areas : Array.from(new Set(S.tables.map(function (t) { return t.area; })));
+    S.open = S.open || {}; if (cur && S.mode === 'tables') S.open[cur.area] = true;
+    const hit = function (t) { return !f || (t.title + ' ' + t.name + ' ' + t.area + ' ' + t.about).toLowerCase().indexOf(f) > -1; };
+    const had = document.activeElement && document.activeElement.id === 'db_tfind';
+    $('db_list').innerHTML = '<div class="db-tfind"><input id="db_tfind" type="search" class="form-control" placeholder="Find a table" aria-label="Find a table" value="' + esc(S.tfind || '') + '"></div>' + (areas.map(function (a) {
+      const list = S.tables.filter(function (t) { return t.area === a && hit(t); }); if (!list.length) return '';
+      return '<details class="db-area" data-db-area="' + esc(a) + '"' + (f || S.open[a] ? ' open' : '') + '><summary>' + esc(a) + '<span>' + list.length + '</span></summary>' + list.map(function (t) {
+        return '<button type="button" class="db-t' + (t.name === S.table && S.mode === 'tables' ? ' on' : '') + '" data-db-t="' + esc(t.name) + '" title="' + esc(t.about) + '"><b>' + esc(t.title) + (t.guard === 'secret' ? ' <i>sealed</i>' : t.guard ? ' <i>read only</i>' : '') + '</b><span>' + (t.approx ? 'about ' : '') + t.rows.toLocaleString() + '</span><code>' + esc(t.name) + '</code></button>';
+      }).join('') + '</details>';
+    }).join('') || '<div class="db-empty" style="padding:1rem .6rem">No table has that in its name.</div>');
+    if (had) { const b = $('db_tfind'); b.focus(); try { b.setSelectionRange(b.value.length, b.value.length); } catch (e) {} }
+    $('db_pick').innerHTML = areas.map(function (a) { const list = S.tables.filter(function (t) { return t.area === a; }); return list.length ? '<optgroup label="' + esc(a) + '">' + list.map(function (t) { return '<option value="' + esc(t.name) + '"' + (t.name === S.table ? ' selected' : '') + '>' + esc(t.title) + ' (' + t.rows.toLocaleString() + ')</option>'; }).join('') + '</optgroup>' : ''; }).join('');
     $('db_pick').hidden = S.mode !== 'tables';
   }
   function loadTables(then) {
     api('dbTables').then(function (d) {
-      S.tables = d.tables || [];
+      S.tables = d.tables || []; S.areas = d.areas || [];
       if (!tOf(S.table)) S.table = (S.tables.filter(function (t) { return !t.guard && t.rows > 0; })[0] || S.tables.filter(function (t) { return !t.guard; })[0] || S.tables[0] || {}).name || '';   // the first ordinary table that holds something
       drawList(); if (then) then();
     }).catch(function (e) { body().innerHTML = '<div class="db-card"><div class="db-empty">' + esc(e.message) + '</div></div>'; });
@@ -156,12 +180,15 @@
     ['roles', 'Roles', 'Settings workbook, Roles tab. Headings: Order, Role, Level, Campus, Data Scope, Programs, Read Only, Active.'],
     ['access', 'Role Access', 'Settings workbook, Role Access tab. Headings: Role, then one for each page, with none, view or edit under it.'],
     ['features', 'Role Features', 'Settings workbook, Role Features tab. Headings: Role, then one for each switch, with TRUE or FALSE under it.'],
-    ['people', 'People (Staff)', 'Settings workbook, Users tab. Headings: Email, Name, Roles, Active, Tab Override, Notes, Campus. Students and alumni on it are left out: they come from the rosters and the alumni list. Nobody can sign in until you set a password for them.'],
+    ['people', 'People (Staff)', 'Settings workbook, Users tab. Headings: Email, Name, Roles, Active, Tab Override, Notes, Campus. Students and alumni on it are left out: they come from the rosters and the alumni list. A student who also holds a staff role is left for his roster: bring People in once more after the rosters and he gains that role. Nobody can sign in until you set a password for them.'],
     ['roster', 'A Roster', 'A campus roster sheet. Headings: Name, Grade, Active, Student ID. Each student keeps the Student ID he has, and gets his account.'],
-    ['alumni', 'Alumni', "A roster's Alumni tab. Headings: Student ID, Name, Graduated, Campus."],
+    ['alumni', 'Alumni', "A roster's Alumni tab. Headings: Student ID, Name, Graduated, Campus. Add a heading Account with a person's sign-in email beside any graduate who already has an account (a graduate now on staff): he is joined to it, so he keeps one account. Bring People in first for that."],
     ['holidays', 'Holidays', 'Settings workbook, Holidays tab. Headings: Date, Campus (or ALL), Note, End Date.'],
     ['periods', 'Periods And Teachers', 'Settings workbook, Periods tab. Headings: Active, Campus, Year, Period, Teachers, Period Name. Bring the people in first, so the teachers are found.'],
-    ['classes', 'Gradebook Classes', 'Settings workbook, GB Classes tab. Headings: Campus, Year, Period, Term, Subject, Status. Bring the periods in first.']
+    ['classes', 'Gradebook Classes', 'Settings workbook, GB Classes tab. Headings: Campus, Year, Period, Term, Subject, Status. Bring the periods in first.'],
+    ['categories', 'Planner Categories', 'Settings workbook, Categories tab. Headings: Category, Color.'],
+    ['planner', "One Person's Planner", 'Settings workbook, Events tab. Headings: ID, Title, Category, Start, End, AllDay, RRULE, Exceptions, Notes, Owner, Audience, Created By. Only the entries under the email typed above are brought in, and they go to your own Planner. Entries an announcement made are left out.'],
+    ['todos', "One Person's To-Dos", 'Settings workbook, Todos tab. Headings: ID, Text, Done, Order, Date, Category, Owner. Only the to-dos under the email typed above are brought in, and they go to your own list.']
   ];
   /* What is copied from a spreadsheet arrives as lines of cells with a tab between them; a cell that holds a line break or a tab is wrapped in quotes. */
   function cellsOf(text) {
@@ -183,6 +210,7 @@
     document.getElementById('db_body').innerHTML = '<div class="db-sql"><p class="hint" style="margin:0 0 .7rem">Copy the rows out of the old portal, <b>with their row of headings</b>, and paste them below. Do it in the order of the list: roles first, gradebook classes last. <b>Check</b> reads the rows and says what would happen, changing nothing. Passwords are not brought over: set a new one for each person under Roles &amp; Users. Attendance, marks and other history are not part of this.</p>' +
       '<div class="row2" style="margin:0 0 .6rem;flex-wrap:wrap"><label class="hint" for="db_ik">Bringing in</label><select id="db_ik" class="form-select" style="width:auto">' + IMP.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === I.kind ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>' +
       (I.kind === 'roster' ? '<select id="db_ic" class="form-select" style="width:auto" aria-label="Campus of this roster"><option value="">Which campus?</option>' + camps.map(function (c) { return '<option' + (c === I.campus ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select><select id="db_ip" class="form-select" style="width:auto" aria-label="Programme of this roster"><option' + (I.program === 'Jamia' ? ' selected' : '') + '>Jamia</option><option' + (I.program === 'Hifz' ? ' selected' : '') + '>Hifz</option></select>' : '') + '</div>' +
+      (I.kind === 'planner' || I.kind === 'todos' ? '<div class="row2" style="margin:0 0 .6rem"><label class="hint" for="db_io">The email these are under in the old portal</label><input id="db_io" class="form-control" style="width:auto;min-width:17rem" type="email" autocomplete="off" value="' + esc(I.owner || (window.ME && ME.email) || '') + '"></div>' : '') +
       '<p class="hint" style="margin:0 0 .5rem">' + esc(k[2]) + '</p>' +
       '<textarea id="db_it" spellcheck="false" aria-label="Rows pasted from the old portal" placeholder="Paste the rows here, headings first" style="min-height:11rem;white-space:pre;overflow:auto">' + esc(I.text) + '</textarea>' +
       '<div class="row2"><button type="button" class="btn btn-outline-dark btn-sm" data-db="imp-check">Check</button><button type="button" class="btn btn-dark btn-sm" data-db="imp-go">Bring In</button><span class="hint" id="db_in"></span></div><div id="db_ir">' + (I.res || '') + '</div></div>';
@@ -191,7 +219,7 @@
     document.getElementById('db_it').oninput = count;
   }
   function count() { const t = document.getElementById('db_it'), n = t ? Math.max(0, cellsOf(t.value).length - 1) : 0, box = document.getElementById('db_in'); if (box) box.textContent = n ? n + (n === 1 ? ' row' : ' rows') + ' under the headings' : ''; }
-  function keepImport() { const I = S.imp, t = document.getElementById('db_it'), cmp = document.getElementById('db_ic'), pr = document.getElementById('db_ip'); if (t) I.text = t.value; if (cmp) I.campus = cmp.value; if (pr) I.program = pr.value; }
+  function keepImport() { const I = S.imp, t = document.getElementById('db_it'), cmp = document.getElementById('db_ic'), pr = document.getElementById('db_ip'); if (t) I.text = t.value; if (cmp) I.campus = cmp.value; if (pr) I.program = pr.value; const ow = document.getElementById('db_io'); if (ow) I.owner = ow.value.trim(); }
   function runImport(check, btn) {
     keepImport(); const I = S.imp, cells = cellsOf(I.text);
     if (cells.length < 2) { toast('Paste the rows first, with their headings on the first line.', true); return; }
@@ -201,7 +229,7 @@
       btn.disabled = true; const all = { add: 0, update: 0, skipped: [], notes: [], accounts: 0, noId: 0 }, size = 300; let at = 0;
       (function next() {
         if (at >= rows.length) return done(all);
-        api('importOld', I.kind, rows.slice(at, at + size), { campus: I.campus, program: I.program, check: check }).then(function (r) {
+        api('importOld', I.kind, rows.slice(at, at + size), { campus: I.campus, program: I.program, owner: I.owner || '', check: check }).then(function (r) {
           all.add += r.add || 0; all.update += r.update || 0; all.accounts += r.accounts || 0; all.noId += r.noId || 0;
           (r.skipped || []).forEach(function (x) { all.skipped.push({ line: x.line + at, why: x.why }); }); (r.notes || []).forEach(function (x) { all.notes.push({ line: x.line + at, why: x.why }); });
           at += size; next();
@@ -234,11 +262,33 @@
     api('dbRows', S.table, ask()).then(function (d) { if (seq !== S.seq || S.mode !== 'tables') return; S.data = d; const t = tOf(S.table); if (t && !S.o.find && !S.o.col) t.rows = d.total; drawTable(); })
       .catch(function (e) { if (seq === S.seq) body().innerHTML = '<div class="db-card"><div class="db-empty">' + esc(e.message) + '</div></div>'; });
   }
+  /* A table whose lines other tables point at: [the kind, what one line is called]. */
+  const KIN_OF = { students: ['student', 'student'], users: ['user', 'person'], classes: ['period', 'class period'], roles: ['role', 'role'], pg_days: ['sitting', 'sitting'], gb_items: ['column', 'graded column'], gb_classes: ['gbclass', 'gradebook class'], res_folders: ['folder', 'folder'] };
+  const labelOf = function (d, col, v) { const m = (d.labels || {})[col]; return m && m[v] !== undefined && m[v] !== null ? String(m[v]) : ''; };
+  /* Every table and column that points at that kind of line: [{ table, col, title, area }] */
+  function linesFor(kind) {
+    const out = []; S.tables.forEach(function (t) { if (t.guard === 'secret') return; t.cols.forEach(function (c) { if (c.link === kind) out.push({ table: t.name, col: c.name, title: t.title, area: t.area, rows: t.rows, ro: t.guard ? 1 : 0 }); }); });
+    return out.sort(function (a, b) { return a.ro - b.ro; });            // what can be changed first, the portal's own logs and counts after
+  }
+  function openLines(tr) {
+    const id = +tr.dataset.id, row = S.data.rows.filter(function (r) { return r._id === id; })[0], kin = KIN_OF[S.table]; if (!row || !kin) return;
+    const key = row.id !== undefined ? row.id : id, who = row.name || row.title || row.subject || [row.campus, row.year, row.period, row.day].filter(Boolean).join(', ') || kin[1] + ' ' + key;
+    const many = {}; linesFor(kin[0]).forEach(function (x) { many[x.table] = (many[x.table] || 0) + 1; });
+    const opts = linesFor(kin[0]).filter(function (x) { return x.rows > 0; }).map(function (x) { return { label: x.area + ': ' + x.title + (many[x.table] > 1 ? ' (' + x.col.replace(/_id$/, '').replace(/_/g, ' ') + ')' : ''), value: x }; });
+    if (!opts.length) { toast('Nothing in the other tables points at a ' + kin[1] + ' yet.'); return; }
+    JTM.choose('The lines of ' + who, 'Pick where to look. Only this ' + kin[1] + "'s lines are shown there.", opts).then(function (x) {
+      if (!x) return; S.o = { page: 1, find: '', sort: '', dir: 'asc', col: x.col, is: String(key) }; S.table = x.table; S.adding = false; S.mode = 'tables'; drawList(); loadRows(true);
+    });
+  }
   function drawTable() {
     const d = S.data, o = S.o, ro = !!d.guard, canDel = !d.guard || d.guard === 'secret', pages = Math.max(1, Math.ceil(d.total / d.size)), keepFocus = document.activeElement && document.activeElement.id === 'db_find';
-    const g = GUARD[d.guard];
-    let h = '<div class="db-card"><div class="db-head"><h3>' + esc(d.table) + (g ? '<span class="db-tag">' + g[0] + '</span>' : '') + '</h3><div class="about">' + esc(d.about || '') + (g ? ' ' + esc(g[1]) : '') + '</div></div>';
-    h += '<div class="db-bar"><input id="db_find" type="search" class="form-control grow" placeholder="Find in any column" value="' + esc(o.find) + '" aria-label="Find in any column">' +
+    const g = GUARD[d.guard], kin = KIN_OF[d.table] && linesFor(KIN_OF[d.table][0]).length ? KIN_OF[d.table] : null;
+    const linked = d.cols.filter(function (c) { return c.link; }), kinds = Array.from(new Set(linked.map(function (c) { return c.linkTitle; })));
+    const findHint = linked.length ? 'Find in any column, or by the name of a ' + kinds.slice(0, 2).join(' or ') : 'Find in any column';
+    let h = '<div class="db-card"><div class="db-head"><h3><span class="ar">' + esc(d.area || '') + ':</span> ' + esc(d.title || d.table) + ' <code>' + esc(d.table) + '</code>' + (g ? '<span class="db-tag">' + g[0] + '</span>' : '') + '</h3><div class="about">' + esc(d.about || '') + (g ? ' ' + esc(g[1]) : '') + '</div></div>';
+    const oc = o.col && o.is !== '' ? d.cols.filter(function (c) { return c.name === o.col; })[0] : null;
+    if (oc && oc.link) h += '<div class="db-chip"><span>Only the lines of <b>' + esc(labelOf(d, oc.name, o.is) || oc.linkTitle + ' ' + o.is) + '</b></span><button type="button" data-db="unlink">Show Every Line</button></div>';
+    h += '<div class="db-bar"><input id="db_find" type="search" class="form-control grow" placeholder="' + esc(findHint) + '" value="' + esc(o.find) + '" aria-label="' + esc(findHint) + '">' +
       '<select id="db_col" class="form-select" aria-label="Narrow by column"><option value="">Any column</option>' + d.cols.map(function (c) { return '<option value="' + esc(c.name) + '"' + (c.name === o.col ? ' selected' : '') + '>' + esc(c.name) + ' is</option>'; }).join('') + '</select>' +
       '<input id="db_is" class="form-control" placeholder="exactly this" value="' + esc(o.is) + '" aria-label="Exact value"' + (o.col ? '' : ' hidden') + '>' +
       (ro ? '' : '<button type="button" class="btn btn-dark btn-sm" data-db="add">Add A Line</button><button type="button" class="btn btn-outline-dark btn-sm" data-db="import">Add Lines From A File</button>') +
@@ -249,12 +299,14 @@
     if (!d.rows.length) h += '<div class="db-empty">' + (o.find || o.col ? 'No line matches. Clear the search to see everything.' : 'This table is empty.') + '</div>';
     else {
       h += '<div class="db-scroll"><table class="db-grid"><thead><tr>' + d.cols.map(function (c) {
-        return '<th scope="col"><button type="button" data-db-sort="' + esc(c.name) + '" title="Sort by ' + esc(c.name) + '">' + esc(c.name) + ' <small>' + esc(c.pk ? 'key' : c.type.toLowerCase()) + '</small>' + (o.sort === c.name ? '<span class="ar">' + (o.dir === 'desc' ? '&#9660;' : '&#9650;') + '</span>' : '') + '</button></th>';
-      }).join('') + (canDel ? '<th scope="col"><span class="visually-hidden">Remove</span></th>' : '') + '</tr></thead><tbody>' + d.rows.map(function (r) {
+        return '<th scope="col"><button type="button" data-db-sort="' + esc(c.name) + '" title="Sort by ' + esc(c.name) + '">' + esc(c.name) + ' <small>' + esc(c.link ? c.linkTitle : c.choices ? 'one of a list' : c.pk ? 'key' : c.type.toLowerCase()) + '</small>' + (o.sort === c.name ? '<span class="ar">' + (o.dir === 'desc' ? '&#9660;' : '&#9650;') + '</span>' : '') + '</button></th>';
+      }).join('') + (canDel || kin ? '<th scope="col"><span class="visually-hidden">More</span></th>' : '') + '</tr></thead><tbody>' + d.rows.map(function (r) {
         return '<tr data-id="' + r._id + '">' + d.cols.map(function (c) {
           const v = r[c.name], nil = v === null || v === undefined || v === '';
-          return '<td class="' + (ro ? '' : 'ed') + (isNum(c) ? ' num' : '') + (nil ? ' nil' : '') + '" data-c="' + esc(c.name) + '"' + (ro ? '' : ' tabindex="0"') + ' title="' + esc(nil ? '' : fmt(v).slice(0, 600)) + '">' + (nil ? 'empty' : esc(fmt(v).slice(0, 200))) + '</td>';
-        }).join('') + (canDel ? '<td class="act"><button type="button" class="db-x" data-db="del" aria-label="Remove this line" title="Remove this line">&times;</button></td>' : '') + '</tr>';
+          const lab = c.link && !nil ? labelOf(d, c.name, v) : '', ch = c.choices && !nil ? (c.choices.filter(function (x) { return String(x[0]) === String(v); })[0] || [])[1] : '';
+          const show = nil ? 'empty' : lab ? esc(lab.slice(0, 200)) + '<small class="id">' + esc(fmt(v)) + '</small>' : ch && String(ch) !== String(v) ? esc(fmt(v)) + '<small class="id">' + esc(ch) + '</small>' : esc(fmt(v).slice(0, 200));
+          return '<td class="' + (ro ? '' : 'ed') + (isNum(c) && !lab ? ' num' : '') + (nil ? ' nil' : '') + '" data-c="' + esc(c.name) + '"' + (ro ? '' : ' tabindex="0"') + ' title="' + esc(nil ? '' : (lab ? lab + ' (' + c.linkTitle + ' ' + fmt(v) + ')' : fmt(v)).slice(0, 600)) + '">' + show + '</td>';
+        }).join('') + (canDel || kin ? '<td class="act">' + (kin ? '<button type="button" class="db-go" data-db="lines" title="Open the lines of this ' + esc(kin[1]) + ' in another table">Lines</button> ' : '') + (canDel ? '<button type="button" class="db-x" data-db="del" aria-label="Remove this line" title="Remove this line">&times;</button>' : '') + '</td>' : '') + '</tr>';
       }).join('') + '</tbody></table></div>';
     }
     const from = d.total ? (d.page - 1) * d.size + 1 : 0, to = Math.min(d.total, d.page * d.size);
@@ -268,7 +320,8 @@
   function addForm(d) {
     return '<form class="db-form" id="db_add" autocomplete="off">' + d.cols.map(function (c) {
       const auto = c.pk && /INT/.test(c.type);
-      return '<label>' + esc(c.name) + ' <small>' + esc(auto ? 'filled in automatically' : c.type.toLowerCase() + (c.notNull ? ', needed' : '')) + '</small><input class="form-control" name="' + esc(c.name) + '"' + (isNum(c) ? ' inputmode="decimal"' : '') + (auto ? ' placeholder="automatic"' : '') + '></label>';
+      if (c.choices) return '<label>' + esc(c.name) + ' <small>one of a list' + (c.notNull ? ', needed' : '') + '</small><select class="form-select form-control" name="' + esc(c.name) + '"><option value=""></option>' + c.choices.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[0] + (String(x[1]) !== String(x[0]) ? ' (' + x[1] + ')' : '')) + '</option>'; }).join('') + '</select></label>';
+      return '<label>' + esc(c.name) + ' <small>' + esc(auto ? 'filled in automatically' : c.link ? 'the number of a ' + c.linkTitle + (c.notNull ? ', needed' : '') : c.type.toLowerCase() + (c.notNull ? ', needed' : '')) + '</small><input class="form-control" name="' + esc(c.name) + '"' + (isNum(c) ? ' inputmode="decimal"' : '') + (auto ? ' placeholder="automatic"' : '') + '></label>';
     }).join('') + '<div class="go"><button type="submit" class="btn btn-dark btn-sm">Add This Line</button><button type="button" class="btn btn-outline-dark btn-sm" data-db="add-cancel">Cancel</button><span class="small mute">A box left empty takes the table\'s own starting value.</span></div></form>';
   }
   function note(text, good) { const n = $('db_note'); if (n) n.innerHTML = text ? '<div class="db-msg' + (good ? ' good' : '') + '" role="alert" style="margin-bottom:.8rem">' + esc(text) + '</div>' : ''; }
@@ -279,9 +332,17 @@
   function editCell(td) {
     if (td.classList.contains('editing')) return;
     const tr = td.parentNode, id = +tr.dataset.id, col = td.dataset.c, row = S.data.rows.filter(function (r) { return r._id === id; })[0]; if (!row) return;
-    const was = fmt(row[col]), ta = document.createElement('textarea');
-    ta.value = was; ta.rows = Math.min(8, Math.max(1, was.split('\n').length, Math.ceil(was.length / 60))); ta.setAttribute('aria-label', col);
-    td.classList.add('editing'); td.textContent = ''; td.appendChild(ta); ta.focus(); ta.select();
+    const was = fmt(row[col]), meta = S.data.cols.filter(function (c) { return c.name === col; })[0] || {}, ta = document.createElement(meta.choices ? 'select' : 'textarea');
+    if (meta.choices) {
+      const list = meta.choices.slice(); if (was !== '' && !list.some(function (x) { return String(x[0]) === was; })) list.unshift([was, 'as it is now']);
+      ta.innerHTML = (meta.notNull ? '' : '<option value=""></option>') + list.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[0] + (String(x[1]) !== String(x[0]) ? ' (' + x[1] + ')' : '')) + '</option>'; }).join('');
+      ta.value = was; ta.setAttribute('aria-label', col);
+      td.classList.add('editing'); td.textContent = ''; td.appendChild(ta); ta.focus();
+      ta.addEventListener('change', function () { finish(true); }); ta.addEventListener('blur', function () { setTimeout(function () { finish(false); }, 0); });
+    } else {
+      ta.value = was; ta.rows = Math.min(8, Math.max(1, was.split('\n').length, Math.ceil(was.length / 60))); ta.setAttribute('aria-label', col);
+      td.classList.add('editing'); td.textContent = ''; td.appendChild(ta); ta.focus(); ta.select();
+    }
     let done = false;
     const finish = function (save) {
       if (done) return; done = true;
@@ -414,6 +475,8 @@
       if (k === 'add') { S.adding = !S.adding; drawTable(); const f = root.querySelector('#db_add input:not([placeholder=automatic])'); if (f) f.focus(); }
       else if (k === 'add-cancel') { S.adding = false; drawTable(); }
       else if (k === 'del') removeRow(b.closest('tr'));
+      else if (k === 'lines') openLines(b.closest('tr'));
+      else if (k === 'unlink') { S.o.col = ''; S.o.is = ''; S.o.page = 1; loadRows(false); }
       else if (k === 'prev') { S.o.page = Math.max(1, S.o.page - 1); loadRows(false); }
       else if (k === 'next') { S.o.page++; loadRows(false); }
       else if (k === 'export') exportTable(b);
@@ -432,11 +495,13 @@
     }
     const td = e.target.closest('td.ed'); if (td && !td.classList.contains('editing')) editCell(td);
   });
+  root.addEventListener('toggle', function (e) { const d = e.target; if (d && d.classList && d.classList.contains('db-area') && !(S.tfind || '').trim()) { S.open = S.open || {}; S.open[d.dataset.dbArea] = d.open; } }, true);   // a group stays as the person left it
   root.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target.matches && e.target.matches('td.ed')) { e.preventDefault(); editCell(e.target); }
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && e.target.id === 'db_sql') { e.preventDefault(); runSql(); }
   });
   root.addEventListener('input', function (e) {
+    if (e.target.id === 'db_tfind') { S.tfind = e.target.value; drawList(); return; }
     if (e.target.id === 'db_find') { clearTimeout(findT); const v = e.target.value; findT = setTimeout(function () { S.o.find = v; S.o.page = 1; loadRows(false); }, 300); }
     if (e.target.id === 'db_is') { clearTimeout(findT); const v = e.target.value; findT = setTimeout(function () { S.o.is = v; S.o.page = 1; const seq = ++S.seq; api('dbRows', S.table, ask()).then(function (d) { if (seq !== S.seq) return; S.data = d; drawTable(); const f = $('db_is'); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (x) {} } }).catch(fail); }, 300); }
   });
