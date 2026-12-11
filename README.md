@@ -288,3 +288,9 @@ notices, the monthly summary, the full report, the report card, and the parent's
 
 Campus Status watches every kind of attendance, including the kinds added under Other Attendance (only at the campuses
 and students each is for). Every line opens the page where that attendance is taken, at that campus, on today.
+
+Each line also shows its last seven days as small squares (on time, late, missed, nothing due), and a line handed in after
+its due time says by how much. Each campus card shows how much of what was due came in this week and this month, its
+Principal, a Remind button on lines not in yet (it sends the Principal a request in the Action Center, once a day), today's
+absences (click to see the names and in what), and a day off in one line instead of a column of "Not due". Days before a
+campus first took any attendance are never counted as missed.

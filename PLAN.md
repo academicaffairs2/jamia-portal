@@ -235,3 +235,7 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
 - Campus Status now includes Other Attendance kinds; every line opens its page at that campus.
 - Account (gear) menu no longer repeats the role list. Alumni "On staff" badge stays in one piece.
 - Tests: test/api_pdareas.mjs (19), test/ui_pdareas.py (9).
+
+## 12 December, later: older Academic Coursework brought in; Campus Status grows
+- Academic Coursework from the tutors' sheets brought in on the live site: Houston Aug 17 to Oct 29 (41 days, 881 marks), Baltimore Sep 15 to Oct 28 (25 days, 259 marks). A day with nobody ticked was taken as no class. Names matched only when they point to one roster student; left out for the Director to place: Houston Anas, Anas Sheikh, Faizan, Soban/Subhan Hussein; Baltimore Ali, Azaan, Ibrahim, Tahseen M., Taseen, Abdullah. Personal Development archives already all in (except the two unlabeled Houston September columns).
+- Campus Status: seven-day strip per line, late, week and month rates, Principal and Remind, today's absences, day off. Tests: api_statusplus (18), ui_statusplus (9).

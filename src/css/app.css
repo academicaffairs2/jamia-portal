@@ -212,6 +212,22 @@
   .dot { width:9px; height:9px; border-radius:50%; background:var(--k); flex:none; box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 18%,transparent); }
   .mname { flex:1; font-weight:600; } .mname small { display:block; color:var(--mute); font-weight:400; font-size:.76rem; }
   .pill { font-size:.7rem; font-weight:700; padding:.22rem .65rem; border-radius:99px; color:var(--k); background:color-mix(in srgb,var(--k) 14%,transparent); white-space:nowrap; }
+  /* Campus Status: the last seven days of each line, the rates, who answers for it, today's absences, a day off */
+  .wk { display:flex; gap:3px; margin-top:.35rem; } .wk i { width:11px; height:11px; border-radius:3px; background:var(--soft); border:1px solid var(--line); }
+  .wk i.wk-ok { background:var(--ok); border-color:var(--ok); } .wk i.wk-late { background:var(--wait); border-color:var(--wait); }
+  .wk i.wk-miss { background:var(--bad); border-color:var(--bad); } .wk i.wk-wait { background:transparent; border:1.5px dashed var(--wait); }
+  .wk i:last-child { outline:2px solid color-mix(in srgb,var(--ink) 25%,transparent); outline-offset:1px; }
+  .mrow.LATE { --k:var(--wait); }
+  .c-rate { display:flex; flex-wrap:wrap; gap:.25rem 1rem; font-size:.8rem; color:var(--mute); margin:.15rem 0 .2rem; } .c-rate b { color:var(--ink); }
+  .c-meta { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.4rem; font-size:.8rem; margin:.1rem 0 .45rem; }
+  .c-who { color:var(--mute); }
+  .c-abs { font-size:.75rem; font-weight:700; border:0; border-radius:99px; padding:.18rem .65rem; color:var(--err); background:color-mix(in srgb,var(--err) 13%,transparent); cursor:pointer; }
+  .c-abs[aria-expanded="true"] { box-shadow:inset 0 0 0 1.5px var(--err); } .c-abs.none { color:var(--mute); background:var(--soft); cursor:default; font-weight:600; }
+  .c-abslist { list-style:none; margin:0 0 .5rem; padding:.45rem .6rem; border-radius:10px; background:var(--soft); font-size:.8rem; max-height:220px; overflow:auto; }
+  .c-abslist li + li { margin-top:.2rem; } .c-abslist span { color:var(--mute); }
+  .c-off { margin:.7rem 0 .4rem; padding:.5rem .7rem; border-radius:10px; font-size:.82rem; background:var(--soft); color:var(--mute); }
+  .c-dayoff .mrow { opacity:.7; }
+  .c-remind { padding:.12rem .55rem; font-size:.74rem; }
   .OK { --k:var(--ok); } .PENDING { --k:var(--wait); } .MISSING { --k:var(--bad); } .ERROR { --k:var(--err); } .OFF,.PAUSED { --k:var(--mute); }
   @keyframes rise { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
   @media (max-width:991px) {

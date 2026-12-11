@@ -19,7 +19,7 @@ async def main():
         await call(pg, 'saveAutoNotify', {'on': True, 'campus': True, 'islamic': True, 'off': []})
         # ---- Campus Status
         await pg.click('#b1'); await pg.wait_for_selector('#grid .campus')
-        ok('Campus Status shows a card for each campus with its monitors', await pg.locator('#grid .campus').count() == 4 and await pg.locator('#kpis .kpi').count() == 3 and 'Academic Coursework Attendance' in await pg.inner_text('#grid'))
+        ok('Campus Status shows a card for each campus with its monitors', await pg.locator('#grid .campus').count() == 4 and await pg.locator('#kpis .kpi').count() == 5 and 'Academic Coursework Attendance' in await pg.inner_text('#grid'))
         ok('it says when it was worked out and the deadline', 'Status as of' in await pg.text_content('#upd') and 'due by 12:00 AM' in await pg.inner_text('#st_note'), await pg.inner_text('#st_note'))
         await shot(pg, '70-status')
         await pg.click('#b2'); await pg.wait_for_selector('#pg2 .fc-daygrid-day'); await wait(pg, "!/loading/.test(document.getElementById('tAlerts').textContent)")

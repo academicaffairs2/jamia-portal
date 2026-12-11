@@ -9,6 +9,14 @@
  *
  * STATUS   OK it is in | PENDING due today, the deadline has not passed | MISSING the deadline has passed | OFF nothing is due
  *
+ * THE PAGE ALSO SHOWS (getDashboard, statusItems with { history: true }):
+ *   each line's last seven days     ok, late, missed, nothing due; days before the campus first took any attendance are not missed
+ *   late                            handed in after the campus's own due time (records brought in from the old sheets never are)
+ *   each campus's rates             this week and this month: of what was due (today once its deadline passed), how much came in
+ *   who answers for it              the campus's Principal(s); Remind sends them a request (once a day per line per sender)
+ *   today's absences                every student marked Absent today, and in what (staff who see the campus only)
+ *   a day off                       said once on the card; nothing on it is due
+ *
  * AUTOMATIC NOTICES (the Action Center shows them; nothing is emailed). Both kinds are off until the Developer turns them on:
  *   Campus Status     a monitor that is MISSING goes to the Principal of that campus. Missed days stay on that notice for
  *                     BACK_DAYS days, one notice per monitor naming its days; a day leaves it when it is entered or made a
@@ -19,7 +27,8 @@
  */
 import { fail, clean, dayIn, timeIn, addDays, nowIso } from '../core/util.mjs';
 import { register, saveSettings, jobs } from '../core/api.mjs';
-import { whoIs, can, myCampuses, hasFeature } from '../core/roles.mjs';
+import { whoIs, can, myCampuses, hasFeature, roleData, allUsers, isAlumniRole, isStudentRole } from '../core/roles.mjs';
+import { sendRequest, askableRoles } from './action.mjs';
 import { daysOff, offLine, userMap, saveUserSetting } from './settings.mjs';
 import { PROGS, prog, slotsOf, dueOn, campusTz, progCampuses, dayRule } from './programs.mjs';
 import { periodOf } from './conduct.mjs';
@@ -53,61 +62,181 @@ function monitorsOf(c) {
 /** Which of a monitor's sittings are due on a day at a campus (none on a day off). */
 const dueSlots = (m, hol, campus, day) => (offLine(hol, day, campus, m.off) ? [] : m.slots.filter((s) => dueOn(s, day)));
 
-/** Every monitor of every campus the person may see, for today (each campus's own today). */
-export async function statusItems(c, campuses) {
-  const tzs = await campusTz(c), hol = await daysOff(c), jam = await progCampuses(c, true), all = await progCampuses(c, false), mons = monitorsOf(c), dl = statusDeadline(c), cdl0 = conductDeadline(c);
-  const camps = all.filter((k) => !campuses || !campuses.length || campuses.indexOf(k) > -1); if (!camps.length) return [];
-  const here = {}, now = {}; camps.forEach((k) => { const tz = tzs[k] || 'America/Chicago'; here[k] = dayIn(tz, c.now); now[k] = timeIn(tz, c.now); });
-  const days = camps.map((k) => here[k]).sort(), lo = days[0], hi = days[days.length - 1], periods = Array.from(new Set(camps.map((k) => periodOf(here[k]))));
+/* ------------------------------------------------------------------ what was due on a day, and whether it came in on time */
+const mins = (t) => +String(t).slice(0, 2) * 60 + +String(t).slice(3, 5);
+/** Minutes after the deadline that a sitting was handed in, on the campus's own clock (0: on time, or not known). Records
+ *  brought in from the old sheets carry no real time, so they are never called late. */
+function lateBy(tz, rec, day, deadline, x) {
+  if (!rec || /^Brought in/i.test(String(rec.taken_by || ''))) return 0;
+  const ms = Date.parse(rec.taken_at || rec.at || ''); if (isNaN(ms)) return 0;
+  /* the campus's clock: its offset from UTC, worked out once a day (formatting a time zone is the slow part) */
+  const k = tz + '|' + day, cache = x ? (x.offs = x.offs || {}) : {};
+  let off = cache[k]; if (off === undefined) { const noon = Date.parse(day + 'T12:00:00Z'); off = cache[k] = Math.round((Date.parse(dayIn(tz, noon) + 'T' + timeIn(tz, noon) + ':00Z') - noon) / 60000); }
+  const loc = new Date(ms + off * 60000).toISOString(), d = loc.slice(0, 10); if (d < day) return 0;
+  const gap = Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(day + 'T12:00:00Z')) / 86400000) * 1440 + mins(loc.slice(11, 16)) - mins(deadline);
+  return gap > 0 ? gap : 0;
+}
+export const lateSay = (m) => (m >= 1440 ? Math.floor(m / 1440) + (m >= 2880 ? ' days' : ' day') : m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + 'm') + ' late';
+const periodsBetween = (lo, hi) => { const out = []; for (let d = lo; d <= hi; d = addDays(d, 1)) { const p = periodOf(d); if (out.indexOf(p) < 0) out.push(p); } return out; };
+
+/** Everything the status lines are worked out from, for the campuses over the days lo..hi. */
+async function statusCtx(c, camps, lo, hi) {
+  const tzs = await campusTz(c), hol = await daysOff(c), jam = await progCampuses(c, true), mons = monitorsOf(c), classes = await classRows(c);
   const [pg, cd, att] = await c.db.batch([
-    c.db.st('SELECT prog, campus, kind, session, day, present, tardy, total FROM pg_days WHERE day >= ?1 AND day <= ?2', [lo, hi]),
-    c.db.st('SELECT campus, period, COUNT(*) AS n FROM conduct WHERE period IN (SELECT value FROM json_each(?1)) GROUP BY campus, period', [JSON.stringify(periods)]),
-    c.db.st('SELECT class_id, day FROM att_days WHERE day >= ?1 AND day <= ?2', [lo, hi])
+    c.db.st('SELECT prog, campus, kind, session, day, present, tardy, total, taken_at, taken_by FROM pg_days WHERE day >= ?1 AND day <= ?2 AND campus IN (SELECT value FROM json_each(?3))', [lo, hi, JSON.stringify(camps)]),
+    c.db.st('SELECT campus, period, COUNT(*) AS n, MIN(at) AS at FROM conduct WHERE period IN (SELECT value FROM json_each(?1)) GROUP BY campus, period', [JSON.stringify(periodsBetween(lo, hi))]),
+    c.db.st('SELECT class_id, day, taken_at, taken_by FROM att_days WHERE day >= ?1 AND day <= ?2', [lo, hi])
   ]);
   const got = {}; (pg.results || []).forEach((d) => { got[[d.prog, d.campus, d.kind, d.session, d.day].join('|')] = d; });
-  const scored = {}; (cd.results || []).forEach((r) => { scored[r.campus + '|' + r.period] = r.n; });
-  const taken = {}; (att.results || []).forEach((r) => { taken[r.class_id + '|' + r.day] = 1; });
-  const classes = await classRows(c), items = [], hifz = {};
-  (await progCampuses(c, false)).forEach((k) => { hifz[k] = false; }); (await c.db.all(`SELECT campus FROM rosters WHERE program = 'Hifz' AND active = 1`)).forEach((r) => { hifz[r.campus] = true; });
+  const scored = {}; (cd.results || []).forEach((r) => { scored[r.campus + '|' + r.period] = r; });
+  const taken = {}; (att.results || []).forEach((r) => { taken[r.class_id + '|' + r.day] = r; });
+  const hifz = {}; (await c.db.all(`SELECT campus FROM rosters WHERE program = 'Hifz' AND active = 1`)).forEach((r) => { hifz[r.campus] = true; });
+  /* the first day each campus took any attendance: days before it are not counted as missed */
+  const start = {}; (await c.db.all(`SELECT campus, MIN(day) AS d FROM (SELECT campus, MIN(day) AS day FROM pg_days GROUP BY campus UNION ALL SELECT k.campus, MIN(a.day) FROM att_days a JOIN classes k ON k.id = a.class_id GROUP BY k.campus) GROUP BY campus`)).forEach((r) => { start[String(r.campus).toLowerCase()] = r.d; });
+  return { start: start, tzs: tzs, hol: hol, jam: jam, mons: mons, classes: classes, got: got, scored: scored, taken: taken, hifz: hifz, dl: statusDeadline(c), cdl: conductDeadline(c) };
+}
+/** The lines a campus has: each attendance monitor that applies there, then (Jamia campuses) conduct and the class periods. */
+function linesOf(c, x, campus) {
+  const out = [];
+  x.mons.forEach((m) => {
+    if (m.jamiaOnly && x.jam.indexOf(campus) < 0) return;
+    if (m.campuses && m.campuses.length && m.campuses.indexOf(campus.toLowerCase()) < 0) return;
+    if (m.hifzOnly && !x.hifz[campus]) return;
+    out.push({ type: 'mon', m: m, name: m.name, prog: m.prog, kind: m.kind, deadline: dueAt(c, campus, m.prog + ':' + m.kind, x.dl) });
+  });
+  if (x.jam.indexOf(campus) > -1) {
+    out.push({ type: 'bc', name: BC_NAME, prog: 'bc', kind: '', deadline: dueAt(c, campus, 'bc', x.cdl) });
+    const mine = x.classes.filter((r) => r.campus === campus && r.active);
+    if (mine.length) out.push({ type: 'isl', name: ISL_NAME, prog: 'isl', kind: '', deadline: alertTime(c, campus), mine: mine });
+  }
+  return out;
+}
+/** One line on one day: { due, done, late (minutes, the latest sitting), off (the day off), n (for the words), sub } */
+function lineDay(c, x, campus, L, day) {
+  const memo = L.memo = L.memo || {}; if (memo[day]) return memo[day];
+  return (memo[day] = lineDay0(c, x, campus, L, day));
+}
+function lineDay0(c, x, campus, L, day) {
+  const tz = x.tzs[campus] || 'America/Chicago';
+  if (L.type === 'mon') {
+    const m = L.m, off = offLine(x.hol, day, campus, m.off), due = off ? [] : m.slots.filter((s) => dueOn(s, day));
+    const recs = m.slots.map((s) => x.got[[m.prog, campus, s.kind, s.session, day].join('|')]).filter(Boolean);
+    const inDue = due.map((s) => x.got[[m.prog, campus, s.kind, s.session, day].join('|')]);
+    const late = Math.max.apply(null, [0].concat(inDue.filter(Boolean).map((r) => lateBy(tz, r, day, L.deadline, x))));
+    return { due: due.length, done: inDue.filter(Boolean).length, any: recs.length, late: late, off: off, first: inDue[0] || recs[0], duty: due[0] && due[0].duty };
+  }
+  if (L.type === 'bc') {
+    const dom = +day.slice(8, 10), period = periodOf(day), r = x.scored[campus + '|' + period], off = offLine(x.hol, period.slice(0, 7) + (period.slice(7) === 'a' ? '-01' : '-15'), campus, 'bc');
+    const dueToday = CONDUCT_DAYS.indexOf(dom) > -1 && !off;
+    return { due: dueToday ? 1 : 0, done: dueToday && r ? 1 : 0, any: r ? 1 : 0, n: r ? r.n : 0, late: dueToday && r ? lateBy(tz, { at: r.at }, day, L.deadline, x) : 0, off: off, conductDue: CONDUCT_DAYS.indexOf(dom) > -1 };
+  }
+  const off = offLine(x.hol, day, campus, 'isl'), noClass = classDays(c).indexOf(weekday(day)) < 0, due = !off && !noClass;
+  const recs = L.mine.map((r) => x.taken[r.id + '|' + day]).filter(Boolean);
+  return { due: due ? L.mine.length : 0, done: due ? recs.length : 0, any: recs.length, late: due ? Math.max.apply(null, [0].concat(recs.map((r) => lateBy(tz, r, day, L.deadline, x)))) : 0, off: off, noClass: noClass, of: L.mine.length };
+}
+/** What one day looks like in the seven-day strip: ok, late, miss, off (nothing due), or wait (today, before the deadline). */
+function dayMark(D, today, t, deadline) {
+  if (!D.due) return 'off';
+  if (D.done >= D.due) return D.late ? 'late' : 'ok';
+  return today && t < deadline ? 'wait' : 'miss';
+}
+
+/** Every monitor of every campus the person may see, for today (each campus's own today).
+ *  opt.history: each line also gets its last seven days (week) and each campus a summary (statusCampuses). */
+export async function statusItems(c, campuses, opt) {
+  opt = opt || {};
+  const all = await progCampuses(c, false), camps = all.filter((k) => !campuses || !campuses.length || campuses.indexOf(k) > -1); if (!camps.length) return [];
+  const tzs = await campusTz(c), here = {}, now = {}; camps.forEach((k) => { const tz = tzs[k] || 'America/Chicago'; here[k] = dayIn(tz, c.now); now[k] = timeIn(tz, c.now); });
+  const days = camps.map((k) => here[k]).sort(), hi = days[days.length - 1];
+  const lo = opt.history ? (addDays(days[0], -6) < days[0].slice(0, 7) + '-01' ? addDays(days[0], -6) : days[0].slice(0, 7) + '-01') : days[0];
+  const x = await statusCtx(c, camps, lo, hi), items = [], sums = {};
   camps.forEach((campus) => {
-    const day = here[campus], t = now[campus];
-    mons.forEach((m) => {
-      if (m.jamiaOnly && jam.indexOf(campus) < 0) return;
-      if (m.campuses && m.campuses.length && m.campuses.indexOf(campus.toLowerCase()) < 0) return;
-      if (m.hifzOnly && !hifz[campus]) return;
-      const mdl = dueAt(c, campus, m.prog + ':' + m.kind, dl);
-      const due = dueSlots(m, hol, campus, day), has = m.slots.filter((s) => got[[m.prog, campus, s.kind, s.session, day].join('|')]);
-      const need = due.filter((s) => has.indexOf(s) < 0), off = offLine(hol, day, campus, m.off);
-      let status, detail;
-      if (!due.length) { status = has.length ? 'OK' : 'OFF'; detail = has.length ? 'Taken today (not expected)' : off ? 'Day off: ' + off.note : 'Not due today'; }
-      else if (!need.length) { status = 'OK'; const x = got[[m.prog, campus, due[0].kind, due[0].session, day].join('|')]; detail = due.length > 1 ? 'Both taken' : due[0].duty ? x.total + ' on duty' : (x.present + x.tardy) + ' of ' + x.total + ' here'; }
-      else { status = t >= mdl ? 'MISSING' : 'PENDING'; detail = (due.length > 1 ? (due.length - need.length) + ' of ' + due.length + ' taken. ' : '') + (t >= mdl ? 'Past the deadline' : 'Not in yet'); }
-      items.push({ campus: campus, monitor: m.name, prog: m.prog, kind: m.kind, status: status, detail: detail, deadline: due.length ? clock(mdl) : '', day: day });
-    });
-    if (jam.indexOf(campus) > -1) {
-      const cdl = dueAt(c, campus, 'bc', cdl0), at = alertTime(c, campus);
-      // conduct: on the 3rd and the 17th the half that just started should be scored
-      const dom = +day.slice(8, 10), period = periodOf(day), n = scored[campus + '|' + period] || 0, off = offLine(hol, period.slice(0, 7) + (period.slice(7) === 'a' ? '-01' : '-15'), campus, 'bc');
-      const dueToday = CONDUCT_DAYS.indexOf(dom) > -1 && !off;
-      items.push({ campus: campus, monitor: BC_NAME, prog: 'bc', kind: '', day: day, deadline: dueToday ? clock(cdl) : '',
-        status: n ? 'OK' : dueToday ? (t >= cdl ? 'MISSING' : 'PENDING') : 'OFF',
-        detail: n ? n + ' students scored for this half' : dueToday ? (t >= cdl ? 'Past the deadline' : 'Not in yet') : off ? 'Day off: ' + off.note : 'Due on the 3rd and the 17th' });
-      // class periods
-      const mine = classes.filter((r) => r.campus === campus && r.active), off2 = offLine(hol, day, campus, 'isl'), noClass = classDays(c).indexOf(weekday(day)) < 0;
-      if (mine.length) {
-        const done = mine.filter((r) => taken[r.id + '|' + day]).length, due = !off2 && !noClass;
-        items.push({ campus: campus, monitor: ISL_NAME, prog: 'isl', kind: '', day: day, deadline: due ? clock(at) : '',
-          status: !due ? (done ? 'OK' : 'OFF') : done === mine.length ? 'OK' : t >= at ? 'MISSING' : 'PENDING',
-          detail: !due ? (off2 ? 'Day off: ' + off2.note : 'No classes today') : done + ' of ' + mine.length + ' periods taken' });
+    const day = here[campus], t = now[campus], lines = linesOf(c, x, campus);
+    lines.forEach((L) => {
+      const D = lineDay(c, x, campus, L, day); let status, detail;
+      if (L.type === 'mon') {
+        if (!D.due) { status = D.any ? 'OK' : 'OFF'; detail = D.any ? 'Taken today (not expected)' : D.off ? 'Day off: ' + D.off.note : 'Not due today'; }
+        else if (D.done >= D.due) { status = 'OK'; const r = D.first; detail = D.due > 1 ? 'Both taken' : D.duty ? r.total + ' on duty' : (r.present + r.tardy) + ' of ' + r.total + ' here'; }
+        else { status = t >= L.deadline ? 'MISSING' : 'PENDING'; detail = (D.due > 1 ? D.done + ' of ' + D.due + ' taken. ' : '') + (t >= L.deadline ? 'Past the deadline' : 'Not in yet'); }
+      } else if (L.type === 'bc') {
+        status = D.any ? 'OK' : D.due ? (t >= L.deadline ? 'MISSING' : 'PENDING') : 'OFF';
+        detail = D.any ? D.n + ' students scored for this half' : D.due ? (t >= L.deadline ? 'Past the deadline' : 'Not in yet') : D.off ? 'Day off: ' + D.off.note : 'Due on the 3rd and the 17th';
+      } else {
+        status = !D.due ? (D.any ? 'OK' : 'OFF') : D.done === D.due ? 'OK' : t >= L.deadline ? 'MISSING' : 'PENDING';
+        detail = !D.due ? (D.off ? 'Day off: ' + D.off.note : 'No classes today') : D.done + ' of ' + D.due + ' periods taken';
       }
+      const it = { campus: campus, monitor: L.name, prog: L.prog, kind: L.kind, status: status, detail: detail, deadline: D.due ? clock(L.deadline) : '', day: day };
+      if (status === 'OK' && D.due && D.late) { it.late = D.late; it.detail = detail + '. ' + lateSay(D.late); }
+      if (opt.history) {
+        const began = x.start[campus.toLowerCase()] || '9999-12-31';      // before a campus's first attendance nothing counts as missed
+        it.week = []; for (let i = 6; i >= 0; i--) { const d = addDays(day, -i), Dd = i ? lineDay(c, x, campus, L, d) : D; it.week.push({ day: d, s: d < began && !Dd.any ? 'off' : dayMark(Dd, !i, t, L.deadline), late: Dd.late && Dd.done >= Dd.due ? lateSay(Dd.late) : '', off: Dd.off ? Dd.off.note : '' }); }
+        const S = sums[campus] = sums[campus] || { due: 0, done: 0, late: 0, wdue: 0, wdone: 0 };
+        for (let d = day.slice(0, 7) + '-01' < began ? began : day.slice(0, 7) + '-01'; d <= day; d = addDays(d, 1)) {
+          const Dd = d === day ? D : lineDay(c, x, campus, L, d); if (!Dd.due || (d === day && Dd.done < Dd.due && t < L.deadline)) continue;   // today counts once its deadline has passed, or once it is in
+          S.due += 1; if (Dd.done >= Dd.due) { S.done += 1; if (Dd.late) S.late += 1; }
+          if (d > addDays(day, -7)) { S.wdue += 1; if (Dd.done >= Dd.due) S.wdone += 1; }
+        }
+      }
+      items.push(it);
+    });
+    if (opt.history) {
+      const off = offLine(x.hol, day, campus, ''), S = sums[campus] = sums[campus] || { due: 0, done: 0, late: 0, wdue: 0, wdone: 0 };
+      S.campus = campus; S.day = day; S.dayOff = off ? off.note || 'Day off' : '';
     }
   });
+  if (opt.history) items.campuses = sums;
   return items;
 }
+/** Who answers for a campus's attendance: its Principal(s). -> { 'Campus': { role, names: [] } } */
+async function responsible(c, camps) {
+  const rd = await roleData(c), users = await allUsers(c), out = {};
+  camps.forEach((campus) => {
+    const roles = rd.roles.filter((r) => r.active !== false && r.level === 4 && String(r.campus || '').toLowerCase() === campus.toLowerCase() && !isAlumniRole(r) && !isStudentRole(r));
+    const role = roles[0]; if (!role) return;
+    out[campus] = { role: role.role, names: users.filter((u) => u.active && u.roles.some((n) => n.toLowerCase() === role.role.toLowerCase())).map((u) => u.name || u.email) };
+  });
+  return out;
+}
+/** Today's absences at each campus: everyone marked Absent today, and in what. Staff who see the campus only. */
+async function absentToday(c, camps, here) {
+  const days = camps.map((k) => here[k]).sort(); if (!days.length) return {};
+  const [pg, cl] = await c.db.batch([
+    c.db.st(`SELECT d.campus, d.day, d.prog, d.kind, d.session, s.id AS sid, s.name FROM pg_marks m JOIN pg_days d ON d.id = m.day_id JOIN students s ON s.id = m.student_id
+      WHERE m.status IN ('A', 'Absent') AND d.day >= ?1 AND d.day <= ?2 AND d.campus IN (SELECT value FROM json_each(?3))`, [days[0], days[days.length - 1], JSON.stringify(camps)]),
+    c.db.st(`SELECT k.campus, m.day, k.year, k.period, s.id AS sid, s.name FROM att_marks m JOIN classes k ON k.id = m.class_id JOIN students s ON s.id = m.student_id
+      WHERE m.status IN ('A', 'Absent') AND m.day >= ?1 AND m.day <= ?2 AND k.campus IN (SELECT value FROM json_each(?3))`, [days[0], days[days.length - 1], JSON.stringify(camps)])
+  ]);
+  const out = {}, names = {};
+  const label = (p, campus, kind, session) => { const k = p + '|' + campus; if (!names[k]) { names[k] = {}; const P = prog(p, c, campus); slotsOf(P, c.set).forEach((s) => { names[k][s.kind + '|' + s.session] = s.label; }); names[k][''] = P.tab; } const tab = names[k][''], what = names[k][kind + '|' + session]; return what && what !== tab ? what : tab; };
+  const add = (campus, day, sid, name, what) => { if (here[campus] !== day) return; const C = out[campus] = out[campus] || {}; const s = C[sid] = C[sid] || { name: name, what: [] }; if (s.what.indexOf(what) < 0) s.what.push(what); };
+  (pg.results || []).forEach((r) => add(r.campus, r.day, r.sid, r.name, label(r.prog, r.campus, r.kind, r.session)));
+  (cl.results || []).forEach((r) => add(r.campus, r.day, r.sid, r.name, r.year + ' ' + r.period));
+  const res = {}; Object.keys(out).forEach((k) => { res[k] = Object.keys(out[k]).map((id) => out[k][id]).sort((a, b) => a.name.localeCompare(b.name)); });
+  return res;
+}
 async function getDashboard(c) {
-  const me = await whoIs(c), mine = myCampuses(me), items = await statusItems(c, mine), id = await viewedId(c, me);
+  const me = await whoIs(c), mine = myCampuses(me), items = await statusItems(c, mine, { history: true }), id = await viewedId(c, me);
   const order = id ? String((await userMap(c, id))['Campus Order'] || '').split('|').filter(Boolean) : [];
-  return { items: items, order: order, at: c.now, title: String(c.set['Dashboard Title'] || ''), refresh: 60, tools: hasFeature(me, 'status.tools'), deadline: clock(statusDeadline(c)) };
+  const sums = items.campuses || {}, camps = Object.keys(sums), here = {}; camps.forEach((k) => { here[k] = sums[k].day; });
+  const [who, abs] = await Promise.all([responsible(c, camps), absentToday(c, camps, here)]);
+  let ask = []; try { ask = me.known ? await askableRoles(c, me) : []; } catch (e) { ask = []; }
+  const campuses = camps.map((k) => { const S = sums[k], W = who[k]; return { campus: k, dayOff: S.dayOff, month: S.due ? Math.round(S.done / S.due * 100) : null, week: S.wdue ? Math.round(S.wdone / S.wdue * 100) : null, monthDue: S.due, monthDone: S.done, monthLate: S.late,
+    principal: W ? W.names : [], role: W ? W.role : '', canRemind: !!W && W.names.length > 0 && ask.some((r) => r.toLowerCase() === W.role.toLowerCase()), absent: abs[k] || [] }; });
+  return { items: items.slice(), campuses: campuses, order: order, at: c.now, title: String(c.set['Dashboard Title'] || ''), refresh: 60, tools: hasFeature(me, 'status.tools'), deadline: clock(statusDeadline(c)) };
+}
+/** Remind: a request to the campus's Principal(s) to enter a line that is missing or not in yet. Sent once a day per line by the same person. */
+async function remindCampus(c, campus, monitor) {
+  const me = await whoIs(c); campus = clean(campus, 60); monitor = clean(monitor, 120);
+  const items = await statusItems(c, myCampuses(me)), it = items.filter((i) => i.campus === campus && i.monitor === monitor)[0];
+  if (!it) fail('That line is not on your Campus Status.');
+  if (it.status !== 'MISSING' && it.status !== 'PENDING') fail(monitor + ' at ' + campus + ' is already in for today.');
+  const W = (await responsible(c, [campus]))[campus]; if (!W || !W.names.length) fail(campus + ' has no Principal on the role list yet.');
+  const title = 'Please enter today\'s ' + monitor + ', ' + campus, myId = await viewedId(c, me);
+  const had = myId ? await c.db.one(`SELECT id FROM requests WHERE from_id = ?1 AND to_role = ?2 AND title = ?3 AND substr(created, 1, 10) = ?4 AND status IN ('Open', 'Acknowledged')`, myId, W.role, title, it.day) : null;
+  if (had) return { id: had.id, again: true, to: W.names };
+  const r = await sendRequest(c, { title: title, toRole: W.role, due: it.day, priority: 'High',
+    body: monitor + ' at ' + campus + (it.deadline ? ' is due by ' + it.deadline + ' today' : ' is due today') + ' and has not been entered yet (' + it.detail + '). Sent from Campus Status.' });
+  return { id: r.id, to: W.names };
 }
 /** The order a person keeps their campus cards in is their own. */
 async function saveOrder(c, list) { await saveUserSetting(c, { 'Campus Order': (Array.isArray(list) ? list : []).map((x) => clean(x, 60)).filter(Boolean).slice(0, 40).join('|') }); return true; }
@@ -276,6 +405,7 @@ badgeCounters.push(async (c, me) => {
 register({
   getDashboard: { rule: ['Campus Status', 'view'], run: getDashboard },
   saveOrder: { rule: ['Campus Status', 'view'], write: true, run: saveOrder },
+  remindCampus: { rule: ['Campus Status', 'view'], write: true, run: remindCampus },
   getAutoNotify: { rule: 'dev', run: getAutoNotify },
   saveAutoNotify: { rule: 'dev', write: true, run: saveAutoNotify },
   getSchedule: { rule: 'dev', run: getSchedule },

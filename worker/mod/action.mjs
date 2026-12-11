@@ -97,13 +97,15 @@ async function build(c, me, opts) {
 }
 async function getActionCenter(c, opts) { return build(c, await whoIs(c), opts || {}); }
 /** The automatic notices, asked for separately so the inbox opens straight away. */
+/** The roles the signed-in person may send a request to as a whole (Campus Status's Remind uses it). */
+export async function askableRoles(c, me) { return rolesFor(me, await roleData(c), await allUsers(c)); }
 async function getActionStatus(c) {
   const me = await whoIs(c), t = today(c);
   try { const gone = await readMap(c, await viewedId(c, me)), seen = {}; return { rows: (await noticesFor(c, me)).filter((x) => { if (gone[x.key] || seen[x.key]) return false; seen[x.key] = 1; return true; }), date: t }; }
   catch (e) { return { rows: [], date: t, error: String((e && e.message) || e) }; }
 }
 /** r: { id?, title, body, to (an email) | toRole, due, priority } */
-async function sendRequest(c, r) {
+export async function sendRequest(c, r) {
   const me = await whoIs(c), myId = await viewedId(c, me); r = r || {};
   if (!me.known || !myId) fail('Sign in as yourself to send requests.');
   const title = clean(r.title, 200), body = cleanText(r.body, 4000); if (!title) fail('Give the request a title.');

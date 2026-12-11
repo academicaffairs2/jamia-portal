@@ -13,26 +13,67 @@
   /* Each line opens the page where that attendance is taken, at that campus. */
   var PAGE = { ac: JTM.NUM['Academic Coursework'], pd: JTM.NUM['Personal Development'], bc: JTM.NUM['Behavior & Conduct'], isl: JTM.NUM['Islamic Studies'], xa: JTM.NUM['Other Attendance'] };
   function jump(el) { if (!el) return; window.JUMP = { page: +el.dataset.go, campus: el.dataset.campus, kind: el.dataset.kind || '' }; window.go(+el.dataset.go); }
-  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('#grid .mrow.go'); if (t && !e.target.closest('.handle')) jump(t); });
+  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('#grid .mrow.go'); if (t && !e.target.closest('.handle') && !e.target.closest('[data-remind]')) jump(t); });
   document.addEventListener('keydown', function (e) { var t = e.target; if ((e.key === 'Enter' || e.key === ' ') && t.classList && t.classList.contains('go') && t.closest('#grid')) { e.preventDefault(); jump(t); } });
+  var DAY3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var dname = function (day) { var d = new Date(day + 'T12:00:00Z'); return DAY3[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON3[d.getUTCMonth()]; };
+  var SAY = { ok: 'In on time', late: 'In late', miss: 'Missed', off: 'Nothing due', wait: 'Not in yet' };
+  /* The last seven days of one line, oldest first: one square a day. */
+  function strip(w) {
+    if (!w || !w.length) return '';
+    return '<span class="wk" aria-label="Last seven days">' + w.map(function (x) {
+      var t = dname(x.day) + ': ' + (x.s === 'late' ? 'In, ' + x.late : x.off && x.s === 'off' ? 'Day off: ' + x.off : SAY[x.s]);
+      return '<i class="wk-' + x.s + '" title="' + h(t) + '"></i>';
+    }).join('') + '</span>';
+  }
+  var pct = function (v) { return v === null || v === undefined ? '' : v + '%'; };
+  var openAbs = {};
   function draw(d) {
-    if (!d) return; last = d; d.items = d.items || []; d.order = d.order || [];
+    if (!d) return; last = d; d.items = d.items || []; d.order = d.order || []; d.campuses = d.campuses || [];
     window.STAT = d.items;                                               // the Planner's day panel says how many are missing
     var by = {}; d.items.forEach(function (i) { (by[i.campus] = by[i.campus] || []).push(i); });
+    var info = {}; d.campuses.forEach(function (k) { info[k.campus] = k; });
     var pos = function (n) { var x = d.order.indexOf(n); return x < 0 ? 99 : x; }, names = Object.keys(by).sort(function (a, b) { return pos(a) - pos(b); }), n = function (s) { return d.items.filter(function (i) { return i.status === s; }).length; };
-    $('kpis').innerHTML = [['OK', 'Submitted', '--ok'], ['PENDING', 'Pending', '--wait'], ['MISSING', 'Missing', '--bad']].map(function (k) { return '<div class="kpi" style="--k:var(' + k[2] + ')"><div class="kn">' + n(k[0]) + '</div><div class="kl">' + k[1] + '</div></div>'; }).join('');
+    var late = d.items.filter(function (i) { return i.late; }).length, absent = d.campuses.reduce(function (t, k) { return t + (k.absent || []).length; }, 0);
+    $('kpis').innerHTML = [[n('OK'), 'Submitted', '--ok'], [n('PENDING'), 'Pending', '--wait'], [n('MISSING'), 'Missing', '--bad'], [late, 'Taken Late Today', '--wait'], [absent, 'Absent Today', '--err']].map(function (k) { return '<div class="kpi" style="--k:var(' + k[2] + ')"><div class="kn">' + k[0] + '</div><div class="kl">' + k[1] + '</div></div>'; }).join('');
     var u = $('upd'); if (u) { u.textContent = 'Status as of ' + new Date(+d.at || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); u.title = 'Worked out from what has been entered, each time this page is opened or refreshed.'; }
     $('st_note').textContent = 'Attendance is due by ' + (d.deadline || '10:00 PM') + ', each campus by its own clock.';
     $('grid').innerHTML = names.map(function (c) {
-      var L = by[c], sched = L.filter(function (i) { return i.status !== 'OFF'; }), ok = sched.filter(function (i) { return i.status === 'OK'; }).length;
-      return '<div class="col-md-6 col-xxl-4" data-n="' + h(c) + '"><div class="campus"><div class="chead"><div><div class="cname">' + h(c) + '</div><div class="csub">' + (sched.length ? ok + ' of ' + sched.length + ' submitted' : 'Nothing due today') + '</div></div>' +
+      var L = by[c], K = info[c] || {}, sched = L.filter(function (i) { return i.status !== 'OFF'; }), ok = sched.filter(function (i) { return i.status === 'OK'; }).length, abs = K.absent || [];
+      var sub = K.dayOff ? 'Day off today' : sched.length ? ok + ' of ' + sched.length + ' submitted' : 'Nothing due today';
+      var rate = (K.week !== null && K.week !== undefined ? '<span title="Of what was due in the last seven days, how much came in">This week <b>' + pct(K.week) + '</b></span>' : '') +
+        (K.month !== null && K.month !== undefined ? '<span title="' + h(K.monthDone + ' of ' + K.monthDue + ' due this month came in' + (K.monthLate ? ', ' + K.monthLate + ' of them late' : '')) + '">This month <b>' + pct(K.month) + '</b></span>' : '') +
+        (K.monthLate ? '<span>' + K.monthLate + ' late this month</span>' : '');
+      var who = K.principal && K.principal.length ? '<div class="c-who">Principal: ' + h(K.principal.join(', ')) + '</div>' : '<div class="c-who mute">No Principal on the role list yet</div>';
+      var absBtn = abs.length ? '<button type="button" class="c-abs" data-abs="' + h(c) + '" aria-expanded="' + (openAbs[c] ? 'true' : 'false') + '">' + abs.length + ' absent today</button>' : '<span class="c-abs none">No absences today</span>';
+      var absList = abs.length && openAbs[c] ? '<ul class="c-abslist">' + abs.map(function (s) { return '<li><b>' + h(s.name) + '</b> <span>' + h(s.what.join(', ')) + '</span></li>'; }).join('') + '</ul>' : '';
+      return '<div class="col-md-6 col-xxl-4" data-n="' + h(c) + '"><div class="campus' + (K.dayOff ? ' c-dayoff' : '') + '"><div class="chead"><div><div class="cname">' + h(c) + '</div><div class="csub">' + sub + '</div></div>' +
         (d.tools === false ? '' : '<span class="handle" title="Drag to reorder"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>') + '</div>' +
-        '<div class="cbar"><i style="width:' + (sched.length ? ok / sched.length * 100 : 0) + '%"></i></div>' +
-        L.map(function (i) { var pg = PAGE[i.prog], can = pg && $('b' + pg) && !$('b' + pg).hidden; return '<div class="mrow ' + i.status + (can ? ' go' : '') + '"' + (can ? ' role="button" tabindex="0" title="Open ' + h(i.monitor) + ' at ' + h(i.campus) + '" data-go="' + pg + '" data-campus="' + h(i.campus) + '" data-kind="' + h(i.kind || '') + '"' : '') + '><span class="dot"></span><div class="mname">' + h(i.monitor) + '<small>' + (i.deadline ? 'Due ' + h(i.deadline) + ' &middot; ' : '') + h(i.detail) + '</small></div><span class="pill">' + LABEL[i.status] + '</span></div>'; }).join('') + '</div></div>';
+        (K.dayOff ? '<div class="c-off">Day off: ' + h(K.dayOff) + '. No attendance is expected today.</div>' : '<div class="cbar"><i style="width:' + (sched.length ? ok / sched.length * 100 : 0) + '%"></i></div>') +
+        (rate ? '<div class="c-rate">' + rate + '</div>' : '') +
+        '<div class="c-meta">' + who + absBtn + '</div>' + absList +
+        L.map(function (i) {
+          var pg = PAGE[i.prog], can = pg && $('b' + pg) && !$('b' + pg).hidden, nudge = K.canRemind && (i.status === 'MISSING' || i.status === 'PENDING');
+          return '<div class="mrow ' + i.status + (i.late ? ' LATE' : '') + (can ? ' go' : '') + '"' + (can ? ' role="button" tabindex="0" title="Open ' + h(i.monitor) + ' at ' + h(i.campus) + '" data-go="' + pg + '" data-campus="' + h(i.campus) + '" data-kind="' + h(i.kind || '') + '"' : '') + '><span class="dot"></span>' +
+            '<div class="mname">' + h(i.monitor) + '<small>' + (i.deadline ? 'Due ' + h(i.deadline) + ' &middot; ' : '') + h(i.detail) + '</small>' + strip(i.week) + '</div>' +
+            (nudge ? '<button type="button" class="btn btn-outline-dark btn-sm c-remind" data-remind="' + h(i.campus) + '" data-mon="' + h(i.monitor) + '" title="Send ' + h(K.principal.join(', ')) + ' a request to enter it">Remind</button>' : '') +
+            '<span class="pill">' + (i.late ? 'Late' : LABEL[i.status]) + '</span></div>';
+        }).join('') + '</div></div>';
     }).join('') || '<p class="text-secondary">No campus with a roster is on your list yet.</p>';
     if (!sorter && d.tools !== false && window.Sortable) sorter = Sortable.create($('grid'), { handle: '.handle', animation: 150, ghostClass: 'sortable-ghost', onEnd: function () { api('saveOrder', [].map.call($('grid').children, function (x) { return x.dataset.n; })).catch(function () {}); } });
     if (window.renderToday) { try { renderToday(); } catch (e) {} }
   }
+  /* The absences list and Remind sit inside the card; they act on their own and do not open the line's page. */
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('#grid [data-abs]');
+    if (a) { e.stopPropagation(); openAbs[a.dataset.abs] = !openAbs[a.dataset.abs]; draw(last); return; }
+    var r = e.target.closest && e.target.closest('#grid [data-remind]');
+    if (r) {
+      e.stopPropagation(); r.disabled = true; r.textContent = 'Sending...';
+      api('remindCampus', r.dataset.remind, r.dataset.mon).then(function (x) { r.textContent = 'Reminded'; toast((x.again ? 'Already sent today to ' : 'Sent to ') + x.to.join(', ') + '.'); })
+        .catch(function (err) { r.disabled = false; r.textContent = 'Remind'; toast(err.message, true); });
+    }
+  }, true);
   function load(loud) {
     var go = function () { return api('getDashboard').then(draw); };
     (loud ? go() : window.quietly(go)).catch(function (e) { if (loud || !last) $('grid').innerHTML = '<p class="text-danger">' + h(e.message) + '</p>'; });
