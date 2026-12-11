@@ -229,3 +229,14 @@ kept. He gets no month, summary, list of changes or helper list. Behavior & Cond
 with staff. The permission ends when he is unticked or leaves the roster (moving campus also ends it). Table `att_helpers`,
 column `pg_days.by_helper`, schema v17; `helperOf`, `takerOf`, `atHelpers`, `atHelperSave` in `worker/mod/programs.mjs`.
 `prgSave` is registered with the view rule and checks staff's edit right itself. Checks: `test/api_helpers.mjs`, `test/ui_helpers.py`.
+
+## Adding a campus (11 December, evening)
+
+Settings, Campuses card (Developer only; `worker/mod/campuses.mjs`). Add Campus takes a name (it cannot be changed later),
+a time zone, a three-digit Student ID number (the next free one is offered) and Jamia, Hifz or both. In one go it adds the
+campus, its rosters, its six roles (copied from the campus with the most roles, with that campus's pages and switches, so
+changes made to roles over time carry over), and for Jamia its classes (each year, six periods, switched off). Nothing in
+the code names a campus, so the new one appears everywhere campuses do; Jamia students added to its roster get Student IDs
+(JTM-<number>-...) and accounts with its Student role at once. Per campus the card can also change the time zone, add a
+missing roster (Jamia brings its classes) and Add The Missing Roles (Chicago had none). No schema change.
+Not done on purpose: renaming or removing a campus. Checks: `test/api_campuses.mjs`, `test/ui_campuses.py`.

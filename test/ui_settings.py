@@ -17,7 +17,7 @@ async def main():
         await person(pg, 'Teacher H', 'th', 'Teacher (Jamia tul Madinah Houston)', 'Houston')
         await pg.click('#b3'); await pg.wait_for_selector('#sGrid .scard'); await wait(pg, "!!document.getElementById('cls_body') && !document.getElementById('cls_card').hidden && !document.getElementById('sch_card').hidden && !document.getElementById('an_card').hidden && !!document.getElementById('hol_add')")
         heads = [x.strip() for x in await pg.locator('#sGrid .scard:visible h3').all_inner_texts()]
-        ok('the Developer sees every card', heads == ['Appearance', 'Name & Time', 'Priority Order', 'Categories & Colours', 'Holidays', 'Excused Days', 'Gradebook', 'Classes', 'Expected Days & Deadlines', 'Automatic Notifications'], heads)
+        ok('the Developer sees every card', heads == ['Appearance', 'Name & Time', 'Priority Order', 'Categories & Colours', 'Holidays', 'Excused Days', 'Gradebook', 'Campuses', 'Classes', 'Expected Days & Deadlines', 'Automatic Notifications'], heads)
         await wait(pg, "!!document.querySelector('#gb_setup input, #gb_setup table, #gb_setup button')", 20000)
         ok('the Gradebook set-up is on its card', True)
         await shot(pg, '80-settings')

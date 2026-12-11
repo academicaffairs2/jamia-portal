@@ -25,6 +25,7 @@ import './mod/yearend.mjs';
 import './mod/resources.mjs';
 import './mod/help.mjs';
 import './mod/parents.mjs';
+import './mod/campuses.mjs';
 import './mod/importer.mjs';
 
 export default {

@@ -80,11 +80,12 @@
       '<div class="scard wide" id="exc_card" hidden><h3>Excused Days</h3><div class="sub">Developer only. For a day, or a run of days, that is not a holiday but should not count: a campus closed for weather, a staff training day, a trip. Nothing is due on an excused day, no notice goes out for it, and any attendance entered on it is left out of every rate, score and tier. It covers every program unless you untick some. It does not show on the Planner.</div><div id="exc_body" class="small mute">Loading...</div></div>');
     if (has('settings.gradebook') && window.GBK && GBK.mountSetup) part.push('<div class="scard wide"><h3>Gradebook</h3><div class="sub">Islamic Studies. Semesters, the grade types and what each counts for, and the rules for working out a result. Saved with its own button.</div><div id="gb_setup"></div></div>');
     if (SD.dev) part.push(
+      '<div class="scard wide" id="cp_card" hidden><h3>Campuses</h3><div class="sub">Developer only. Add a campus when a branch opens. It gets its rosters, its own Principal, Teacher, Staff, Tutor, Student and Alumni roles (with the same pages and switches as the campuses already running), its classes, and its Student ID number, so every Jamia student added to its roster gets an ID at once. It then appears wherever campuses appear. A campus\'s name cannot be changed later, so check the spelling.</div><div id="cp_body"></div></div>' +
       '<div class="scard wide" id="cls_card" hidden><h3>Classes</h3><div class="sub">Developer only. A class is a campus, a year and a period. Switch a class on when it starts running: from then its attendance is taken and watched. Switch it off when it stops. Nothing entered for it is ever removed.</div><div id="cls_body" class="small mute">Loading...</div></div>',
       '<div class="scard wide" id="sch_card" hidden><h3>Expected Days &amp; Deadlines</h3><div class="sub">Developer only. Which days each kind of attendance is expected on, and the time it is due by (each campus by its own clock). Campus Status, the notices and the month summaries all follow these.</div><div id="sch_body" class="small mute">Loading...</div></div>',
       '<div class="scard wide" id="an_card" hidden><h3>Automatic Notifications</h3><div class="sub">Developer only. Missing-attendance notices in the Action Center. Off until you turn them on. Each one goes away by itself once the attendance is entered.</div><div id="an_body" class="small mute">Loading...</div></div>');
     $('sGrid').innerHTML = part.join('') || '<div class="scard wide mute">There is nothing here for your role to change.</div>';
-    cats(); prio(); holLoad(); if (SD.dev) { clsLoad(); schLoad(); anLoad(); }
+    cats(); prio(); holLoad(); if (SD.dev) { cpLoad(); clsLoad(); schLoad(); anLoad(); }
     if (window.GBK && GBK.mountSetup && $('gb_setup')) GBK.mountSetup($('gb_setup'));
   }
   /* ---- the boxes on the cards: one Save for all of them ---- */
@@ -164,6 +165,43 @@
     });
   }
   /* ---- classes (the Developer) ---- */
+  /* ---- campuses (the Developer) ---- */
+  var toast = function (m, bad) { if (window.toast) window.toast(m, bad); };
+  var CP = null, TZS = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii'], ['America/Toronto', 'Toronto'], ['Europe/London', 'London']];
+  function tzPick(id, cur, attr) { var known = TZS.some(function (t) { return t[0] === cur; }); return '<select class="form-select form-select-sm" ' + (id ? 'id="' + id + '" ' : '') + (attr || '') + ' aria-label="Time zone">' + (known || !cur ? '' : '<option value="' + h(cur) + '" selected>' + h(cur) + '</option>') + TZS.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === cur ? ' selected' : '') + '>' + t[1] + ' (' + t[0] + ')</option>'; }).join('') + '</select>'; }
+  function cpLoad() { if (!$('cp_card')) return; api('cpList').then(function (d) { CP = d; $('cp_card').hidden = false; cpDraw(); }).catch(function () { var c = $('cp_card'); if (c) c.remove(); }); }
+  function cpDraw() {
+    var rows = CP.campuses.map(function (k) {
+      return '<tr data-cp="' + h(k.name) + '"><td><b>' + h(k.name) + '</b></td><td>' + (k.number ? 'JTM-' + k.number : '<span class="mute">none</span>') + '</td><td>' + tzPick('', k.tz, 'data-cp-tz') + '</td><td>' +
+        k.rosters.map(function (r) { return r.on ? h(r.program) + ' <span class="mute">(' + r.students + ')</span>' : '<button type="button" class="btn btn-outline-dark btn-sm" data-cp-roster="' + r.program + '">Add ' + r.program + ' Roster</button>'; }).join(' &middot; ') + '</td><td>' +
+        k.roles + (k.missingRoles ? ' <button type="button" class="btn btn-outline-dark btn-sm ms-1" data-cp-roles>Add The ' + k.missingRoles + ' Missing Roles</button>' : '') + '</td></tr>';
+    }).join('');
+    $('cp_body').innerHTML = '<div class="table-responsive"><table class="table table-sm align-middle mb-3"><thead><tr><th>Campus</th><th>Student IDs</th><th>Time zone</th><th>Rosters (students)</th><th>Roles</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="d-flex flex-wrap gap-2 align-items-end" id="cp_add"><label class="small">Name<input class="form-control form-control-sm" id="cp_name" maxlength="40" placeholder="Dallas"></label>' +
+      '<label class="small">Time zone' + tzPick('cp_tz', 'America/Chicago') + '</label>' +
+      '<label class="small">Student ID number<input class="form-control form-control-sm" id="cp_no" type="number" min="100" max="999" value="' + CP.nextNumber + '" style="width:7rem"></label>' +
+      '<label class="small d-flex gap-1 align-items-center"><input type="checkbox" id="cp_j" checked> Jamia</label><label class="small d-flex gap-1 align-items-center"><input type="checkbox" id="cp_h"> Hifz</label>' +
+      '<button type="button" class="btn btn-dark btn-sm" id="cp_go">Add Campus</button></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t.closest || !t.closest('#cp_card')) return;
+    if (t.id === 'cp_go') {
+      var name = $('cp_name').value.trim(); if (!name) { toast('Write the campus name.', true); return; }
+      if (!t._sure) { t._sure = true; t.textContent = 'Add ' + name + '? Click Again'; setTimeout(function () { t._sure = false; t.textContent = 'Add Campus'; }, 6000); return; }
+      t.disabled = true;
+      api('cpAdd', { name: name, tz: $('cp_tz').value, number: $('cp_no').value, jamia: $('cp_j').checked, hifz: $('cp_h').checked }).then(function (r) {
+        toast(r.name + ' added: ' + r.rosters.join(' and ') + ' roster' + (r.rosters.length > 1 ? 's' : '') + ', ' + r.roles + ' roles' + (r.classes ? ', ' + r.classes + ' classes (switched off until they start)' : '') + '. Reload the portal to see it everywhere.'); cpLoad();
+      }, function (er) { t.disabled = false; t._sure = false; t.textContent = 'Add Campus'; toast(er.message, true); });
+      return;
+    }
+    var row = t.closest('[data-cp]'); if (!row) return; var name2 = row.getAttribute('data-cp');
+    if (t.hasAttribute('data-cp-roster')) { t.disabled = true; api('cpUpdate', { name: name2, addRoster: t.getAttribute('data-cp-roster') }).then(function () { toast(t.getAttribute('data-cp-roster') + ' roster added at ' + name2); cpLoad(); }, function (er) { t.disabled = false; toast(er.message, true); }); }
+    if (t.hasAttribute('data-cp-roles')) { t.disabled = true; api('cpUpdate', { name: name2, addRoles: true }).then(function (r) { toast(r.roles + ' roles added for ' + name2 + '. Give people those roles in Roles & Users.'); cpLoad(); }, function (er) { t.disabled = false; toast(er.message, true); }); }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t.hasAttribute || !t.hasAttribute('data-cp-tz')) return; var name = t.closest('[data-cp]').getAttribute('data-cp');
+    api('cpUpdate', { name: name, tz: t.value }).then(function () { toast('Time zone saved for ' + name); }, function (er) { toast(er.message, true); cpLoad(); });
+  });
   function clsLoad() { if (!$('cls_card')) return; api('getClasses').then(function (d) { CLS = d; $('cls_card').hidden = false; clsDraw(); }).catch(function () { var c = $('cls_card'); if (c) c.remove(); }); }
   function clsDraw(note, bad) {
     var d = CLS, b = $('cls_body'); if (!b) return; b.className = '';
