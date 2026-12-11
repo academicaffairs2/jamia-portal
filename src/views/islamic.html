@@ -84,7 +84,8 @@
   const load = cb => GS().withSuccessHandler(d => { d.hidden = d.hidden || []; S.D = d; S.dAt = Date.now(); if (cb) cb(); }).withFailureHandler(e => { $i('body').innerHTML = '<div class="text-danger">' + esc(e.message) + '</div>'; }).getIslamic();
   const loadA = cb => GS().withSuccessHandler(a => { S.A = a; if (cb) cb(); }).withFailureHandler(e => toast(e.message, true)).getAssignments();
 
-  function open() { if (S.sub === 'gradebook' && gbHere()) { draw(); if (!S.D) load(() => { if (noClass()) draw(); }); return; }   // the Gradebook has its own data: it does not wait for this page's
+  function open() { if (window.JUMP && window.JUMP.page === JTM.NUM['Islamic Studies'] && S.sub !== 'attendance') { flush(); S.sub = 'attendance'; }   // from Campus Status: the class periods
+    if (S.sub === 'gradebook' && gbHere()) { draw(); if (!S.D) load(() => { if (noClass()) draw(); }); return; }   // the Gradebook has its own data: it does not wait for this page's
     if (S.D && Date.now() - (S.dAt || 0) > 60000 && !mOpen()) load();        // the class list the assignment form shows follows the teaching grid
     const go = () => { if (!S.D) return load(go); if (S.sub === 'assign' && !S.A) return loadA(draw); draw(); }; go(); if (S.sub === 'assign') loadA(() => { if (!document.activeElement || !$i('body').contains(document.activeElement)) draw(); }); }
   function warm() { load(); loadA(); }

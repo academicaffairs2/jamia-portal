@@ -11,9 +11,9 @@ import { whoIs } from '../core/roles.mjs';
 import { sameGrade, gradeOrd, today } from '../core/school.mjs';
 import { HOL_PROGS, daysOff } from './settings.mjs';
 import { gbPeriods, gbCfg, gbClasses, stamp } from './gradebook.mjs';
-import { PROGS, slotsOf, dueOn, progCampuses, selfStudent } from './programs.mjs';
+import { PROGS, prog, slotsOf, dueOn, progCampuses, selfStudent } from './programs.mjs';
 import { classDays } from './attendance.mjs';
-import { RP_MAX, semesters, rpWho, rpCampusOk, rpStudents, rpCtx, rpGradebook, rpScore, rpConduct, rpEval, yearSpan, nice, r1, pctTxt, yrOf, RP_PD, RP_MONTHS, lastOf, offLine, periodLabel } from './reports.mjs';
+import { RP_MAX, semesters, rpWho, rpCampusOk, rpStudents, rpCtx, rpGradebook, rpScore, rpConduct, rpEval, yearSpan, nice, r1, pctTxt, yrOf, rpPdAreas, pdNote, RP_MONTHS, lastOf, offLine, periodLabel } from './reports.mjs';
 import { yearMonths } from './evals.mjs';
 
 const cell = (v, c) => (c ? { v: v, c: c } : v);
@@ -125,8 +125,8 @@ async function gaps(ctx, from, to, grade) {
     if (r.due) { row('Academic Coursework', 'Monthly evaluations', 'Tutors', r); add(tutors, 'Tutor', 'Monthly evaluations', r, 'evaluations'); } }
   // Personal Development: the Principal's. Each kind on its own expected days.
   if ((await progCampuses(c, true)).indexOf(campus) > -1) {
-    const principal = names(ctx.people[4], 'No Principal listed'), pdTot = { entered: 0, due: 0 }, slots = slotsOf(PROGS.pd, c.set); let pdN = 0;
-    RP_PD.forEach((a) => {
+    const principal = names(ctx.people[4], 'No Principal listed'), pdTot = { entered: 0, due: 0 }, slots = slotsOf(prog('pd', c), c.set); let pdN = 0;
+    rpPdAreas(c.set).forEach((a) => {
       let any = false;
       slots.filter((s) => s.kind === a.k).forEach((s) => {
         const r = span(E.pg['pd|' + s.kind + '|' + s.session], from, end, (d) => dueOn(s, d) && !off(d, 'pd')); if (!r) return;
@@ -193,7 +193,7 @@ function studentDoc(st, ctx, range, mode, keys, w) {
     const adjd = (k) => !!(sc.adj && sc.adj.parts.indexOf(k) > -1), g = [];
     if (!st.hifz) g.push({ name: 'Islamic Curriculum', pts: sc.ic, max: 600, note: sc.ic === null ? 'Scores not entered yet' : sc.isl.src + (sc.isl.sems > 1 ? ', average of ' + sc.isl.sems + ' semesters' : ''), adjusted: adjd('ic') });
     g.push({ name: 'Academic Coursework', pts: sc.ac, max: 360, note: sc.evals.n ? sc.evals.n + (sc.evals.n === 1 ? ' monthly evaluation entered' : ' monthly evaluations entered') : 'No evaluation entered yet', adjusted: adjd('ac') });
-    g.push({ name: 'Personal Development', pts: sc.pd, max: 180, note: 'Six areas, 30 points each', adjusted: adjd('pd') });
+    g.push({ name: 'Personal Development', pts: sc.pd, max: 180, note: pdNote(sc.areas), adjusted: adjd('pd') });
     g.push({ name: 'Behavior & Conduct', pts: sc.bc, max: 60, note: sc.conduct.n ? sc.conduct.n + (sc.conduct.n === 1 ? ' entry' : ' entries') + ', weighted by area' : 'No entry yet', adjusted: adjd('bc') });
     blocks.push({ t: 'gauges', title: 'The four programs', sub: 'points earned this year, of the points each one carries', items: g });
     if (!st.hifz) blocks.push({ t: 'rules', title: 'Tier rules checked', items: t.rules });
@@ -226,7 +226,7 @@ function studentDoc(st, ctx, range, mode, keys, w) {
   if (full) {
     blocks.push({ t: 'table', title: 'Personal Development', sub: Math.round(sc.pd) + ' of 180 this year', head: ['Area', 'Entered', 'Tardy', 'Attended', 'Points'], num: [1, 2, 3, 4], half: true,
       rows: sc.areas.map((a) => [a.name, a.n + a.E ? a.n + a.E : 'none', a.T || '', pctTxt(a.pct), r1(a.pts)]),
-      note: 'Each area is the attended share of what was entered, turned into 30 points. An area with nothing entered gives full points, because that is not the student\'s doing.' });
+      note: 'Each area is the attended share of what was entered, turned into its points (' + pdNote(sc.areas) + '). An area with nothing entered gives full points, because that is not the student\'s doing.' });
     blocks.push({ t: 'table', title: 'Behavior & Conduct', sub: sc.bc === null ? 'no entry yet' : Math.round(sc.bc) + ' of 60 this year', head: ['Area', 'Average', 'Weight', 'Points'], num: [1, 2, 3], half: true,
       rows: sc.conduct.cats.map((x) => [x.name, x.avg === null ? 'none' : r1(x.avg), x.weight, x.pts === null ? 'none' : r1(x.pts)]),
       note: sc.conduct.n ? 'The average of the ' + sc.conduct.n + (sc.conduct.n === 1 ? ' entry' : ' entries') + ' made this year, each area scored 1 to 10 and weighted by its share of the 60 points.' : '' });
@@ -369,7 +369,7 @@ function cardBlock(st, ctx, w, no, note, full) {
     /* What stands behind the points, kept with a released card so a parent can read it: the evaluations month by month, the six
        areas of Personal Development, the six lines of the conduct rubric, and the rules that bind the tier. */
     detail: !full ? null : { evals: sc.evals.months.filter((m) => m.v !== null).map((m) => ({ m: m.m, v: r1(m.v) })),
-      areas: st.hifz ? [] : sc.areas.map((a) => ({ name: a.name, pts: r1(a.pts), P: a.P, T: a.T, A: a.A, E: a.E })),
+      areas: st.hifz ? [] : sc.areas.map((a) => ({ name: a.name, pts: r1(a.pts), max: a.max, P: a.P, T: a.T, A: a.A, E: a.E })),
       conduct: sc.conduct.cats.map((k) => ({ name: k.name, weight: k.weight, pts: k.pts === null || k.pts === undefined ? null : r1(k.pts) })),
       rules: (t.rules || []).map((x) => ({ ok: x.ok, title: x.title, text: x.text })) } };
 }

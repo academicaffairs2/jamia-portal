@@ -23,6 +23,7 @@
       S.D = d; S.day = d.date;
       if (d.ownOnly) return loadMine('');
       if (!S.campus || d.campuses.indexOf(S.campus) < 0) S.campus = d.campuses[0] || '';
+      var j = window.JUMP; if (j && j.page === JTM.NUM['Islamic Studies']) { window.JUMP = null; if (d.campuses.indexOf(j.campus) > -1 && !S.dirty) { S.campus = j.campus; S.open = null; S.F = null; } }   // from Campus Status
       drawGrid();
     }).catch(function (e) { if (seq === S.seq) oops(e); });
   }
@@ -200,6 +201,7 @@
     /* Islamic Studies calls this each time its Attendance part is shown. */
     mount: function (host) {
       var first = S.host !== host; S.host = host; wire(host);
+      if (window.JUMP && window.JUMP.page === JTM.NUM['Islamic Studies'] && S.D && !S.dirty) { S.open = null; S.F = null; }   // from Campus Status: back to the class list, which load() moves to that campus
       if (!S.D) return load(S.day);
       if (S.D.ownOnly) return loadMine(S.mine ? S.mine.month : '');
       if (S.open) {                                                     // a class is open, perhaps half marked: it comes back as it was left

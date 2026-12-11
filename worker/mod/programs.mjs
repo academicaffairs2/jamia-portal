@@ -56,7 +56,30 @@ export function otherKinds(set, campus) {
   });
 }
 /** c and campus matter only for the page whose kinds are the Developer's own: the kinds in use, and those of that campus. */
-export const prog = (p, c, campus) => { const P = PROGS[String(p || '')] || fail('That programme is not known.'); return P.custom ? Object.assign({}, P, { types: otherKinds(c && c.set, campus) }) : P; };
+/* PERSONAL DEVELOPMENT AREAS: the six areas the school started with (PD_TYPES, 30 points each) are the standard; the Developer
+   can rename them, change their points, switch them off and add his own (Settings key "PD Areas", a JSON list
+   { key, label, points, on, days?, sessions?, duty? }). The points of the areas switched on always add up to 180 (RP_MAX.pd);
+   an area may carry 0 points (it is taken, shown and reported, but adds nothing). An area switched off leaves the forms and
+   the scoring; what was taken under it stays in the database. The days of the standard six stay where they always were
+   (Settings, Days & Deadlines); a new area brings its own. */
+export const PD_POINTS = 180;
+export function pdAreas(set) {
+  let list = null; try { list = JSON.parse(String((set || {})['PD Areas'] || 'null')); } catch (e) { list = null; }
+  const std = {}; PD_TYPES.forEach((t) => { std[t.key] = t; });
+  if (!Array.isArray(list) || !list.length) return PD_TYPES.map((t) => ({ key: t.key, label: t.label, points: 30, on: true, std: true, duty: !!t.duty }));
+  return list.filter((a) => a && a.key && a.label).map((a) => ({ key: String(a.key), label: String(a.label), points: Math.max(0, Number(a.points) || 0), on: a.on !== false, std: !!std[a.key],
+    duty: std[a.key] ? !!std[a.key].duty : !!a.duty, days: std[a.key] ? '' : String(a.days || 'Mon-Thu'), sessions: std[a.key] ? [] : (Array.isArray(a.sessions) ? a.sessions.map(String).filter(Boolean) : []) }));
+}
+/** The areas switched on, in the shape the forms and Campus Status read (the standard six keep their sittings and days). */
+export function pdKinds(set) {
+  const std = {}; PD_TYPES.forEach((t) => { std[t.key] = t; });
+  return pdAreas(set).filter((a) => a.on).map((a) => {
+    if (std[a.key]) return Object.assign({}, std[a.key], { label: a.label, points: a.points });
+    const rule = dayRule(a.days) || { days: [1, 2, 3, 4] };
+    return Object.assign({ key: a.key, label: a.label, duty: !!a.duty, points: a.points }, a.sessions.length > 1 ? { sessions: a.sessions.map((n) => [n, rule]) } : rule);
+  });
+}
+export const prog = (p, c, campus) => { const P = PROGS[String(p || '')] || fail('That programme is not known.'); return P.custom ? Object.assign({}, P, { types: otherKinds(c && c.set, campus) }) : p === 'pd' ? Object.assign({}, P, { types: pdKinds(c && c.set) }) : P; };
 const whoOf = (who, list) => (who === 'jamia' ? list.filter((s) => s.program !== 'Hifz') : who === 'hifz' ? list.filter((s) => s.program === 'Hifz') : list);
 const typeOf = (P, kind) => P.types.filter((t) => t.key === String(kind || ''))[0] || fail('That kind of attendance is not known.');
 const DAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -144,7 +167,7 @@ async function prgHome(c, p) {
   const hp = r.own ? await helperOf(c, r.me, p) : null, kinds = hp ? P.types.filter((t) => helperMay(hp, t.key)) : P.types;
   if (hp) today[hp.campus] = dayIn(tzs[hp.campus] || 'America/Chicago', c.now);
   return { prog: p, canEdit: (r.canEdit && !r.own) || !!hp, ownOnly: r.own && !hp, helper: !!hp, campuses: hp ? [hp.campus] : r.own ? [] : r.campuses, today: today,
-    types: kinds.map((t) => ({ key: t.key, label: t.label, duty: !!t.duty, campuses: t.campuses || [], sessions: t.sessions ? t.sessions.map((s) => s[0]) : null })), custom: !!P.custom, canSetUp: !!P.custom && isDev(r.me),
+    types: kinds.map((t) => ({ key: t.key, label: t.label, duty: !!t.duty, campuses: t.campuses || [], sessions: t.sessions ? t.sessions.map((s) => s[0]) : null })), custom: !!P.custom, canSetUp: (!!P.custom || p === 'pd') && isDev(r.me) && !r.own,
     canHelpers: !r.own && r.canEdit && (r.me.isOwner && !r.me.previewing ? true : (r.me.level || 99) <= 4) };
 }
 /** Every sitting of one campus and day: is it expected, is it in. */
@@ -331,6 +354,36 @@ async function xaKindsSave(c, list) {
   return { ok: true, kinds: out.length };
 }
 
+/* ---- Personal Development areas: the Developer's set-up ---- */
+async function pdAreasGet(c) { return { areas: pdAreas(c.set), total: PD_POINTS }; }
+/** list: every area as it should now be, in order. A standard area cannot be deleted, only switched off. */
+async function pdAreasSave(c, list) {
+  if (!Array.isArray(list)) fail('Send the list of areas.'); if (list.length > 16) fail('At most 16 areas.');
+  const was = {}, std = {}, names = {}, seen = {}, out = []; pdAreas(c.set).forEach((a) => { was[a.key] = a; }); PD_TYPES.forEach((t) => { std[t.key] = 1; });
+  list.forEach((a) => {
+    const label = clean(a && a.label, 60); if (label.length < 2) fail('Give every area a name.');
+    if (names[label.toLowerCase()]) fail('Two areas are called ' + label + '.'); names[label.toLowerCase()] = 1;
+    const pts = Number(a.points); if (!(pts >= 0) || pts > PD_POINTS || Math.round(pts * 100) !== pts * 100) fail(label + ': the points must be a number from 0 to ' + PD_POINTS + '.');
+    let key = was[String(a.key || '')] ? String(a.key) : 'pd_' + (label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || 'area'), n = 1; const base = key;
+    while (seen[key] || (!was[String(a.key || '')] && (std[key] || was[key]))) key = base + '_' + (++n);
+    seen[key] = 1;
+    const row = { key: key, label: label, points: pts, on: a.on !== false };
+    if (!std[key]) {
+      const days = clean(a.days, 40) || 'Mon-Thu'; if (!dayRule(days)) fail(label + ': "' + days + '" is not a way to write its days. Write them like Mon-Thu, or Mon, Wed, or Fri, or LAST for the last day of the month.');
+      const sessions = []; (Array.isArray(a.sessions) ? a.sessions : String(a.sessions || '').split(',')).forEach((x) => { const v = clean(x, 30); if (v && sessions.map((y) => y.toLowerCase()).indexOf(v.toLowerCase()) < 0) sessions.push(v); });
+      if (sessions.length === 1) fail(label + ': one sitting a day needs no sitting names. Leave them out, or give two or more.'); if (sessions.length > 4) fail(label + ': at most four sittings a day.');
+      Object.assign(row, { days: days, sessions: sessions, duty: !!a.duty });
+    }
+    out.push(row);
+  });
+  PD_TYPES.forEach((t) => { if (!seen[t.key]) fail('The standard area ' + (was[t.key] ? was[t.key].label : t.label) + ' cannot be deleted. Switch it off instead.'); });
+  const on = out.filter((a) => a.on); if (!on.length) fail('Keep at least one area switched on.');
+  const sum = Math.round(on.reduce((s, a) => s + a.points, 0) * 100) / 100;
+  if (sum !== PD_POINTS) fail('The areas switched on add up to ' + sum + ' points. They must add up to ' + PD_POINTS + '.');
+  await saveSettings(c, { 'PD Areas': JSON.stringify(out) });
+  return { ok: true, areas: out.length };
+}
+
 /* ---- students who take attendance: the Principal and above choose them ---- */
 async function helperBoss(c, p, campus) {
   const P = prog(p, c, campus), r = await reach(c, P.tab, P.jamiaOnly), boss = r.me.isOwner && !r.me.previewing;
@@ -370,5 +423,7 @@ register({
   atHelpers: { rule: rule('edit'), run: atHelpers },
   atHelperSave: { rule: rule('edit'), run: atHelperSave },
   xaKinds: { rule: 'dev', run: xaKinds },
-  xaKindsSave: { rule: 'dev', write: true, run: xaKindsSave }
+  xaKindsSave: { rule: 'dev', write: true, run: xaKindsSave },
+  pdAreasGet: { rule: 'dev', run: pdAreasGet },
+  pdAreasSave: { rule: 'dev', write: true, run: pdAreasSave }
 });

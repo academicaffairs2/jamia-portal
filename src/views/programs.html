@@ -2,6 +2,8 @@
      Staff: pick a campus, then take attendance / score conduct / write evaluations, and look back at a month.
      A student: his own records. The four-mark attendance form and the month table use the pr- styles in css/extra.css. -->
 <style>
+  .pda-total { padding:.5rem .75rem; border-radius:10px; margin:.2rem 0 .7rem; font-size:.92rem; } .pda-total.ok { background:#dff3e8; color:#116246; } .pda-total.bad { background:#fde2e2; color:#8f2424; }
+  .pr-card.pda-off { opacity:.6; }
   .pr-row.hp-row { display:flex; flex-wrap:wrap; gap:.4rem 1rem; } .hp-row .nm { flex:1 1 200px; } .hp-on { display:flex; gap:.35rem; align-items:center; font-size:.88rem; font-weight:600; white-space:nowrap; }
   .hp-kinds { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:.25rem .9rem; font-size:.84rem; padding-left:.2rem; } .hp-kinds label { display:flex; gap:.3rem; align-items:center; white-space:nowrap; }
   .pg-chips { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:.9rem; }
@@ -97,12 +99,16 @@
         '<div class="pg-chips" data-pg-chips></div><div class="pg-subs" data-pg-subs></div><div data-pg-body>' + skel + '</div>';
       wire(pg);
     }
-    function open() { if (!S.pg) return; if (!S.H) return home(); if (S.H.ownOnly) return mine(''); if (S.tab === 'take' && !S.dirty && !S.F && !S.C) show(); }
+    /* Campus Status sends people here at a campus (window.JUMP): today's attendance there, unless a form is half filled. */
+    var PAGE_NO = { ac: JTM.NUM['Academic Coursework'], pd: JTM.NUM['Personal Development'], bc: JTM.NUM['Behavior & Conduct'], xa: JTM.NUM['Other Attendance'] }[key];
+    function jumped() { var j = window.JUMP; if (!j || j.page !== PAGE_NO) return false; window.JUMP = null; if (!S.H || S.H.ownOnly || S.H.campuses.indexOf(j.campus) < 0 || S.dirty) return false; S.campus = j.campus; S.tab = 'take'; S.day = today(); S.F = S.C = null; S.month = S.sumMonth = ''; return true; }
+    function open() { if (!S.pg) return; if (!S.H) return home(); if (S.H.ownOnly) return mine(''); if (jumped()) { frame(); return show(); } if (S.tab === 'take' && !S.dirty && !S.F && !S.C) show(); }
     function home() {
       call(att ? 'prgHome' : 'cdHome', att ? key : undefined).then(function (d) {
         S.H = d;
         if (d.ownOnly) { S.pg.querySelector('[data-pg-title]').textContent = 'My Records'; S.pg.querySelector('[data-pg-lead]').textContent = cfg.mineLead; S.pg.querySelector('[data-pg-chips]').hidden = S.pg.querySelector('[data-pg-subs]').hidden = true; return mine(''); }
         if (!S.campus || d.campuses.indexOf(S.campus) < 0) S.campus = d.campuses[0] || '';
+        jumped();
         if (d.helper) { S.pg.querySelector('[data-pg-lead]').textContent = 'Your Principal has asked you to take ' + (d.types.length === 1 ? d.types[0].label : 'these') + ' at ' + d.campuses[0] + '. You can take today\'s attendance, and change it today if you made a mistake. Every change is kept with your name.'; if (['take', 'mine'].indexOf(S.tab) < 0) S.tab = 'take'; }
         S.day = today(); frame(); show();
       }).catch(oops);
@@ -118,7 +124,7 @@
       frame(); S.dirty = false;
       if (!S.campus) { $b().innerHTML = '<div class="pr-card pr-empty">No campus with a roster is on your list yet. ' + ESC + '</div>'; return; }
       $b().innerHTML = skel;
-      if (S.tab === 'setup') return xaLoad();
+      if (S.tab === 'setup') return key === 'pd' ? pdLoad() : xaLoad();
       if (S.tab === 'helpers') return hpLoad();
       if (S.tab === 'mine') return mine('');
       if (S.H.custom && !S.H.types.length) { $b().innerHTML = '<div class="pr-card pr-empty">No attendance has been added here yet.' + (S.H.canSetUp ? ' Add the first kind under Set Up.<div class="mt-2"><button type="button" class="btn btn-dark btn-sm" data-pg-tab="setup">Set Up</button></div>' : '') + '</div>'; return; }
@@ -489,6 +495,45 @@
         call('xaKindsSave', list).then(function () { toast('Saved'); S.H = null; S.tab = 'setup'; home(); }, function (e) { btn.disabled = false; toast(e.message, true); });
       }
     }
+    /* ============================================================ SET UP (Personal Development areas, the Developer) */
+    function pdLoad() { call('pdAreasGet').then(function (d) { S.A = d; pdDraw(); }).catch(oops); }
+    function pdRow(a, i) {
+      return '<div class="pr-card' + (a.on === false ? ' pda-off' : '') + '" data-pda-row="' + i + '" data-pda-key="' + h(a.key || '') + '" data-pda-std="' + (a.std ? 1 : 0) + '"><div class="xa-grid">' +
+        '<label>Name<input class="form-control form-control-sm" data-pda="label" maxlength="60" value="' + h(a.label || '') + '" placeholder="Community Service"></label>' +
+        '<label>Points<input class="form-control form-control-sm" data-pda="points" type="number" min="0" max="' + S.A.total + '" step="any" value="' + h(a.points) + '"></label>' +
+        (a.std ? '<div class="small mute" style="align-self:end">A standard area: its days are set in Settings, Days &amp; Deadlines.</div>' :
+          '<label>Days it is expected<input class="form-control form-control-sm" data-pda="days" maxlength="40" value="' + h(a.days || 'Mon-Thu') + '" placeholder="Mon-Thu"></label>' +
+          '<label>Sittings in a day, if more than one<input class="form-control form-control-sm" data-pda="sessions" maxlength="130" value="' + h((a.sessions || []).join(', ')) + '" placeholder="Zuhr, Maghrib"></label>') + '</div>' +
+        '<div class="xa-checks">' + (a.std ? '' : '<label><input type="checkbox" data-pda="duty"' + (a.duty ? ' checked' : '') + '> A rota: only the students picked are marked</label>') +
+        '<label><input type="checkbox" data-pda="on"' + (a.on !== false ? ' checked' : '') + '> Counts toward the 180 points</label>' +
+        (a.std ? '' : '<button type="button" class="btn btn-outline-dark btn-sm ms-auto" data-pg="pda-del">Remove</button>') + '</div></div>';
+    }
+    function pdSum(list) { return Math.round(list.filter(function (a) { return a.on !== false; }).reduce(function (s, a) { return s + (+a.points || 0); }, 0) * 100) / 100; }
+    function pdDraw() {
+      var sum = pdSum(S.A.areas);
+      $b().innerHTML = '<div class="pr-note">Personal Development is worth ' + S.A.total + ' points. Each area below gets its share: the student\'s attended share of what was entered in it, times its points. Change the points, rename an area, switch one off, or add one. An area can carry 0 points: it is still taken, shown and reported, but adds nothing. The areas that count must add up to exactly ' + S.A.total + '. Switching an area off keeps everything taken under it. Days are written like <b>Mon-Thu</b>, <b>Mon, Wed</b>, <b>Fri</b>, or <b>LAST</b> for the last day of the month.</div>' +
+        '<div class="pda-total ' + (sum === S.A.total ? 'ok' : 'bad') + '" data-pda-total>The areas that count add up to <b>' + sum + '</b> of ' + S.A.total + ' points.</div>' +
+        '<div data-pda-list>' + S.A.areas.map(pdRow).join('') + '</div>' +
+        '<div class="d-flex gap-2"><button type="button" class="btn btn-outline-dark btn-sm" data-pg="pda-add">Add An Area</button><button type="button" class="btn btn-dark btn-sm" data-pg="pda-save">Save Areas</button></div>';
+    }
+    function pdRead() {
+      return Array.prototype.map.call(S.pg.querySelectorAll('[data-pda-row]'), function (row) {
+        var v = function (n) { return row.querySelector('[data-pda="' + n + '"]'); }, std = row.dataset.pdaStd === '1';
+        var a = { key: row.dataset.pdaKey, std: std, label: v('label').value.trim(), points: v('points').value === '' ? 0 : +v('points').value, on: v('on').checked };
+        if (!std) { a.days = v('days').value.trim(); a.sessions = v('sessions').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); a.duty = v('duty').checked; }
+        return a;
+      });
+    }
+    function pdTotal() { var el = S.pg.querySelector('[data-pda-total]'); if (!el) return; var sum = pdSum(pdRead()); el.className = 'pda-total ' + (sum === S.A.total ? 'ok' : 'bad'); el.innerHTML = 'The areas that count add up to <b>' + sum + '</b> of ' + S.A.total + ' points.' + (sum === S.A.total ? '' : ' Change the points so they add up to ' + S.A.total + '.'); }
+    function pdAct(k, btn) {
+      if (k === 'pda-add') { S.A.areas = pdRead(); S.A.areas.push({ key: '', label: '', points: 0, days: 'Mon-Thu', sessions: [], duty: false, on: true, std: false }); pdDraw(); var all = S.pg.querySelectorAll('[data-pda="label"]'); if (all.length) all[all.length - 1].focus(); return; }
+      if (k === 'pda-del') { var i = +btn.closest('[data-pda-row]').dataset.pdaRow; S.A.areas = pdRead(); S.A.areas.splice(i, 1); return pdDraw(); }
+      if (k === 'pda-save') {
+        var list = pdRead(); if (pdSum(list) !== S.A.total) { toast('The areas that count add up to ' + pdSum(list) + '. They must add up to ' + S.A.total + '.', true); return; }
+        btn.disabled = true;
+        call('pdAreasSave', list).then(function () { toast('Saved. The forms, Campus Status and every report use the new areas now.'); S.H = null; S.tab = 'setup'; home(); }, function (e) { btn.disabled = false; toast(e.message, true); });
+      }
+    }
     /* ============================================================ what the page listens for */
     function wire(pg) {
       pg.addEventListener('click', function (e) {
@@ -503,7 +548,7 @@
         t = e.target.closest('[data-ev-v]'); if (t) { S.ev.ratings[+t.parentNode.parentNode.dataset.evR] = +t.dataset.evV; S.dirty = true; t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === t); b.setAttribute('aria-pressed', b === t); }); pg.querySelector('[data-ev-total]').innerHTML = evTotal(evScore()); return; }
         t = e.target.closest('[data-ev-cp]'); if (t) { S.ev.cp = +t.dataset.evCp; S.dirty = true; t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === t); b.setAttribute('aria-pressed', b === t); }); pg.querySelector('[data-ev-total]').innerHTML = evTotal(evScore()); return; }
         t = e.target.closest('[data-pg]'); if (!t) return;
-        var k2 = t.dataset.pg; if (k2.indexOf('xa-') === 0) return xaAct(k2, t);
+        var k2 = t.dataset.pg; if (k2.indexOf('xa-') === 0) return xaAct(k2, t); if (k2.indexOf('pda-') === 0) return pdAct(k2, t);
         if (k2 === 'reload') { S.H = null; home(); }
         else if (k2 === 'prev' || k2 === 'fprev' || k2 === 'cprev') moveDayAny(addDays(S.day, -1));
         else if (k2 === 'next' || k2 === 'fnext' || k2 === 'cnext') moveDayAny(addDays(S.day, 1));
@@ -518,6 +563,7 @@
       });
       function moveDayAny(to) { if (to > today()) return; if (att) return moveDay(to); if (!leaveOk()) return; S.dirty = false; S.day = to; cdLoad(); }
       pg.addEventListener('input', function (e) {
+        if (e.target.matches && e.target.matches('[data-pda="points"]')) return pdTotal();
         var f = e.target.dataset && e.target.dataset.pgF; if (f) { var m = S.marks[e.target.closest('.pr-row').dataset.sid]; if (m) { m[f] = e.target.value; S.dirty = true; } return; }
         f = e.target.dataset && e.target.dataset.evF; if (f && S.ev) { S.ev[f] = e.target.value; S.dirty = true; }
       });
@@ -525,6 +571,7 @@
         var t = e.target;
         if (t.matches('[data-pg-date]') && t.value) { if (t.value > today()) { t.value = S.day; return; } if (att) { if (!moveDay(t.value)) t.value = S.day; } else { if (!leaveOk()) { t.value = S.day; return; } S.dirty = false; S.day = t.value; cdLoad(); } }
         else if (t.matches('[data-hp-on], [data-hp-kind]')) hpSave(t.closest('[data-hp]'));
+        else if (t.matches('[data-pda="on"]')) { t.closest('[data-pda-row]').classList.toggle('pda-off', !t.checked); pdTotal(); }
         else if (t.matches('[data-pg-kind]')) { S.kind = t.value; loadMonth(); }
         else if (t.matches('[data-pg-month]')) { var id = t.id.slice(-3); if (id === '_mm') { S.month = t.value; loadMonth(); } else if (id === '_sm') { S.sumMonth = t.value; loadSum(); } else if (id === '_cm') { S.month = t.value; cdMonth(); } else if (id === '_my') mine(t.value); else if (id === 'evm') { S.evMonth = t.value; evLoad(); } }
         else if (t.matches('[data-cd]')) { var row = t.closest('.cd-row'), v = S.cd[row.dataset.sid]; v[+t.dataset.cd] = +t.value; S.dirty = true; row.querySelector('[data-cd-tot]').textContent = v.reduce(function (a, b) { return a + b; }, 0); }

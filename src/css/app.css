@@ -207,6 +207,7 @@
   .cbar i { display:block; height:100%; background:var(--ok); border-radius:9px; }
   .mrow { display:flex; align-items:center; gap:.7rem; padding:.65rem .55rem; border-radius:10px; }
   .mrow + .mrow { border-top:1px solid var(--line); }
+  .mrow.go { cursor:pointer; } .mrow.go:hover, .mrow.go:focus-visible { box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--brand, #1f7a5c) 55%,transparent); outline:none; } .mrow.go .pill::after { content:' \203A'; }
   .mrow.MISSING { background:var(--missbg); }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--k); flex:none; box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 18%,transparent); }
   .mname { flex:1; font-weight:600; } .mname small { display:block; color:var(--mute); font-weight:400; font-size:.76rem; }

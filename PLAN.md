@@ -229,3 +229,9 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
 - Report card (half a letter sheet, one student or a whole year) and the help email were added on 11 December; schema v14. Real email delivery is untested until the key is set.
 - Parent Portal and released report cards were added on 11 December (schema v15, page 20, role Parent). Later the same night: the child's live progress and full report, requests between parent and Principal, announcements for parents (schema v16). Not done: telling parents by email, a load test with parents signed in.
 - Still outside the portal: morning attendance, class-period and gradebook history, evaluation answers. The whole-workbook upload is still untested on a real Google download.
+
+## 12 December: Personal Development areas, Campus Status click-through
+- Personal Development areas set by the Developer (Set Up tab); points must total 180, 0 allowed; standard six switch off, never delete. Forms, helpers, Campus Status, due times, reports, card and parent page follow.
+- Campus Status now includes Other Attendance kinds; every line opens its page at that campus.
+- Account (gear) menu no longer repeats the role list. Alumni "On staff" badge stays in one piece.
+- Tests: test/api_pdareas.mjs (19), test/ui_pdareas.py (9).

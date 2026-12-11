@@ -47,6 +47,8 @@
   .al-q:first-child { border-top:0; } .al-q label { display:block; font-size:.78rem; font-weight:600; margin-bottom:.12rem; } .al-qx { padding-bottom:.1rem; }
   @media (max-width:760px) { .al-q { grid-template-columns:1fr 1fr; } .al-q > div:nth-child(2), .al-q > div:nth-child(3) { grid-column:1 / -1; } }
   .al-chips { display:flex; flex-wrap:wrap; gap:.35rem; margin:.3rem 0 .2rem; }
+  .al-chip.al-onstaff { display:inline-block; margin-top:.3rem; white-space:nowrap; }   /* stays in one piece */
+  .al-as { display:block; font-size:.78rem; color:var(--muted, #6b7280); margin-top:.15rem; }
   .al-chip { font-size:.8rem; font-weight:700; padding:.18rem .65rem; border-radius:99px; background:var(--soft); }
   .al-chip.ok { background:color-mix(in srgb,var(--ok) 16%,transparent); color:var(--ok); } .al-chip.warn { background:color-mix(in srgb,var(--wait) 18%,transparent); color:var(--wait); }
   .al-t { width:100%; border-collapse:collapse; font-size:.9rem; } .al-t th { text-align:left; font-size:.76rem; color:var(--mute); padding:.45rem .5rem; border-bottom:1px solid var(--line); white-space:nowrap; }
@@ -178,7 +180,7 @@
     el('al_count').textContent = rows.length + ' shown';
     el('al_list').innerHTML = rows.length ? '<table class="al-t"><tr><th>Name</th><th>Campus</th><th>Class</th><th>Student ID</th><th>Reach</th><th>Doing Now</th><th>Certifications And Degrees</th><th>Confirmed</th><th>Account</th>' + (D.canEdit ? '<th></th>' : '') + '</tr>' + rows.map(function (a) {
       var reach = [a.phone, a.contact, [a.city, a.country].filter(Boolean).join(', ')].filter(Boolean).map(h).join('<br>');
-      return '<tr><td><b>' + h(a.name) + '</b>' + (a.staff ? '<br><span class="al-chip">On staff' + (a.acctName ? ' as ' + h(a.acctName) : '') + '</span>' : '') + '</td><td>' + h(a.campus) + '</td><td>' + h(a.graduated || '') + '</td><td class="text-nowrap">' + h(a.id || 'Not issued yet') + '</td><td>' + (reach || '<span class="mute">Nothing yet</span>') + '</td>' +
+      return '<tr><td><b>' + h(a.name) + '</b>' + (a.staff ? '<br><span class="al-chip al-onstaff">On staff</span>' + (a.acctName && a.acctName !== a.name ? '<span class="al-as">as ' + h(a.acctName) + '</span>' : '') : '') + '</td><td>' + h(a.campus) + '</td><td>' + h(a.graduated || '') + '</td><td class="text-nowrap">' + h(a.id || 'Not issued yet') + '</td><td>' + (reach || '<span class="mute">Nothing yet</span>') + '</td>' +
         '<td>' + ((a.doing || []).length ? h(a.doing.join(', ')) + (a.where ? '<br><span class="mute">' + h(a.where) + '</span>' : '') : '<span class="mute">Not said</span>') + '</td>' +
         '<td>' + ((a.quals || []).length ? a.quals.map(function (x) { return '<div><b>' + h(x.title) + '</b><span class="mute"> ' + h(x.kind) + (x.from ? ', ' + h(x.from) : '') + (x.year ? ', ' + h(x.year) : '') + '</span></div>'; }).join('') : '<span class="mute">None listed</span>') + '</td>' +
         '<td class="text-nowrap">' + (a.confirmed ? h(day(a.confirmed)) + (a.fresh ? '' : '<br><span class="al-chip warn">Over a year ago</span>') : '<span class="mute">Never</span>') + '</td><td class="text-nowrap">' + h(acct[a.account] || '') + '</td>' + (D.canEdit ? '<td class="text-end text-nowrap"><button type="button" class="btn btn-sm btn-outline-dark" onclick="ALM.edit(' + a.line + ')" aria-label="Edit ' + h(a.name) + '">Edit</button></td>' : '') + '</tr>'; }).join('') + '</table>'

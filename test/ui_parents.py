@@ -58,7 +58,7 @@ async def main():
         await ph.wait_for_selector('#pg20 .pp-kid', timeout=15000)
         await shot(ph, 'p3a-parent-top')
         await ph.wait_for_selector('#pg20 .pp-kid >> nth=0 >> [data-live]', timeout=20000)
-        t = await ph.inner_text('#pg20 .pp-kid >> nth=0'); ok('the parent sees the child\'s progress so far in every program', 'Progress So Far' in t and 'Academic Coursework' in t and 'Six areas, 30 points each' in t, t[:600])
+        t = await ph.inner_text('#pg20 .pp-kid >> nth=0'); ok('the parent sees the child\'s progress so far in every program', 'Progress So Far' in t and 'Academic Coursework' in t and '6 areas, 30 points each' in t, t[:600])
         ok('the tabs show one new announcement', '1' in await ph.inner_text('#pg20 .pp-tabs button:has-text("Announcements")'))
         ok('the portal opens straight on the children', await ph.locator('#pg20').is_visible() and await ph.locator('#pg20 .pp-kid').count() == 2, await ph.inner_text('#pg20'))
         t = await ph.inner_text('#pg20 .pp-kid >> nth=0'); ok('each child shows the released card: score, tier, the four parts and when it was released', 'Ali Khan' in t and 'Semester 1' in t and 'Released on' in t and 'Islamic Curriculum' in t and 'Academic Studies' in t and 'Personal Development' in t and 'Behavior & Conduct' in t and 'A steady first semester.' in t, t[:900])

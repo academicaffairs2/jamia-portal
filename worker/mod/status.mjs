@@ -21,7 +21,7 @@ import { fail, clean, dayIn, timeIn, addDays, nowIso } from '../core/util.mjs';
 import { register, saveSettings, jobs } from '../core/api.mjs';
 import { whoIs, can, myCampuses, hasFeature } from '../core/roles.mjs';
 import { daysOff, offLine, userMap, saveUserSetting } from './settings.mjs';
-import { PROGS, slotsOf, dueOn, campusTz, progCampuses, dayRule } from './programs.mjs';
+import { PROGS, prog, slotsOf, dueOn, campusTz, progCampuses, dayRule } from './programs.mjs';
 import { periodOf } from './conduct.mjs';
 import { classRows, myTeachingKeys } from './classes.mjs';
 import { classDays, alertTime } from './attendance.mjs';
@@ -44,7 +44,10 @@ const AC_NAME = 'Academic Coursework Attendance', BC_NAME = 'Behavior & Conduct'
 /** The monitors of the two attendance programmes: one per kind. -> [{ prog, kind, name, slots }] */
 function monitorsOf(c) {
   const out = [];
-  ['ac', 'pd'].forEach((p) => { const P = PROGS[p], slots = slotsOf(P, c.set); P.types.forEach((t) => out.push({ prog: p, kind: t.key, name: p === 'ac' ? AC_NAME : t.label, jamiaOnly: P.jamiaOnly, off: P.off, slots: slots.filter((s) => s.kind === t.key) })); });
+  ['ac', 'pd'].forEach((p) => { const P = prog(p, c), slots = slotsOf(P, c.set); P.types.forEach((t) => out.push({ prog: p, kind: t.key, name: p === 'ac' ? AC_NAME : t.label, jamiaOnly: P.jamiaOnly, off: P.off, slots: slots.filter((s) => s.kind === t.key) })); });
+  // Other Attendance: every kind the Developer set up and switched on, at the campuses it is for
+  const X = prog('xa', c), xs = slotsOf(X, c.set);
+  X.types.forEach((t) => out.push({ prog: 'xa', kind: t.key, name: t.label, jamiaOnly: String(t.who).toLowerCase() === 'jamia', hifzOnly: String(t.who).toLowerCase() === 'hifz', campuses: (t.campuses || []).map((x) => String(x).toLowerCase()), off: X.off, slots: xs.filter((s) => s.kind === t.key) }));
   return out;
 }
 /** Which of a monitor's sittings are due on a day at a campus (none on a day off). */
@@ -64,11 +67,14 @@ export async function statusItems(c, campuses) {
   const got = {}; (pg.results || []).forEach((d) => { got[[d.prog, d.campus, d.kind, d.session, d.day].join('|')] = d; });
   const scored = {}; (cd.results || []).forEach((r) => { scored[r.campus + '|' + r.period] = r.n; });
   const taken = {}; (att.results || []).forEach((r) => { taken[r.class_id + '|' + r.day] = 1; });
-  const classes = await classRows(c), items = [];
+  const classes = await classRows(c), items = [], hifz = {};
+  (await progCampuses(c, false)).forEach((k) => { hifz[k] = false; }); (await c.db.all(`SELECT campus FROM rosters WHERE program = 'Hifz' AND active = 1`)).forEach((r) => { hifz[r.campus] = true; });
   camps.forEach((campus) => {
     const day = here[campus], t = now[campus];
     mons.forEach((m) => {
       if (m.jamiaOnly && jam.indexOf(campus) < 0) return;
+      if (m.campuses && m.campuses.length && m.campuses.indexOf(campus.toLowerCase()) < 0) return;
+      if (m.hifzOnly && !hifz[campus]) return;
       const mdl = dueAt(c, campus, m.prog + ':' + m.kind, dl);
       const due = dueSlots(m, hol, campus, day), has = m.slots.filter((s) => got[[m.prog, campus, s.kind, s.session, day].join('|')]);
       const need = due.filter((s) => has.indexOf(s) < 0), off = offLine(hol, day, campus, m.off);
@@ -228,7 +234,7 @@ function ruleText(rule) {
 }
 async function getSchedule(c) {
   const rows = [];
-  ['ac', 'pd'].forEach((p) => { const P = PROGS[p], now = slotsOf(P, c.set), std = slotsOf(P, {}); now.forEach((s, i) => rows.push({ key: (s.kind || P.off) + (s.session ? '|' + s.session : ''), label: p === 'ac' ? AC_NAME : s.label, days: ruleText(s.rule), standard: ruleText(std[i].rule) })); });
+  ['ac', 'pd'].forEach((p) => { const P = prog(p, c), now = slotsOf(P, c.set), std = slotsOf(P, {}); now.forEach((s, i) => rows.push({ key: (s.kind || P.off) + (s.session ? '|' + s.session : ''), label: p === 'ac' ? AC_NAME : s.label, days: ruleText(s.rule), standard: ruleText(std[i].rule) })); });
   const sd = statusDeadline(c), cols = monitorsOf(c).map((m) => ({ key: m.prog + ':' + m.kind, label: m.name, std: clock(sd), jamiaOnly: !!m.jamiaOnly }))
     .concat([{ key: 'bc', label: BC_NAME, std: clock(conductDeadline(c)), jamiaOnly: true }, { key: 'isl', label: 'Class periods (Islamic Studies)', std: clock(alertTime(c)), jamiaOnly: true }]);
   const all = await progCampuses(c, false), jam = await progCampuses(c, true), tzs = await campusTz(c), d = dueTimes(c), due = {};

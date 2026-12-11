@@ -22,7 +22,7 @@
  */
 import { fail, clean, nowIso } from '../core/util.mjs';
 import { nm, yearNow } from '../core/school.mjs';
-import { PROGS } from './programs.mjs';
+import { PROGS, prog } from './programs.mjs';
 import { CATEGORIES, periodOf } from './conduct.mjs';
 import { rollStatements } from './reports.mjs';
 
@@ -121,8 +121,8 @@ export const HISTORY = {
 
   /* Personal Development: one kind for one month, as a grid of sittings or as a duty list. */
   async pd_month(c, rows, opt, out) {
-    const campus = await campusOf(c, opt), want = letters(opt.kind), type = PROGS.pd.types.filter((t) => t.key === String(opt.kind || '') || letters(t.label) === want || letters(t.key) === want)[0];
-    if (!type) fail('Choose which Personal Development record this is: ' + PROGS.pd.types.map((t) => t.label).join(', ') + '.');
+    const campus = await campusOf(c, opt), want = letters(opt.kind), type = prog('pd', c).types.filter((t) => t.key === String(opt.kind || '') || letters(t.label) === want || letters(t.key) === want)[0];
+    if (!type) fail('Choose which Personal Development record this is: ' + prog('pd', c).types.map((t) => t.label).join(', ') + '.');
     const find = await people(c, campus, opt), sessions = type.sessions ? type.sessions.map((s) => s[0]) : null, cols = {}, order = [], bad = {};
     /* "2026-11-03 Maghrib | 17:56:10": the day, and which sitting of the day when the kind has more than one. */
     const slot = (h) => {

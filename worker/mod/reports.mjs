@@ -7,7 +7,7 @@
  *   Islamic Curriculum 600    final examination scores (the average of the semesters entered), or the Gradebook once the
  *                             Settings key "Tier Islamic Source" says Gradebook
  *   Academic Coursework 360   the tutor's monthly evaluations (out of 36): the average of the months entered
- *   Personal Development 180  six areas of 30: attended / (attended + absent). Tardy counts as attended, Excused is left
+ *   Personal Development 180  its areas (Settings "PD Areas", six of 30 as standard), each its points x attended / (attended + absent). Tardy counts as attended, Excused is left
  *                             out, and an area with nothing entered gives the full 30
  *   Behavior & Conduct 60     the average of each area (1 to 10) times that area's share of the 60
  * TIER: 1100 Diamond, 900 Gold, 600 Silver, 240 Bronze. Any Islamic subject below 40% is no tier. Any Islamic subject
@@ -26,7 +26,7 @@ import { whoIs, can, myCampuses, myPrograms, isDev } from '../core/roles.mjs';
 import { sameGrade, gradeOrd, yearNow, today } from '../core/school.mjs';
 import { daysOff, offLine, daysOffChanged } from './settings.mjs';
 import { gbCfg, gbPeriods, gbClasses, weightsOf, calc, itemsOf, markOut, className, stamp, periodLabel } from './gradebook.mjs';
-import { PD_TYPES, programSaved, progCampuses, selfStudent, monthDays } from './programs.mjs';
+import { PD_TYPES, pdAreas, programSaved, progCampuses, selfStudent, monthDays } from './programs.mjs';
 import { attendanceSaved } from './attendance.mjs';
 import { CATEGORIES, weights as conductWeights } from './conduct.mjs';
 import { yearMonths } from './evals.mjs';
@@ -34,6 +34,8 @@ import { myTeachingKeys } from './classes.mjs';
 
 export const RP_MAX = { ic: 600, ac: 360, pd: 180, bc: 60 };
 export const RP_TIERS = [[4, 'Diamond', 1100], [3, 'Gold', 900], [2, 'Silver', 600], [1, 'Bronze', 240]];
+/** The areas that count, with their points (Personal Development's Set Up). RP_PD below is the standard six, kept for old imports. */
+export const rpPdAreas = (set) => pdAreas(set).filter((a) => a.on).map((a) => ({ k: a.key, name: a.label, max: a.points }));
 export const RP_PD = [
   { k: 'muzakara', name: 'Madani Muzakara' }, { k: 'qafila', name: 'Qafilah, One Day in the Path' }, { k: 'dars_attendance', name: 'Dars and Tilawat Attendance' },
   { k: 'dars_schedule', name: 'Dars and Tilawat Schedule' }, { k: 'ijtima', name: 'Weekly Ijtima' }, { k: 'risala', name: 'Weekly Risala and Neik Amaal' }
@@ -245,7 +247,7 @@ const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length;
 /** One stretch of whole months (a to b, 'yyyy-mm'), each programme scored on its own full scale from what was entered in it. */
 function stretch(st, ctx, a, b) {
   const from = a + '-01', to = lastOf(b) < ctx.today ? lastOf(b) : ctx.today, span = [a, b]; let pd = 0, any = false;
-  const areas = RP_PD.map((x) => { const k = ctx.count('pd', x.k, st.sid, '', span), pts = k.pct === null ? 30 : k.pct * 30; if (k.P + k.T + k.A + k.E > 0) any = true; pd += pts; return { name: x.name, P: k.P, T: k.T, A: k.A, E: k.E, n: k.n, pct: k.pct, pts: pts }; });
+  const areas = (ctx.pdAreas = ctx.pdAreas || rpPdAreas(ctx.c && ctx.c.set)).map((x) => { const k = ctx.count('pd', x.k, st.sid, '', span), pts = k.pct === null ? x.max : k.pct * x.max; if (k.P + k.T + k.A + k.E > 0) any = true; pd += pts; return { name: x.name, max: x.max, P: k.P, T: k.T, A: k.A, E: k.E, n: k.n, pct: k.pct, pts: pts }; });
   return { areas: areas, pd: pd, anyPd: any, conduct: rpConduct(ctx, st.sid, from, to), evals: rpEval(ctx, st.sid, from, to) };
 }
 /** One student's points, the rules that bind, and the tier they lead to.
@@ -262,7 +264,7 @@ export function rpScore(st, ctx, month) {
     o.areas = x.areas; o.pd = x.pd; o.conduct = x.conduct; o.bc = x.conduct.pts; o.evals = x.evals; o.ac = x.evals.pts;
   } else {
     const whole = stretch(st, ctx, begun[0].a, begun[begun.length - 1].b), withPd = parts.filter((x) => x.anyPd), withC = parts.filter((x) => x.conduct.pts !== null), withE = parts.filter((x) => x.evals.pts !== null);
-    o.areas = whole.areas.map((ar, i) => Object.assign({}, ar, { pts: withPd.length ? mean(withPd.map((x) => x.areas[i].pts)) : 30 })); o.pd = o.areas.reduce((a, b) => a + b.pts, 0);
+    o.areas = whole.areas.map((ar, i) => Object.assign({}, ar, { pts: withPd.length ? mean(withPd.map((x) => x.areas[i].pts)) : ar.max })); o.pd = o.areas.reduce((a, b) => a + b.pts, 0);
     o.conduct = Object.assign({}, whole.conduct, { cats: whole.conduct.cats.map((k, j) => Object.assign({}, k, { pts: withC.length ? mean(withC.map((x) => x.conduct.cats[j].pts)) : null })), pts: withC.length ? mean(withC.map((x) => x.conduct.pts)) : null }); o.bc = o.conduct.pts;
     o.evals = Object.assign({}, whole.evals, { pts: withE.length ? mean(withE.map((x) => x.evals.pts)) : null }); o.ac = o.evals.pts;
     o.sems = begun.map((x, i) => ({ name: x.name, ac: parts[i].evals.pts, pd: parts[i].anyPd ? parts[i].pd : null, bc: parts[i].conduct.pts, ic: st.hifz ? null : islamic(st, ctx, x.name).pts }));
@@ -410,7 +412,7 @@ export async function overviewOf(c, s) {
   const sc = rpScore(st, ctx), t = sc.tier, adjd = (k) => !!(sc.adj && sc.adj.parts.indexOf(k) > -1), g = [];
   if (!st.hifz) g.push({ name: 'Islamic Curriculum', pts: sc.ic, max: 600, note: sc.ic === null ? 'Scores not entered yet' : sc.isl.src, adjusted: adjd('ic') });
   g.push({ name: 'Academic Coursework', pts: sc.ac, max: 360, note: sc.evals.n ? sc.evals.n + (sc.evals.n === 1 ? ' monthly evaluation entered' : ' monthly evaluations entered') : 'No evaluation entered yet', adjusted: adjd('ac') });
-  g.push({ name: 'Personal Development', pts: sc.pd, max: 180, note: 'Six areas, 30 points each', adjusted: adjd('pd') });
+  g.push({ name: 'Personal Development', pts: sc.pd, max: 180, note: pdNote(sc.areas), adjusted: adjd('pd') });
   g.push({ name: 'Behavior & Conduct', pts: sc.bc, max: 60, note: sc.conduct.n ? sc.conduct.n + (sc.conduct.n === 1 ? ' entry' : ' entries') : 'No entry yet', adjusted: adjd('bc') });
   return { name: st.name, year: st.year, campus: s.campus, academicYear: ctx.yr.name, hifz: st.hifz, tcs: Math.round(sc.tcs), as: stamp(c), live: true,
     tier: { n: t.n, kind: t.kind, label: t.label, why: t.why, next: t.next || '', adjusted: t.kind === 'adjusted' || !!(sc.adj && sc.adj.parts.length) }, gauges: g, rules: st.hifz ? [] : t.rules };
@@ -424,4 +426,6 @@ register({
   rpExamOne: { rule: ['Progress Reports', 'edit'], write: true, run: rpExamOne },
   rpMine: { rule: 'session', run: rpMine }
 });
+/** 'Six areas, 30 points each', or how the points are shared when the areas were changed. */
+export function pdNote(areas) { const l = areas || [], same = l.length && l.every((a) => a.max === l[0].max); return l.length ? (same ? l.length + ' areas, ' + l[0].max + ' points each' : l.length + ' areas, ' + l.map((a) => a.max).join(' + ') + ' points') : ''; }
 export { lastOf, offLine, addDays, PD_TYPES, monthDays, periodLabel, tierRow, examCols };

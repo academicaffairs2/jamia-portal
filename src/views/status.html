@@ -10,6 +10,11 @@
 (function () {
   var LABEL = { OK: 'Submitted', PENDING: 'Pending', MISSING: 'Missing', OFF: 'Not due' }, sorter = null, timer = null, last = null;
   var h = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  /* Each line opens the page where that attendance is taken, at that campus. */
+  var PAGE = { ac: JTM.NUM['Academic Coursework'], pd: JTM.NUM['Personal Development'], bc: JTM.NUM['Behavior & Conduct'], isl: JTM.NUM['Islamic Studies'], xa: JTM.NUM['Other Attendance'] };
+  function jump(el) { if (!el) return; window.JUMP = { page: +el.dataset.go, campus: el.dataset.campus, kind: el.dataset.kind || '' }; window.go(+el.dataset.go); }
+  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('#grid .mrow.go'); if (t && !e.target.closest('.handle')) jump(t); });
+  document.addEventListener('keydown', function (e) { var t = e.target; if ((e.key === 'Enter' || e.key === ' ') && t.classList && t.classList.contains('go') && t.closest('#grid')) { e.preventDefault(); jump(t); } });
   function draw(d) {
     if (!d) return; last = d; d.items = d.items || []; d.order = d.order || [];
     window.STAT = d.items;                                               // the Planner's day panel says how many are missing
@@ -23,7 +28,7 @@
       return '<div class="col-md-6 col-xxl-4" data-n="' + h(c) + '"><div class="campus"><div class="chead"><div><div class="cname">' + h(c) + '</div><div class="csub">' + (sched.length ? ok + ' of ' + sched.length + ' submitted' : 'Nothing due today') + '</div></div>' +
         (d.tools === false ? '' : '<span class="handle" title="Drag to reorder"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>') + '</div>' +
         '<div class="cbar"><i style="width:' + (sched.length ? ok / sched.length * 100 : 0) + '%"></i></div>' +
-        L.map(function (i) { return '<div class="mrow ' + i.status + '"><span class="dot"></span><div class="mname">' + h(i.monitor) + '<small>' + (i.deadline ? 'Due ' + h(i.deadline) + ' &middot; ' : '') + h(i.detail) + '</small></div><span class="pill">' + LABEL[i.status] + '</span></div>'; }).join('') + '</div></div>';
+        L.map(function (i) { var pg = PAGE[i.prog], can = pg && $('b' + pg) && !$('b' + pg).hidden; return '<div class="mrow ' + i.status + (can ? ' go' : '') + '"' + (can ? ' role="button" tabindex="0" title="Open ' + h(i.monitor) + ' at ' + h(i.campus) + '" data-go="' + pg + '" data-campus="' + h(i.campus) + '" data-kind="' + h(i.kind || '') + '"' : '') + '><span class="dot"></span><div class="mname">' + h(i.monitor) + '<small>' + (i.deadline ? 'Due ' + h(i.deadline) + ' &middot; ' : '') + h(i.detail) + '</small></div><span class="pill">' + LABEL[i.status] + '</span></div>'; }).join('') + '</div></div>';
     }).join('') || '<p class="text-secondary">No campus with a roster is on your list yet.</p>';
     if (!sorter && d.tools !== false && window.Sortable) sorter = Sortable.create($('grid'), { handle: '.handle', animation: 150, ghostClass: 'sortable-ghost', onEnd: function () { api('saveOrder', [].map.call($('grid').children, function (x) { return x.dataset.n; })).catch(function () {}); } });
     if (window.renderToday) { try { renderToday(); } catch (e) {} }

@@ -200,7 +200,7 @@ his one account and gains the Parent role; his password stays with Roles & Users
 links stay), signs them out, and takes the Parent role off staff in the same position. Linking a student again reopens it.
 
 **What a parent sees.** Each child on the roster; for each released card the score, tier and four parts, then the details:
-subjects by semester, the monthly evaluations, the six areas of Personal Development with how many were attended, the six
+subjects by semester, the monthly evaluations, the Personal Development areas with how many were attended, the six
 lines of conduct, the three tier rules, and the Principal's comments; and the card itself, which can be saved as a PDF.
 Nothing live, no other student, no rosters, reports or programs. Schema v15. Checks: `test/api_parents.mjs`, `test/ui_parents.py`.
 
@@ -275,3 +275,16 @@ list follow it. Other Attendance is not watched by Campus Status, so it has no d
 
 **Help reports**: the Developer can delete any report from the Reports Inbox (it leaves the sender's My Reports too), and
 the email carries a link (`/#report=<id>`) that opens the inbox at that report, where it can be answered, closed or deleted.
+
+## Personal Development areas
+
+The Developer changes the areas on Personal Development's **Set Up** tab: rename them, change their points, add new ones
+(with their days, sittings, and whether only picked students are marked), or switch one off. The areas that count must add
+up to 180; an area may be worth 0. The six standard areas cannot be deleted, only switched off, so their history stays.
+Every place that uses the areas follows: the attendance form, Student Helpers, Campus Status, Days & Deadlines, absence
+notices, the monthly summary, the full report, the report card, and the parent's page.
+
+## Campus Status
+
+Campus Status watches every kind of attendance, including the kinds added under Other Attendance (only at the campuses
+and students each is for). Every line opens the page where that attendance is taken, at that campus, on today.

@@ -159,7 +159,7 @@
     var sb = document.getElementById('b' + NUM['Settings']), hasSet = sb && !sb.hidden;   // the Settings page, only for people whose menu has it
     p.innerHTML = '<div class="ph">My account</div>' +
       (hasSet ? '<div class="pr" style="cursor:pointer" onclick="openSettingsTab()"><b>Settings</b></div>' : '') +
-      (window.ME_ROLES ? '<div class="ph">Work as</div>' + ME_ROLES.list.map(function (r) { var on = r === ME_ROLES.on, t = clean(r); return '<div class="pr' + (on ? ' role-on' : '') + '" style="cursor:pointer" data-r="' + t.split('"').join('&quot;') + '" onclick="switchRole(this.dataset.r)">' + t + (on ? '<span class="rk">&#10003;</span>' : '') + '</div>'; }).join('') + '<div class="ph">Account</div>' : '') +
+      /* the roles are switched from the card with the person's name (the Work as list), so they are not repeated here */
       (window.ME && ME.previewing ? '' : '<div class="pr" style="cursor:pointer" onclick="openChangePassword()"><b>Change my password</b></div>') +
       '<div class="pr" style="cursor:pointer" onclick="LG.signOut()"><b>Sign out</b></div>';
     p.hidden = false;
