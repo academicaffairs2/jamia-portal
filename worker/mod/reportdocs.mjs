@@ -13,7 +13,7 @@ import { HOL_PROGS, daysOff } from './settings.mjs';
 import { gbPeriods, gbCfg, gbClasses, stamp } from './gradebook.mjs';
 import { PROGS, slotsOf, dueOn, progCampuses, selfStudent } from './programs.mjs';
 import { classDays } from './attendance.mjs';
-import { semesters, rpWho, rpCampusOk, rpStudents, rpCtx, rpGradebook, rpScore, rpConduct, rpEval, yearSpan, nice, r1, pctTxt, yrOf, RP_PD, RP_MONTHS, lastOf, offLine, periodLabel } from './reports.mjs';
+import { RP_MAX, semesters, rpWho, rpCampusOk, rpStudents, rpCtx, rpGradebook, rpScore, rpConduct, rpEval, yearSpan, nice, r1, pctTxt, yrOf, RP_PD, RP_MONTHS, lastOf, offLine, periodLabel } from './reports.mjs';
 import { yearMonths } from './evals.mjs';
 
 const cell = (v, c) => (c ? { v: v, c: c } : v);
@@ -337,6 +337,66 @@ async function rpOptions(c) {
     canAdjust: w.level <= 4 && w.edit, canExam: w.edit, canSource: w.level <= 2 && w.edit, canSave: w.edit, canRefresh: false, live: true, source: /gradebook/i.test(String((c.set || {})['Tier Islamic Source'] || '')) ? 'Gradebook' : 'Final examinations', last: stamp(c), cadence: '' };
 }
 /** kind: 'campus' | 'year' | 'class' | 'student'. q: { campus, grade, key, id, preset, from, to, hifz } */
+/* ------------------------------------------------------------------ the report card */
+/** A card in the layout of the school's own progress report, made to be handed to the student: it fits half a letter sheet,
+ *  so two are printed on a sheet and cut apart. It carries the subjects with each semester's score, the points of the four
+ *  parts, the Tier Composite Score and the tier, comments and a signature line, and none of the attendance detail behind them.
+ *  Every figure is the one the tiers are worked out from (rpScore): nothing is typed in here but the comments.
+ *  What is not entered yet is sent along for the person making the card; it is shown beside the card, never printed on it. */
+const CARD_NOTE = 280;                                                     // what fits the comments box of a half sheet
+function cardBlock(st, ctx, w, no, note) {
+  const sc = rpScore(st, ctx), t = sc.tier, sems = semesters(ctx), names = (ctx.terms || []).length >= 2 ? ctx.terms.slice(0, 2).map((x) => x.name) : sems.map((x) => x.name);
+  const cur = ctx.end.slice(0, 7), begun = sems.map((x) => x.a <= cur), grade = {}, rows = {}, order = [], missing = [];
+  ctx.per.forEach((p) => { grade[p.key] = p.grade; });
+  const row = (name) => { if (!rows[name]) { rows[name] = { name: name, max: [null, null], got: [null, null], ids: [null, null] }; order.push(name); } return rows[name]; };
+  if (!st.hifz) ctx.cls.filter((x) => sameGrade(grade[x.key], st.grade)).forEach((x) => {
+    const i = names.indexOf(x.term); if (i < 0) return; const r = row(ctx.labels[x.id] || x.subject); r.ids[i] = x.id;
+    if (ctx.gradebook) { const g = ((ctx.gb && ctx.gb.res[st.sid]) || {})[x.id]; r.max[i] = 100; if (g && g.pct !== null && g.pct !== undefined) r.got[i] = r1(g.pct); }
+    else { const e = ((ctx.exams[st.sid] || {})[String(x.term).replace(/\D/g, '') || String(i + 1)] || {})[x.id]; r.max[i] = e ? e[1] : 100; if (e) r.got[i] = e[0]; }
+  });
+  const subjects = order.map((n) => rows[n]), tot = { max: [0, 0], got: [null, null] };
+  subjects.forEach((r) => [0, 1].forEach((i) => { if (r.max[i] !== null) tot.max[i] += r.max[i]; if (r.got[i] !== null) tot.got[i] = (tot.got[i] || 0) + r.got[i]; else if (r.max[i] !== null && begun[i] && (i === 0 && begun[1] || ctx.end >= lastOf(sems[i].b))) missing.push(r.name + ', ' + names[i]); }));
+  const per = (k) => (sc.sems ? sc.sems.map((x) => x[k]) : begun[1] ? [null, sc.calc[k]] : [sc.calc[k], null]);
+  const programs = [{ name: 'Academic Studies', max: RP_MAX.ac, sem: per('ac'), pts: sc.ac }, { name: 'Behavior & Conduct', max: RP_MAX.bc, sem: per('bc'), pts: sc.bc }, { name: 'Personal Development', max: RP_MAX.pd, sem: per('pd'), pts: sc.pd }];
+  if (sc.ac === null) missing.push('Academic Studies: no evaluation entered'); if (sc.bc === null) missing.push('Behavior & Conduct: no entry');
+  return { t: 'card', id: st.id, name: st.name, no: no || '', year: st.year, campus: ctx.campus, ay: ctx.yr.name, issued: nice(ctx.today), noteMax: CARD_NOTE, sems: names, source: ctx.gradebook ? 'Gradebook' : 'Final examinations', hifz: st.hifz,
+    subjects: subjects, totals: tot, ic: sc.ic, icSem: per('ic'), pct: sc.ic === null ? null : Math.round(sc.ic / RP_MAX.ic * 10000) / 100, programs: programs,
+    legend: [['Tier 4', '1100 to 1200', 4], ['Tier 3', '900 to 1099', 3], ['Tier 2', '600 to 899', 2], ['Tier 1', '240 to 599', 1]], tcs: sc.tcs,
+    score: st.hifz || sc.ic === null ? null : Math.round(sc.tcs * 100) / 100, tier: t.n, tierKind: t.kind, tierLabel: t.label, why: t.why || '', adjusted: !!sc.adj,
+    comment: note ? note.text : '', commentBy: note ? note.by_name : '', canComment: w.level <= 4 && w.edit, canScore: w.level <= 4 && w.edit && !ctx.gradebook && !st.hifz && !sc.adj, semKeys: names.map((n, i) => String(n).replace(/\D/g, '') || String(i + 1)), missing: missing.slice(0, 12), more: Math.max(0, missing.length - 12) };
+}
+/** q.id: one student's card. q.campus and q.grade: a card for everyone in that year, in the order of the roster. */
+async function cardDoc(c, w, q) {
+  if (w.level > 4) fail('The report card is made by the Principal and above.', 403);
+  const yr = yearSpan(c).name, notes = {}, nos = {};
+  let campus = String(q.campus || ''), list, title, name, one = 0;
+  if (q.id) {
+    const row = await c.db.one(`SELECT id, campus FROM students WHERE id = ?1 AND status = 'enrolled' AND active = 1`, Number(q.id) || 0); if (!row) fail('That student is not on the roster.');
+    campus = row.campus; one = row.id; await rpCampusOk(c, w, campus);
+    list = await rpStudents(c, campus, w.hifz, row.id); if (!list.length) fail('That student is not on the roster.');
+    name = list[0].name; title = name + ', Progress Report Card';
+  } else {
+    await rpCampusOk(c, w, campus);
+    list = (await rpStudents(c, campus, w.hifz)).filter((s) => sameGrade(s.grade, String(q.grade || ''))); if (!list.length) fail('No students are on the roster for that year.');
+    name = campus + ' ' + list[0].year; title = name + ', Progress Report Cards';
+  }
+  const ctx = await rpCtx(c, campus, one ? { student: one } : undefined); await ctx.setRange(presets(ctx)[3]); await rpGradebook(ctx);
+  (await c.db.all(`SELECT id, student_no FROM students WHERE campus = ?1 AND status = 'enrolled'`, campus)).forEach((r) => { nos[r.id] = r.student_no; });
+  (await c.db.all('SELECT student_id, text, by_name FROM report_comments WHERE year = ?1', yr)).forEach((r) => { notes[r.student_id] = r; });
+  const blocks = list.map((st) => cardBlock(st, ctx, w, nos[st.sid], notes[st.sid]));
+  return { title: title, blocks: blocks.concat([{ t: 'foot', text: foot(ctx, w), name: name }]), data: { id: one ? String(one) : '', name: name, card: true, count: blocks.length, tcs: one ? blocks[0].tcs : null } };
+}
+/** The comments on a student's report card for this academic year. A Principal and above. */
+async function rpCommentSave(c, id, text) {
+  const w = await rpWho(c); if (w.level > 4 || !w.edit) fail('The comments on a report card are written by the Principal and above.', 403);
+  const row = await c.db.one(`SELECT id, campus FROM students WHERE id = ?1 AND status = 'enrolled'`, Number(id) || 0); if (!row) fail('That student is not on the roster.');
+  await rpCampusOk(c, w, row.campus);
+  const v = String(text == null ? '' : text).replace(/\r/g, '').replace(/\n{2,}/g, '\n').trim().slice(0, CARD_NOTE).trim(), yr = yearSpan(c).name;
+  if (!v) await c.db.run('DELETE FROM report_comments WHERE year = ?1 AND student_id = ?2', yr, row.id);
+  else await c.db.run(`INSERT INTO report_comments (year, student_id, campus, text, by_name, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(year, student_id) DO UPDATE SET text = excluded.text, by_name = excluded.by_name, at = excluded.at, campus = excluded.campus`, yr, row.id, row.campus, v, w.name, stamp(c));
+  return { ok: true, text: v };
+}
+
 /** Where the Islamic Curriculum's 600 points come from: the final examinations entered here, or the Gradebook. The Supervisor and above. */
 async function rpSourceSave(c, src) {
   const w = await rpWho(c); if (w.level > 2) fail('Only the Supervisor and above can change where the scores come from.', 403);
@@ -346,6 +406,7 @@ async function rpSourceSave(c, src) {
 }
 async function rpReport(c, kind, q) {
   const w = await rpWho(c); q = q || {};
+  if (kind === 'card') return cardDoc(c, w, q);
   if (kind === 'student') {
     const row = await c.db.one(`SELECT id, campus FROM students WHERE id = ?1 AND status = 'enrolled' AND active = 1`, Number(q.id) || 0); if (!row) fail('That student is not on the roster.');
     await rpCampusOk(c, w, row.campus);
@@ -388,9 +449,11 @@ const ARCHIVE_MAX = 1500000;
 const archiveMine = (w) => (w.level <= 4 ? null : String(w.me.email || '').toLowerCase());
 async function rpArchiveSave(c, kind, q) {
   const w = await rpWho(c), doc = await rpReport(c, kind, q), h = doc.blocks.filter((b) => b.t === 'hero')[0] || {}, text = JSON.stringify(doc);
+  if (kind === 'card') { h.title = doc.data.name; h.range = 'Report Card'; h.year = yearSpan(c).name; }
   if (text.length > ARCHIVE_MAX) fail('This report is too large to keep. Save a shorter range of dates, or one year at a time.');
   let campus = String((q && q.campus) || ''), ref = '', subject = h.title || '';
-  if (kind === 'student') { const row = await c.db.one('SELECT campus FROM students WHERE id = ?1', Number(q.id) || 0); campus = row.campus; ref = String(Number(q.id)); }
+  if (kind === 'card' && !(q && q.id)) ref = String((q && q.grade) || '');
+  else if (kind === 'student' || kind === 'card') { const row = await c.db.one('SELECT campus FROM students WHERE id = ?1', Number(q.id) || 0); campus = row.campus; ref = String(Number(q.id)); }
   else if (kind === 'class') { const p = (await gbPeriods(c))[String(q.key)]; campus = p.campus; ref = p.key; }
   else if (kind === 'year') ref = String(q.grade || '');
   const made = await c.db.run('INSERT INTO report_archive (kind, campus, ref, subject, title, range_label, d_from, d_to, mode, year, doc, saved_by, saved_name, saved_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)',
@@ -429,6 +492,7 @@ register({
   rpOptions: { rule: ['Progress Reports', 'view'], run: rpOptions },
   rpReport: { rule: ['Progress Reports', 'view'], run: rpReport },
   rpSourceSave: { rule: ['Progress Reports', 'edit'], write: true, run: rpSourceSave },
+  rpCommentSave: { rule: ['Progress Reports', 'edit'], write: true, run: rpCommentSave },
   rpMineDoc: { rule: 'session', run: rpMineDoc },
   rpArchiveSave: { rule: ['Progress Reports', 'edit'], run: rpArchiveSave },
   rpArchiveList: { rule: ['Progress Reports', 'view'], run: rpArchiveList },

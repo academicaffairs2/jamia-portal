@@ -218,6 +218,9 @@ export const MIGRATIONS = [
     `ALTER TABLE att_roll_new RENAME TO att_roll`,
     `CREATE INDEX att_roll_campus ON att_roll(campus, month)`,
     `CREATE INDEX att_roll_student ON att_roll(student_id, month)`
+  ] },
+  { v: 14, name: 'comments on a report card', sql: [
+    `CREATE TABLE report_comments (year TEXT NOT NULL, student_id INTEGER NOT NULL, campus TEXT NOT NULL COLLATE NOCASE, text TEXT NOT NULL DEFAULT '', by_name TEXT NOT NULL DEFAULT '', at TEXT NOT NULL DEFAULT '', PRIMARY KEY (year, student_id))`
   ] }
 ];
 
@@ -284,6 +287,7 @@ export const TABLE_NOTES = {
   res_folders: { about: 'Resource Center: the folders. parent_id 0 is the top.' },
   res_items: { about: 'Resource Center: each file or link, and who added it. The bytes of a file are in res_parts.' },
   res_parts: { about: 'Resource Center: the bytes of each file, in parts. Sealed: it is read only through the Resource Center.', guard: 'secret' },
+  report_comments: { about: 'Reports: the comments a Principal wrote on a student\'s report card, one for each academic year.' },
   report_archive: { about: 'Reports: a report saved to the archive, kept exactly as it stood on the day it was saved. doc holds the whole report.' },
   tier_adjust: { about: 'Reports: a tier or a score set by the administration for one student for one academic year, with the note saying why.' },
   gb_log: { about: 'Gradebook: every mark that was changed after it was first entered, and every column removed.', guard: 'log' },
@@ -305,7 +309,7 @@ export const TABLE_PLACE = {
   gb_terms: ['Gradebook', 'Semesters'], gb_types: ['Gradebook', 'Grade Types'], gb_weights: ['Gradebook', 'A Subject\'s Own Percentages'], gb_log: ['Gradebook', 'Changes Made'], gb_history: ['Gradebook', 'Week By Week Trend'],
   pg_marks: ['Programs', 'Attendance Marks'], pg_days: ['Programs', 'Attendance Sittings'], evaluations: ['Programs', 'Monthly Evaluations'], conduct: ['Programs', 'Conduct Scores'],
   pg_changes: ['Programs', 'Attendance Changes Made'], conduct_changes: ['Programs', 'Conduct Changes Made'],
-  tier_adjust: ['Reports And Year End', 'Tier Adjustments'], year_records: ['Reports And Year End', 'Results Of Past Years'], report_archive: ['Reports And Year End', 'Saved Reports'],
+  tier_adjust: ['Reports And Year End', 'Tier Adjustments'], year_records: ['Reports And Year End', 'Results Of Past Years'], report_archive: ['Reports And Year End', 'Saved Reports'], report_comments: ['Reports And Year End', 'Report Card Comments'],
   year_roster_before: ['Reports And Year End', 'Rosters Before Each Close'], year_close: ['Reports And Year End', 'Year Closes'], att_roll: ['Reports And Year End', 'Attendance Counted By Month'],
   events: ['Planner And Notices', 'Planner Entries'], todos: ['Planner And Notices', 'To-Do Lists'], categories: ['Planner And Notices', 'Planner Categories'], announcements: ['Planner And Notices', 'Announcements'],
   requests: ['Planner And Notices', 'Action Center Requests'], todo_archive: ['Planner And Notices', 'Cleared To-Dos'], notice_read: ['Planner And Notices', 'Dismissed Notices'], missed_log: ['Planner And Notices', 'Old Missed Attendance'],

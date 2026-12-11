@@ -150,3 +150,29 @@ programme by programme. Until the second semester begins the year is the first s
 semester's own button among the dates) scores that semester alone, and adjustments are for the year only. Semesters are the
 Gradebook's two semesters when both carry dates, otherwise August to December and January to July.
 The Supervisor and above switch the Islamic Curriculum between the final examinations and the Gradebook on the Progress Reports page.
+
+## Report card and help email (11 December, evening)
+
+**Report card.** Progress Reports has a fifth tile, Report Card, for the Principal and above: one student, or everyone in a
+year. It follows the school's own "Student Progress Report" sheet and is made to be handed to the student, so a card is half
+a letter sheet (two to a sheet with a line to cut along; a single card sits on the top half). On it: the student, the year's
+subjects with each semester's score out of its possible points, total points and the final percentage, the points of the four
+parts, the Tier Composite Score and tier, comments and a signature line. No attendance detail is printed. Every figure comes
+from the same scoring as the tier list (`rpScore`), so the card and the tier list cannot disagree. Places with nothing
+entered say "pending" on the card; what is missing is listed for the person making it, beside the card and never on it.
+Comments are typed on the card itself and kept per student and academic year (`report_comments`, schema v14); they are held
+to 280 characters, which is what fits the box. Code: `cardBlock`, `cardDoc`, `rpCommentSave` in `worker/mod/reportdocs.mjs`;
+`card`, `cardPages` in `src/views/reports.html`.
+
+What opens is a preview. A whole class is made at once ("Everyone in 1st Year"), and before printing: a score is changed by
+clicking it (`rpExamOne`, one score, the same rules as the Exam Scores grid; only while the scores come from the examinations,
+and not for a student whose tier was adjusted), the comments by clicking their box, and the bar above lists whose cards
+still have something missing. A card with a part still pending says "Your score so far". A saved (archived) card cannot be changed.
+
+**Help email.** A Help Center report is always kept in the portal. It is also emailed when the Worker has the secret
+`RESEND_API_KEY` (a free Resend account's key; no domain is needed). Without the key nothing is sent and nothing breaks.
+- Where it goes: the Settings key `Help Email To` if present, otherwise the variable `HELP_EMAIL_TO` in `wrangler.jsonc`.
+- Resend's free test sender (`onboarding@resend.dev`) delivers only to the address the Resend account was opened with, so the
+  account has to be opened with the inbox the reports should reach.
+- This is the one outside request the server makes. The email carries the sender's name, email, role, campus and what they wrote.
+- `test/api_mail.mjs` checks it against a stand-in on this machine; real delivery can only be checked once the key exists.

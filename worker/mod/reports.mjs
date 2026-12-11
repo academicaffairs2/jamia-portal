@@ -380,6 +380,22 @@ async function rpExamSave(c, q) {
   return { ok: true, saved: add.length, locked: locked };
 }
 
+/** One score of one student, changed from the report card's preview. q: { id, cls, sem, score }; an empty score removes it.
+ *  The same rules as the whole grid: the class must be one of the year's for that semester, and an adjusted student is locked. */
+async function rpExamOne(c, q) {
+  const w = await rpWho(c); q = q || {}; const sem = String(q.sem || '1').replace(/\D/g, '') || '1', yr = yearSpan(c).name;
+  const st = await c.db.one(`SELECT id, name, campus, grade, program FROM students WHERE id = ?1 AND status = 'enrolled' AND active = 1`, Number(q.id) || 0); if (!st || st.program === 'Hifz') fail('That student is not on the roster.');
+  await examOk(c, w, st.campus, st.grade);
+  const col = (await examCols(c, st.campus, st.grade, sem)).filter((x) => String(x.id) === String(q.cls))[0]; if (!col) fail('That class is not one of the year\'s classes in Semester ' + sem + '.');
+  if (await c.db.one('SELECT 1 AS x FROM tier_adjust WHERE year = ?1 AND campus = ?2 AND student_id = ?3', yr, st.campus, st.id)) fail(st.name + '\'s tier or score was adjusted, so the scores are locked. Remove the adjustment first.');
+  const had = await c.db.one('SELECT out_of FROM exam_scores WHERE year = ?1 AND campus = ?2 AND sem = ?3 AND cls = ?4 LIMIT 1', yr, st.campus, sem, String(col.id)), outOf = had ? had.out_of : 100, v = numOr(q.score);
+  if (v !== null && (v < 0 || v > outOf)) fail(st.name + ', ' + col.name + ': the score must be between 0 and ' + outOf + '.');
+  const list = [c.db.st('DELETE FROM exam_scores WHERE year = ?1 AND campus = ?2 AND sem = ?3 AND student_id = ?4 AND cls = ?5', [yr, st.campus, sem, st.id, String(col.id)])];
+  if (v !== null) list.push(c.db.st('INSERT INTO exam_scores (year, campus, student_id, sem, cls, subject, score, out_of, by_name, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)', [yr, st.campus, st.id, sem, String(col.id), col.name, v, outOf, w.name, stamp(c)]));
+  await c.db.batch(list);
+  return { ok: true, score: v, outOf: outOf };
+}
+
 /* ------------------------------------------------------------------ a student's own overview */
 /** Their tier and their four programmes for the year, worked out now from their own lines only. Anyone else gets null. */
 async function rpMine(c) {
@@ -401,6 +417,7 @@ register({
   rpAdjustSave: { rule: ['Progress Reports', 'edit'], run: rpAdjustSave },
   rpExamGet: { rule: ['Progress Reports', 'view'], run: rpExamGet },
   rpExamSave: { rule: ['Progress Reports', 'edit'], run: rpExamSave },
+  rpExamOne: { rule: ['Progress Reports', 'edit'], write: true, run: rpExamOne },
   rpMine: { rule: 'session', run: rpMine }
 });
 export { lastOf, offLine, addDays, PD_TYPES, monthDays, periodLabel, tierRow, examCols };

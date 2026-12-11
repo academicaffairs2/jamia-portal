@@ -195,7 +195,7 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
 
 ## Decisions made on the way, for the Director to confirm or change
 
-1. No email anywhere. Notices, help reports and replies live inside the portal.
+1. No email, with one exception added on 11 December: a Help Center report is also emailed to the Developer once the secret RESEND_API_KEY is set (see README). Notices, help reports and replies still live inside the portal.
 2. Admissions stays "Under Maintenance", as in the old portal.
 3. The hierarchy (who is above whom) is the Developer's to change.
 4. Expected attendance days follow the old Monitors tab; a Developer card in Settings changes them.
@@ -226,4 +226,5 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
   (Hafiz Anas at Houston; Haroon, Zishaan, Bilal, Bilal Aslam at Sacramento), and two Houston September PD columns that do not say which sitting
   (Weekly Risala-Neik Amaal 2026-09-25, Dars-Tilawat Attendance 2026-09-23).
 - Standalone check: the server makes no outside requests, the pages load nothing from outside, no setting or resource points at Google.
-- Still outside the portal: morning attendance, class-period and gradebook history, evaluation answers, email. The whole-workbook upload is still untested on a real Google download.
+- Report card (half a letter sheet, one student or a whole year) and the help email were added on 11 December; schema v14. Real email delivery is untested until the key is set.
+- Still outside the portal: morning attendance, class-period and gradebook history, evaluation answers. The whole-workbook upload is still untested on a real Google download.

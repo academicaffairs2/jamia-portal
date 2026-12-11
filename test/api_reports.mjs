@@ -124,4 +124,39 @@ await th.call('gbSaveMarks', N1, [{ item: 'new:Exams', email: gk['Ali Khan'], v:
 const gm = (await th.call('gbOpenClass', N1)), gi = gm.items.filter((x) => !/^new:/.test(String(x.id)))[0];
 tl = await ph.call('rpTiers', 'Houston');
 ok('with the Gradebook as the source the Islamic points follow the Gradebook', (await ph.call('rpOptions')).source === 'Gradebook' && tr('Ali Khan').ic !== null && Math.round(tr('Ali Khan').ic) === Math.round(5 / gi.max * 600) && tr('Bilal Ahmed').ic === null, tr('Ali Khan'));
+// ---- the report card
+{
+  const cardStu = (await dev.call('rpOptions')).campuses.filter((k) => k.campus === 'Houston')[0].students.filter((x) => x.name === 'Ali Khan')[0];
+  const doc = await ph.call('rpReport', 'card', { id: cardStu.id }), cd = doc.blocks[0];
+  ok('a Principal opens a report card: one sheet with the student, his subjects by semester, the programs and the tier', doc.blocks.length === 2 && cd.t === 'card' && cd.name === 'Ali Khan' && cd.sems.join() === 'Semester 1,Semester 2' && cd.subjects.length >= 1 && cd.programs.map((p) => p.max).join() === '360,60,180' && cd.legend.length === 4 && !/ttendance/.test(JSON.stringify(cd.programs)) && cd.canComment === true && /Progress Report Card/.test(doc.title), cd);
+  const one = cd.subjects[0];
+  ok('each subject carries its possible points and what was entered, and the totals follow', one.max[0] !== null && (cd.ic === null || cd.subjects.some((x) => x.got[0] !== null || x.got[1] !== null)) && cd.totals.max[0] >= one.max[0] && (cd.pct === null || Math.abs(cd.pct - Math.round(cd.ic / 600 * 10000) / 100) < 0.001), { one: one, totals: cd.totals, pct: cd.pct, ic: cd.ic });
+  ok('the score and tier on it are the ones the tier list gives him', cd.score === null ? cd.tierKind === 'pending' : Math.abs(cd.score - Math.round(doc.data.tcs * 100) / 100) < 0.001, [cd.score, cd.tier, cd.tierKind]);
+  ok('the Principal writes the comments, and they are on the card the next time', (await ph.call('rpCommentSave', cardStu.id, '  Works hard.\nNeeds to revise Sarf.  ')).text === 'Works hard.\nNeeds to revise Sarf.' && (await ph.call('rpReport', 'card', { id: cardStu.id })).blocks[0].comment === 'Works hard.\nNeeds to revise Sarf.' && (await ph.call('rpReport', 'card', { id: cardStu.id })).blocks[0].commentBy === 'Principal H');
+  ok('an empty comment clears it', (await ph.call('rpCommentSave', cardStu.id, '')).text === '' && (await ph.call('rpReport', 'card', { id: cardStu.id })).blocks[0].comment === '');
+  ok('comments are kept to what fits the card', (await ph.call('rpCommentSave', cardStu.id, 'y'.repeat(500))).text.length === 280 && (await ph.call('rpCommentSave', cardStu.id, '')).text === '');
+  const all = await ph.call('rpReport', 'card', { campus: 'Houston', grade: cardStu.grade || '1st Grade' });
+  ok('a whole year comes as one card for each student', all.blocks.filter((b) => b.t === 'card').length === all.data.count && all.data.count >= 2 && /Progress Report Cards$/.test(all.title) && all.blocks.some((b) => b.name === 'Ali Khan'), [all.title, all.data]);
+  let no = ''; try { await pb.call('rpReport', 'card', { campus: 'Houston', grade: '1st Grade' }); } catch (x) { no = x.message; } ok('a Principal cannot make another campus\'s cards', !!no, no);
+  no = ''; try { await th.call('rpReport', 'card', { id: cardStu.id }); } catch (x) { no = x.message; } ok('a teacher cannot make a report card', /Principal and above/.test(no), no);
+  ok('a year of cards can be saved to the archive too', !!(await ph.call('rpArchiveSave', 'card', { campus: 'Houston', grade: '1st Grade' })).id);
+  {
+    ok('while the scores come from the Gradebook they cannot be changed on the card', cd.canScore === false);
+    await dev.call('rpSourceSave', 'Exams');
+    const ex = (await ph.call('rpReport', 'card', { id: cardStu.id })).blocks[0], row = ex.subjects.filter((x) => x.ids[0])[0], before = row.got[0];
+    ok('with the examinations, the card says which scores can be changed on it', ex.canScore === true && !!row && ex.semKeys.join() === '1,2' && ex.source === 'Final examinations', [ex.canScore, ex.semKeys, ex.source]);
+    await ph.call('rpExamOne', { id: cardStu.id, cls: row.ids[0], sem: '1', score: 77 });
+    let now = (await ph.call('rpReport', 'card', { id: cardStu.id })).blocks[0].subjects.filter((x) => x.name === row.name)[0];
+    ok('one score is changed from the preview', now.got[0] === 77, now);
+    no = ''; try { await ph.call('rpExamOne', { id: cardStu.id, cls: row.ids[0], sem: '1', score: 500 }); } catch (x) { no = x.message; } ok('a score past the possible points is refused', /between 0 and/.test(no), no);
+    no = ''; try { await ph.call('rpExamOne', { id: cardStu.id, cls: 'no-such-class', sem: '1', score: 5 }); } catch (x) { no = x.message; } ok('so is a class that is not the year\'s', /not one of the year/.test(no), no);
+    no = ''; try { await pb.call('rpExamOne', { id: cardStu.id, cls: row.ids[0], sem: '1', score: 5 }); } catch (x) { no = x.message; } ok('and another campus\'s Principal', !!no, no);
+    await ph.call('rpExamOne', { id: cardStu.id, cls: row.ids[0], sem: '1', score: '' });
+    now = (await ph.call('rpReport', 'card', { id: cardStu.id })).blocks[0].subjects.filter((x) => x.name === row.name)[0];
+    ok('an empty score removes it', now.got[0] === null, now);
+    if (before !== null) await ph.call('rpExamOne', { id: cardStu.id, cls: row.ids[0], sem: '1', score: before });
+  }
+  const kept = await ph.call('rpArchiveSave', 'card', { id: cardStu.id });
+  ok('a report card can be saved to the archive like any report', !!kept && (await ph.call('rpArchiveList', {})).length !== 0, kept);
+}
 done('reports');

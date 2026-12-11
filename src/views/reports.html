@@ -51,6 +51,32 @@
   .rv-pin { position:absolute; top:-18px; width:60px; margin-left:-30px; text-align:center; font-size:10.5px; font-weight:700; } .rv-pin i { display:block; width:3px; height:22px; background:#0f1d2e; margin:1px auto 0; border-radius:2px; }
   .rv-ticks { position:relative; height:14px; margin-top:5px; font-size:9.5px; color:#3f4e61; } .rv-ticks span { position:absolute; white-space:nowrap; }
   .rv-next { margin-top:8px; font-size:12px; } .rv-adj { display:inline-block; background:#fdf3d7; color:#7a5a08; border-radius:99px; padding:1px 9px; font-weight:600; font-size:11px; }
+  .rv-page.rv-cards { padding:0; background:#fff; }
+  .cd-half { height:528px; box-sizing:border-box; padding:28px 34px; overflow:hidden; } .cd-half + .cd-half { border-top:1px dashed #8a9a92; }
+  .cd-half .cd { height:100%; } .cd-scroll { overflow-x:auto; padding-bottom:6px; } .rv-gaps { background:#fff7dd; border-color:#efd58a; color:#6b4a00; }
+  .cd { width:748px; display:flex; flex-direction:column; gap:8px; font:12px/1.3 Inter,system-ui,sans-serif; color:#10241c; }
+  .cd-title { display:flex; align-items:center; gap:10px; background:#1f7a5c; color:#fff; border-radius:8px; padding:5px 12px; }
+  .cd-title img { width:28px; height:28px; } .cd-title span { font:700 19px/1.1 Newsreader,Georgia,serif; flex:1; } .cd-title small { font-size:10px; line-height:1.3; text-align:right; }
+  .cd-id { display:grid; grid-template-columns:2fr 1fr 1.3fr 1fr; gap:6px; } .cd-id div { border:1px solid #b9d8c8; border-radius:7px; padding:4px 9px; background:#eef7f1; } .cd-id span { display:block; font-size:9.5px; color:#3d6654; } .cd-id b { font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+  .cd-main { flex:1; min-height:0; display:grid; grid-template-columns:1fr 268px; gap:10px; align-items:start; }
+  .cd-plain { border:1px dashed #b9d8c8; border-radius:8px; padding:14px; color:#3d6654; }
+  .cd-t { width:100%; border-collapse:collapse; } .cd-t th { background:#6aa84f; color:#fff; font-weight:700; padding:4px 8px; border:1px solid #fff; font-size:11px; width:23%; } .cd-t th.l { width:auto; }
+  .cd-t td { border:1px solid #cfe3d7; padding:0 8px; height:22px; } .cd-t .l { text-align:left; } .cd-t .n { text-align:center; font-variant-numeric:tabular-nums; } .cd-t .n i, .cd-tcs i { font-style:normal; color:#5b7568; font-size:10.5px; }
+  .cd-t .wait, .cd-tcs em { color:#8a6a1c; font-size:10.5px; font-style:normal; } .cd-t .low { background:#fff1c2; } .cd-t .bad { background:#e25b5b; color:#fff; } .cd-t .bad i { color:#fff; }
+  .cd-t tfoot td { background:#d9ead3; font-weight:700; height:23px; } .cd-t .big { font-size:14px; }
+  .cd-t td[data-card-score] { cursor:pointer; } .cd-t td[data-card-score]:hover, .cd-t td[data-card-score]:focus { box-shadow:inset 0 0 0 2px #1f7a5c; outline:none; } .cd-t td input { width:64px; height:18px; padding:0 4px; border:1px solid #1f7a5c; border-radius:4px; font:inherit; text-align:center; }
+  .rv-gaps a { color:inherit; font-weight:600; }
+  .cd-t.roomy td { height:26px; font-size:12.5px; } .cd-t.tight td { height:18px; font-size:11px; } .cd-t.tighter td { height:14px; font-size:10px; }
+  .cd-tcs { border:1px solid #b9d8c8; border-radius:8px; overflow:hidden; background:#fff; } .cd-tcs .lh { background:#1f7a5c; color:#fff; font-weight:700; padding:4px 10px; font-size:11px; }
+  .cd-tcs .ln { display:flex; align-items:baseline; gap:3px; padding:4px 10px; border-bottom:1px solid #dcebe2; } .cd-tcs .ln span { flex:1; } .cd-tcs .ln b { font-size:13px; }
+  .cd-tcs .sum { display:grid; grid-template-columns:1.5fr 1fr; } .cd-tcs .sum div { padding:6px 10px; } .cd-tcs .sum div + div { border-left:1px solid rgba(255,255,255,.55); } .cd-tcs .sum span { display:block; font-size:10px; } .cd-tcs .sum b { font-size:20px; line-height:1.1; } .cd-tcs .sum i { color:inherit; opacity:.85; }
+  .cd-tcs .why { padding:4px 10px; font-size:10px; background:#fff7dd; color:#6b4a00; }
+  .cd .t4 { background:#4a86e8; color:#fff; } .cd .t3 { background:#f6b90f; color:#10241c; } .cd .t2 { background:#a6adb4; color:#10241c; } .cd .t1 { background:#b5651d; color:#fff; } .cd .t0 { background:#e25b5b; color:#fff; } .cd .tn { background:#eef7f1; }
+  .cd-legend { display:grid; grid-template-columns:1fr 1fr; gap:3px; padding:5px; } .cd-legend div { border-radius:4px; padding:1px 5px; font-size:9.5px; white-space:nowrap; border:2px solid transparent; } .cd-legend div.on { border-color:#10241c; }
+  .cd-bot { display:grid; grid-template-columns:1fr 268px; gap:10px; height:78px; }
+  .cd-com { border:1px solid #b9d8c8; border-radius:8px; padding:4px 9px; overflow:hidden; } .cd-com > span { font-size:9.5px; color:#3d6654; display:block; }
+  .cd-com .box { height:56px; margin-top:1px; overflow:hidden; white-space:pre-wrap; overflow-wrap:anywhere; outline:none; font-size:11px; line-height:14px; } .cd-com .box[contenteditable]:empty:before { content:attr(data-ph); color:#8aa398; } .cd-com .box[contenteditable]:focus { background:#fbfdf6; }
+  .cd-sig { display:flex; flex-direction:column; justify-content:space-around; } .cd-sig i { display:block; border-bottom:1px solid #10241c; height:20px; } .cd-sig span { font-size:9.5px; color:#3d6654; }
   .rv-gauges { display:grid; gap:10px; } .rv-g { padding:10px 8px; text-align:center; } .rv-g svg { width:100%; max-width:170px; height:auto; display:block; margin:0 auto; }
   .rv-g b { display:block; font-size:12.5px; } .rv-g small { display:block; color:#3f4e61; font-size:10.5px; } .rv-g .pts { font:700 19px Newsreader,Georgia,serif; margin-top:-4px; } .rv-g .pts small { display:inline; font:400 11px Inter,sans-serif; }
   .rv-checks { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; } .rv-chk { padding:8px 11px; border-left:4px solid #15803d; } .rv-chk.no { border-left-color:#b91c1c; } .rv-chk.na { border-left-color:#9aa5b1; }
@@ -151,8 +177,49 @@
     }
     return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + e(v) + extra + '</td>';
   }
+  /* The report card, in the layout of the school's own progress report. It is handed to the student, so it fits half a letter sheet
+     (two to a sheet, cut apart) and carries the scores and the tier, not the attendance behind them. */
+  function card(b) {
+    var num = function (v) { return String(Math.round(v * 100) / 100); }, cls = { 4: 't4', 3: 't3', 2: 't2', 1: 't1', 0: 't0' }, mine = b.tier === null || b.tier === undefined ? -1 : b.tier;
+    var of = function (v, max, ed) { ed = ed ? ' data-card-score="' + e(ed) + '" tabindex="0" title="Click to change this score"' : ''; if (max === null || max === undefined) return '<td class="n"></td>'; if (v === null || v === undefined) return '<td class="n wait"' + ed + '>pending</td>'; var p = max ? v / max : 1; return '<td class="n' + (p < 0.4 ? ' bad' : p < 0.6 ? ' low' : '') + '"' + ed + '><b>' + num(v) + '</b><i> / ' + num(max) + '</i></td>'; };
+    var key = function (r, i) { return b.canScore && r.ids && r.ids[i] ? [b.id, r.ids[i], b.semKeys[i], r.max[i], r.got[i] === null || r.got[i] === undefined ? '' : r.got[i]].join('|') : ''; };
+    var n = b.subjects.length, tot = function (i) { return b.totals.max[i] ? of(b.totals.got[i], b.totals.max[i]).replace(/ (bad|low)"/, '"') : '<td class="n"></td>'; };
+    var parts = (b.hifz ? [] : [{ name: 'Islamic Curriculum', max: 600, pts: b.ic }]).concat(b.programs);
+    var h = '<div class="cd"><div class="cd-title"><img alt="" src="' + logo() + '"><span>Student Progress Report</span><small>Jamia tul Madinah, ' + e(b.campus) + ' Campus<br>Issued ' + e(b.issued || '') + '</small></div>' +
+      '<div class="cd-id">' + [['Student Name', b.name], ['Year', b.year], ['Student ID', b.no || 'not given yet'], ['Academic Year', b.ay]].map(function (x) { return '<div><span>' + x[0] + '</span><b>' + e(x[1]) + '</b></div>'; }).join('') + '</div><div class="cd-main">';
+    if (b.hifz) h += '<div class="cd-plain">This card shows the points earned in each program this year.</div>';
+    else h += '<table class="cd-t' + (n > 12 ? ' tighter' : n > 10 ? ' tight' : n < 8 ? ' roomy' : '') + '"><thead><tr><th class="l">Islamic Curriculum</th><th>' + e(b.sems[0]) + '</th><th>' + e(b.sems[1]) + '</th></tr></thead><tbody>' +
+      (n ? b.subjects.map(function (r) { return '<tr><td class="l">' + e(r.name) + '</td>' + of(r.got[0], r.max[0], key(r, 0)) + of(r.got[1], r.max[1], key(r, 1)) + '</tr>'; }).join('') : '<tr><td class="l" colspan="3">No subjects are set up for this year yet.</td></tr>') +
+      '</tbody><tfoot><tr><td class="l">Total Points</td>' + tot(0) + tot(1) + '</tr><tr><td class="l">Final Percentage</td><td class="n big" colspan="2">' + (b.pct === null || b.pct === undefined ? 'pending' : b.pct.toFixed(2) + '%') + '</td></tr></tfoot></table>';
+    h += '<div class="cd-tcs"><div class="lh">Tier Composite Score</div>' + parts.map(function (p) { return '<div class="ln"><span>' + e(p.name) + '</span>' + (p.pts === null || p.pts === undefined ? '<em>pending</em>' : '<b>' + num(p.pts) + '</b>') + '<i> / ' + p.max + '</i></div>'; }).join('') +
+      '<div class="sum ' + (cls[mine] || 'tn') + '"><div><span>' + (parts.some(function (p) { return p.pts === null || p.pts === undefined; }) ? 'Your score so far' : 'Your score') + '</span><b>' + (b.score === null || b.score === undefined ? (b.hifz ? 'none' : 'pending') : num(b.score)) + '</b><i> / 1200</i></div><div><span>Tier</span><b>' + (b.hifz ? 'none' : mine < 0 ? 'pending' : mine === 0 ? 'No tier' : mine) + '</b></div></div>' +
+      (b.why ? '<div class="why">' + e(b.why) + '</div>' : '') +
+      '<div class="cd-legend">' + b.legend.map(function (l) { return '<div class="' + cls[l[2]] + (l[2] === mine ? ' on' : '') + '"><b>' + e(l[0]) + '</b> ' + e(l[1]) + '</div>'; }).join('') + '</div></div></div>' +
+      '<div class="cd-bot"><div class="cd-com"><span>Comments</span><div class="box"' + (b.canComment ? ' contenteditable="true" data-card-note="' + e(b.id) + '" data-max="' + (b.noteMax || 280) + '" data-ph="Write the comments here. They are saved when you leave this box."' : '') + '>' + e(b.comment || '') + '</div></div>' +
+      '<div class="cd-sig"><div><i></i><span>Principal\'s signature</span></div><div><i></i><span>Date</span></div></div></div></div>';
+    return h;
+  }
+  /* Cards go two to a letter sheet, each on its own half, with a line to cut along. */
+  function cardPages(doc, host) {
+    var list = doc.blocks.filter(function (b) { return b.t === 'card'; }), p = null, n = 0;
+    list.forEach(function (b, i) {
+      if (i % 2 === 0) { p = document.createElement('div'); p.className = 'rv-page rv-cards'; host.appendChild(p); n++; }
+      var half = document.createElement('div'); half.className = 'cd-half'; half.setAttribute('data-card', b.id); half.innerHTML = card(b); p.appendChild(half);
+    });
+    return n;
+  }
+  function isCards(doc) { return !!(doc && doc.blocks && doc.blocks[0] && doc.blocks[0].t === 'card'); }
+  document.addEventListener('focusin', function (ev) { var t = ev.target; if (t && t.getAttribute && t.getAttribute('data-card-note')) t._was = t.innerText.trim(); });
+  document.addEventListener('focusout', function (ev) {
+    var t = ev.target; if (!t || !t.getAttribute || !t.getAttribute('data-card-note')) return; var v = t.innerText.trim(); if (v === t._was) return;
+    api('rpCommentSave', t.getAttribute('data-card-note'), v).then(function (r) {
+      var cut = r.text.length < v.replace(/\n{2,}/g, '\n').length; t.textContent = r.text; t._was = r.text; say(t.scrollHeight > t.clientHeight + 1 ? 'Comments saved, but they run past the box. Shorten them so nothing is cut off on the card.' : cut ? 'Comments saved, shortened to fit the card' : 'Comments saved', t.scrollHeight > t.clientHeight + 1);
+      if (S.doc) S.doc.blocks.forEach(function (b) { if (b.t === 'card' && String(b.id) === t.getAttribute('data-card-note')) b.comment = r.text; });
+    }, function (er) { say(er.message, true); });
+  });
   function block(b) {
     var h = '', i;
+    if (b.t === 'card') return card(b);
     if (b.t === 'hero') {
       return '<div class="rv-band">' + RIB + '<img alt="" src="' + logo() + '"><div class="who"><small class="k">' + e(b.kind) + '</small><h1>' + e(b.title) + '</h1><small>' + e(b.sub) + '</small></div>' +
         '<div class="meta"><b>' + e(b.range) + '</b>' + e(b.dates) + '<br>Academic year ' + e(b.year) + '</div>' + (b.tier ? medal(b.tier) : '') + '</div>';
@@ -206,6 +273,7 @@
     return out;
   }
   function pages(doc, host) {
+    if (isCards(doc)) return cardPages(doc, host);
     var foot = doc.blocks.filter(function (b) { return b.t === 'foot'; })[0] || { text: '', name: '' }, list = [], cur = null;
     function add() { var p = document.createElement('div'); p.className = 'rv-page'; p.innerHTML = '<div class="rv-body"></div><div class="rv-foot"><span></span><span></span></div>'; host.appendChild(p); cur = p.firstChild; list.push(p); }
     function over() { return cur.scrollHeight > cur.clientHeight + 1; }
@@ -256,8 +324,8 @@
   function oops(x) { el('rv_scroll').innerHTML = '<div class="rv-msg text-danger"><b>' + e((x && x.message) || 'Something went wrong') + '</b></div>'; }
   function range() { return S.preset === 'custom' ? { from: S.from, to: S.to } : { preset: S.preset }; }
   function gen(kind, q) {
-    if (S.preset === 'custom' && (!S.from || !S.to)) { say('Choose the first and last date.', true); return; }
-    var a = range(); Object.keys(q || {}).forEach(function (k) { a[k] = q[k]; }); if (S.hifz) a.hifz = true;
+    if (kind !== 'card' && S.preset === 'custom' && (!S.from || !S.to)) { say('Choose the first and last date.', true); return; }
+    var a = kind === 'card' ? {} : range(); Object.keys(q || {}).forEach(function (k) { a[k] = q[k]; }); if (S.hifz) a.hifz = true;
     show('Building the report', ''); wait('Working out the report. A whole campus can take a few seconds.');
     call('rpReport', [kind, a], function (doc) { S.last = { kind: kind, q: a }; paper(doc, S.opt && S.opt.canSave); }, oops);
   }
@@ -267,16 +335,50 @@
     show(doc.title, (keep ? '<button id="rv_keep" class="btn btn-outline-dark btn-sm" onclick="RPT.keep()" title="Keeps this report as it stands today. Later changes do not alter it.">Save To Archive</button>' : '') + '<button id="rv_pdf" class="btn btn-dark btn-sm" onclick="RPT.pdf()">Download PDF</button>');
     if (el('rv_scroll').clientWidth < 700) flow(doc);                         // a phone: one readable column; the PDF is still made of full sheets
     else { el('rv_scroll').innerHTML = '<div id="rv_pages"></div>'; pages(doc, el('rv_pages')); fit(); }
+    if (isCards(doc)) { if (doc.saved) doc.blocks.forEach(function (b) { b.canComment = false; b.canScore = false; }); }
     if (doc.saved) { var n = document.createElement('div'); n.className = 'rv-kept'; n.textContent = 'Saved to the archive by ' + doc.saved.by + ' on ' + when(doc.saved.at) + '. It shows the figures as they stood then.'; el('rv_scroll').insertBefore(n, el('rv_scroll').firstChild); }
-    el('rv_scroll').scrollTop = 0;
+    el('rv_scroll').scrollTop = 0; cardNote();
   }
+  /* Above the cards: this is a preview, what can be changed on it, and what is not entered yet. Never part of the printed sheet. */
+  function cardNote() {
+    var doc = S.doc, old = el('rv_cardnote'); if (old) old.parentNode.removeChild(old); if (!isCards(doc) || doc.saved) return;
+    var cards = doc.blocks.filter(function (b) { return b.t === 'card'; }), gaps = cards.filter(function (b) { return b.missing && b.missing.length; }), c0 = cards[0], g = document.createElement('div');
+    var h = '<b>Preview.</b> ' + (c0.canScore ? 'Click a score to change it, or the comments box to write in it. ' : c0.canComment ? 'Click the comments box to write in it. ' + (c0.source === 'Gradebook' ? 'The scores come from the Gradebook and are changed there. ' : '') : '') + (cards.length > 1 ? 'The cards print two to a sheet, to be cut along the dotted line.' : 'The card prints on the top half of a sheet.');
+    if (gaps.length) h += '<br><b>Not entered yet' + (cards.length > 1 ? ' on ' + gaps.length + ' of ' + cards.length + ' cards' : '') + ':</b> ' + (cards.length > 1 ? gaps.slice(0, 12).map(function (b) { return '<a href="#" data-card-go="' + e(b.id) + '">' + e(b.name) + '</a>'; }).join(', ') + (gaps.length > 12 ? ' and ' + (gaps.length - 12) + ' more' : '') + '. Those places say pending on the card.' : e(gaps[0].missing.join('; ')) + (gaps[0].more ? '; and ' + gaps[0].more + ' more' : '') + '. Those places say pending on the card.');
+    g.id = 'rv_cardnote'; g.className = 'rv-kept rv-gaps'; g.innerHTML = h; el('rv_scroll').insertBefore(g, el('rv_scroll').firstChild);
+  }
+  /* After a score changes, that one card is worked out again and put back in its place. */
+  function cardFresh(id) {
+    api('rpReport', 'card', { id: id }).then(function (d) {
+      if (!S.doc || !isCards(S.doc)) return; var nb = d.blocks[0];
+      S.doc.blocks = S.doc.blocks.map(function (b) { return b.t === 'card' && String(b.id) === String(id) ? nb : b; });
+      [].forEach.call(document.querySelectorAll('#rv_scroll [data-card="' + id + '"]'), function (h) { h.innerHTML = card(nb); }); cardNote();
+    }, function (er) { say(er.message, true); });
+  }
+  function cardScore(td) {
+    if (td.querySelector('input')) return; var k = td.getAttribute('data-card-score').split('|'), was = td.innerHTML, done = false;
+    td.innerHTML = '<input type="number" inputmode="decimal" min="0" max="' + e(k[3]) + '" step="any" value="' + e(k[4]) + '" aria-label="Score out of ' + e(k[3]) + '">'; var inp = td.firstChild; inp.focus(); inp.select();
+    var end = function (save) {
+      if (done) return; done = true; var v = inp.value.trim();
+      if (!save || v === String(k[4])) { td.innerHTML = was; return; }
+      td.innerHTML = '<i>saving</i>';
+      api('rpExamOne', { id: k[0], cls: k[1], sem: k[2], score: v }).then(function () { say(v === '' ? 'Score removed' : 'Score saved'); cardFresh(k[0]); }, function (er) { td.innerHTML = was; say(er.message, true); });
+    };
+    inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); end(true); } else if (ev.key === 'Escape') { ev.stopPropagation(); end(false); } });
+    inp.addEventListener('blur', function () { end(true); });
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target; if (!t || !t.closest) return; var td = t.closest('[data-card-score]'); if (td) return cardScore(td);
+    var go = t.closest('[data-card-go]'); if (go) { ev.preventDefault(); var h = document.querySelector('#rv_scroll [data-card="' + go.getAttribute('data-card-go') + '"]'); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  });
+  document.addEventListener('keydown', function (ev) { var t = ev.target; if (ev.key === 'Enter' && t && t.getAttribute && t.getAttribute('data-card-score') && !t.querySelector('input')) { ev.preventDefault(); cardScore(t); } });
   function keep() {
     var b = el('rv_keep'); if (!S.last || !b || b.disabled) return; b.disabled = true; b.textContent = 'Saving';
     call('rpArchiveSave', [S.last.kind, S.last.q], function () { b.textContent = 'Saved To Archive'; S.arch = null; say('Saved to the archive'); }, function (x) { b.disabled = false; b.textContent = 'Save To Archive'; say(x.message, true); });
   }
   function flow(doc) {
     var h = document.createElement('div'); h.className = 'rv-flow';
-    nodes(doc.blocks).forEach(function (n) { if (n) { n.style.marginBottom = '4px'; h.appendChild(n); } });
+    nodes(doc.blocks).forEach(function (n) { if (n) { n.style.marginBottom = '4px'; if (n.querySelector('.cd')) { n.className = 'cd-scroll'; var cn = n.querySelector('[data-card-note]') || n.querySelector('[data-card-score]'); if (cn) n.setAttribute('data-card', (cn.getAttribute('data-card-note') || cn.getAttribute('data-card-score')).split('|')[0]); } h.appendChild(n); } });
     var f = doc.blocks.filter(function (b) { return b.t === 'foot'; })[0]; if (f) { var d = document.createElement('div'); d.className = 'rv-foot'; d.textContent = f.text; h.appendChild(d); }
     el('rv_scroll').innerHTML = ''; el('rv_scroll').appendChild(h); el('rv_scroll').scrollTop = 0; center(h);
   }
@@ -333,6 +435,7 @@
     if (!o.teacher && years.length) h += '<div class="rv-tile"><b>A Year</b><select class="form-select form-select-sm" aria-label="Year report" onchange="RPT.pick(\'year\', this)"><option value="">Choose a year</option>' + years.map(function (y) { return '<option value="' + e(y.grade) + '">' + e(y.label + ' (' + y.n + ')') + '</option>'; }).join('') + '</select></div>';
     if (c.classes.length) h += '<div class="rv-tile"><b>' + (o.teacher ? 'One of Your Classes' : 'A Class') + '</b><select class="form-select form-select-sm" aria-label="Class report" onchange="RPT.pick(\'class\', this)"><option value="">Choose a class</option>' + groups(c.classes, 'year', function (k) { return '<option value="' + e(k.key) + '">' + e(k.period + (k.subject ? ': ' + k.subject : '')) + '</option>'; }) + '</select></div>';
     h += '<div class="rv-tile"><b>' + (o.teacher ? 'One of Your Students' : 'A Student') + '</b><select class="form-select form-select-sm" aria-label="Student report" onchange="RPT.pick(\'student\', this)"><option value="">' + (stu.length ? 'Choose a student' : 'No students') + '</option>' + groups(stu, 'year', function (x) { return '<option value="' + e(x.id) + '">' + e(x.name) + '</option>'; }) + '</select></div>';
+    if (o.canAdjust) h += '<div class="rv-tile"><b>Report Card</b><select class="form-select form-select-sm" aria-label="Report card" onchange="RPT.pick(\'card\', this)"><option value="">' + (stu.length ? 'Choose a class or a student' : 'No students') + '</option>' + (years.length ? '<optgroup label="A whole class at once">' + years.map(function (y) { return '<option value="y:' + e(y.grade) + '">' + e('Everyone in ' + y.label + ' (' + y.n + ' cards)') + '</option>'; }).join('') + '</optgroup>' : '') + groups(stu, 'year', function (x) { return '<option value="' + e(x.id) + '">' + e(x.name) + '</option>'; }) + '</select></div>';
     h += '</div><div class="rv-tools">';
     if (o.canExam) h += '<button class="btn btn-outline-dark btn-sm" onclick="RPT.exam(' + ci + ')">Exam Scores</button>';
     if (!o.teacher) h += '<button class="btn btn-outline-dark btn-sm" onclick="RPT.tiers(' + ci + ')">Tiers and Adjustments</button>';
@@ -344,6 +447,7 @@
   }
   function pick(kind, sel) {
     var v = sel.value; if (!v) return; sel.value = '';
+    if (kind === 'card' && v.indexOf('y:') === 0) return gen(kind, { campus: S.opt.campuses[S.ci || 0].campus, grade: v.slice(2) });
     gen(kind, kind === 'year' ? { campus: S.opt.campuses[S.ci || 0].campus, grade: v } : kind === 'class' ? { key: v } : { id: v });
   }
 

@@ -5,6 +5,8 @@
   "compatibility_date": "2026-11-01",
   // Anything saved under Variables and Secrets in the Cloudflare dashboard is kept when a new version is published.
   "keep_vars": true,
+  // Where a Help Center report is also emailed, once RESEND_API_KEY is set as a secret in the dashboard (see README).
+  "vars": { "HELP_EMAIL_TO": "academic.affairs2@gmail.com" },
   // The server code runs where it answers fastest, which is beside the database (eastern North America), not beside each
   // person. A request makes several trips to the database, so being next to it saves far more than the one longer trip
   // from the person costs. The pages themselves (src) are still served from the Cloudflare location nearest each person.

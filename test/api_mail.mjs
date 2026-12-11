@@ -1,0 +1,23 @@
+// A Help Center report is also emailed to the Developer when the portal has a sender. Needs a clean local copy (sh test/serve.sh).
+import http from 'node:http';
+import { ok, done, setupSite, person, ROLE } from './lib.mjs';
+const got = []; let answer = 200;
+const srv = http.createServer((req, res) => { let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => { got.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(b || '{}') }); res.writeHead(answer, { 'content-type': 'application/json' }); res.end('{"id":"x"}'); }); });
+await new Promise((r) => srv.listen(8799, '127.0.0.1', r));
+const dev = await setupSite();
+const staff = await person(dev, 'Staff One', 'staff1', ROLE.ST('Houston'));
+let r = await staff.call('sendHelpReport', { type: 'Something is broken', tab: 'Rosters', what: 'The roster would not save when I added Ali Khan.', expected: 'It should save.', device: 'Chrome on a laptop' });
+ok('the report is kept and the email is sent', r.emailed === true && got.length === 1 && /^H/.test(r.id), r);
+const m = got[0] || { body: {} };
+ok('it goes to the inbox set for the portal, with the key, from the free test sender', m.url === '/emails' && m.auth === 'Bearer test-key' && m.body.to.join() === 'dev-inbox@example.test' && /onboarding@resend\.dev/.test(m.body.from), m);
+ok('and carries who sent it and what they wrote', /Something is broken from Staff One/.test(m.body.subject) && /would not save when I added Ali Khan/.test(m.body.text) && /staff1@example\.test|Staff One/.test(m.body.text) && /Page: Rosters/.test(m.body.text) && /It should save/.test(m.body.text), m.body);
+await dev.call('dbAddRow', 'settings', { key: 'Help Email To', value: 'other-inbox@example.test', updated_at: 'x' });
+await staff.call('sendHelpReport', { type: 'I cannot find how to do something', tab: 'Planner', what: 'How do I add a holiday to the planner?' });
+ok('the Settings key "Help Email To" changes the inbox without a new version', got.length === 2 && got[1].body.to.join() === 'other-inbox@example.test', got[1] && got[1].body.to);
+answer = 403;
+r = await staff.call('sendHelpReport', { type: 'Bug', tab: 'Planner', what: 'A second thing went wrong on the planner page.' });
+ok('if the sender refuses, the report is still kept', r.emailed === false && (await dev.call('dbQuery', 'SELECT COUNT(*) AS n FROM help_reports')).rows[0].n === 3, r);
+srv.close();
+r = await staff.call('sendHelpReport', { type: 'Bug', tab: 'Planner', what: 'A third thing went wrong while the sender was away.' });
+ok('and so it is when the sender cannot be reached at all', r.emailed === false && (await dev.call('dbQuery', 'SELECT COUNT(*) AS n FROM help_reports')).rows[0].n === 4, r);
+done('help email');

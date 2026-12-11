@@ -51,7 +51,29 @@ async function sendHelpReport(c, r) {
   const id = 'H' + nowIso(c.now) + '-' + Math.random().toString(36).slice(2, 6);
   await c.db.run('INSERT INTO help_reports (id, at, email, name, role, campus, type, tab, what, expected, device, last_error) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)',
     id, stamp(c), w.email, w.name, clean(w.role, 200), clean(w.campus, 120), type, clean(r.tab, 60), what, cleanText(r.expected, 2000), clean(r.device, 300), clean(r.lastError, 500));
-  return { id: id, emailed: null };
+  const emailed = await mailReport(c, { id: id, type: type, name: w.name, email: w.email, role: clean(w.role, 200), campus: clean(w.campus, 120), tab: clean(r.tab, 60), what: what, expected: cleanText(r.expected, 2000), device: clean(r.device, 300), lastError: clean(r.lastError, 500) });
+  return { id: id, emailed: emailed };
+}
+/** Sends the report to the Developer's inbox as well, once the portal has been given a way to send email.
+ *    RESEND_API_KEY   a secret in Cloudflare: the key of a free Resend account. Without it nothing is sent and nothing breaks.
+ *    HELP_EMAIL_TO    the inbox (or the Settings key "Help Email To", which wins). With Resend's free test sender this must
+ *                     be the address the Resend account was opened with: that sender delivers to no one else.
+ *  The report is kept in the portal whether or not the email goes: null not set up, true sent, false the sender refused. */
+async function mailReport(c, r) {
+  const env = c.env || {}, key = String(env.RESEND_API_KEY || '').trim(), to = String((c.set || {})['Help Email To'] || env.HELP_EMAIL_TO || '').trim();
+  if (!key || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return null;
+  const lines = ['A report was sent from the Help Center.', '', 'Kind: ' + r.type, 'From: ' + r.name + ' <' + r.email + '>', 'Role: ' + (r.role || 'none'), 'Campus: ' + (r.campus || 'none'), 'Page: ' + (r.tab || 'not said'), '', 'What happened:', r.what];
+  if (r.expected) lines.push('', 'What was expected:', r.expected);
+  if (r.lastError) lines.push('', 'Last error on the page: ' + r.lastError);
+  if (r.device) lines.push('', 'Device: ' + r.device);
+  lines.push('', 'Answer it in the portal: Help Center, Reports. Report ' + r.id + '.');
+  try {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 5000);
+    const res = await fetch(String(env.RESEND_URL || 'https://api.resend.com/emails'), { method: 'POST', signal: stop.signal, headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+      body: JSON.stringify({ from: String(env.HELP_EMAIL_FROM || 'Jamia tul Madinah Portal <onboarding@resend.dev>'), to: [to], subject: 'Portal help: ' + r.type + ' from ' + r.name, text: lines.join('\n') }) });
+    clearTimeout(timer);
+    return res.ok;
+  } catch (e) { return false; }
 }
 /** Removes one of the person's own reports. Someone else's report is never touched. */
 async function deleteHelpReport(c, id) {
