@@ -34,6 +34,8 @@
   .lg-msg.bad { background:color-mix(in srgb,var(--bad) 16%,transparent); color:var(--bad); }
   .lg-msg.good { background:color-mix(in srgb,var(--ok) 16%,transparent); color:var(--ok); }
   .lg-msg.info { background:var(--soft); color:var(--mute); }
+  .lg-code { font:700 1.15rem/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; letter-spacing:.12em; text-transform:uppercase; text-align:center; }
+  .lg-hello { margin:-.2rem 0 .9rem; padding:.6rem .75rem; border-radius:10px; background:var(--soft); font-size:.9rem; line-height:1.45; }
   .lg-foot { text-align:center; font-size:.76rem; color:var(--mute); margin-top:1rem; line-height:1.5; }
   /* "Welcome, <name>": once signed in the card turns to dark glass, so the scene and its ribbons show through it.
      The opening / signing-out screen (#bootScreen .bcard, Index.html) wears the same look. */

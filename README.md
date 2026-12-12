@@ -294,3 +294,17 @@ its due time says by how much. Each campus card shows how much of what was due c
 Principal, a Remind button on lines not in yet (it sends the Principal a request in the Action Center, once a day), today's
 absences (click to see the names and in what), and a day off in one line instead of a column of "Not due". Days before a
 campus first took any attendance are never counted as missed.
+
+## Sign-up codes
+
+People are given a sign-up code instead of a password. On the sign-in card they click **New User? Use Your Code**, type
+the code and choose their own username and password, which signs them in. A code works once and runs out after 60 days;
+using it replaces any old password, so a new code also helps someone who forgot everything. Anyone signed in can change
+their username (and password) from the account menu; a username lives only on the account, so every page shows the new one.
+
+- **Roles & Users, Sign-Up Codes**: choose a campus and a group (Students, Staff, Parents, Alumni, Everyone), tick the people,
+  and make their codes. Download **the list** (one page per group, for the Principal) or **the slips** (ten to a page, to cut
+  out and hand to each person). Codes not used yet can be printed again; they are kept locked with `PORTAL_SECRET`.
+- **One person**: their **Password** window has **Make A Sign-Up Code**; setting a password by hand still works.
+- **Parents**: the Parent Portal has a **Sign-Up Code** button on each parent account (Principals use it without Roles & Users).
+- Wrong codes count against the connection like wrong passwords (30 in ten minutes locks it for ten). The owner never gets one.

@@ -151,6 +151,10 @@
     var p = document.getElementById('peopleList'); if (p) p.hidden = true;
     if (window.LG) { LG.setState({ signedIn: true, name: ME.realName || ME.name, username: ME.realUsername || ME.username }); LG.openChange(false); }
   };
+  window.openChangeUsername = function () {
+    var p = document.getElementById('peopleList'); if (p) p.hidden = true;
+    if (window.LG) { LG.setState({ signedIn: true, name: ME.name, username: ME.username }); LG.openUname(); }
+  };
   window.openSettingsTab = function () { var p = document.getElementById('peopleList'); if (p) p.hidden = true; window.go(NUM['Settings']); };
   window.toggleAccount = function () {
     var p = document.getElementById('peopleList'); if (!p) return;
@@ -160,7 +164,8 @@
     p.innerHTML = '<div class="ph">My account</div>' +
       (hasSet ? '<div class="pr" style="cursor:pointer" onclick="openSettingsTab()"><b>Settings</b></div>' : '') +
       /* the roles are switched from the card with the person's name (the Work as list), so they are not repeated here */
-      (window.ME && ME.previewing ? '' : '<div class="pr" style="cursor:pointer" onclick="openChangePassword()"><b>Change my password</b></div>') +
+      (window.ME && ME.previewing ? '' : '<div class="pr" style="cursor:pointer" onclick="openChangeUsername()"><b>Change my username</b>' + (ME.username ? '<small style="display:block;opacity:.7">Now: ' + String(ME.username).replace(/[^A-Za-z0-9._@-]/g, '') + '</small>' : '') + '</div>' +
+        '<div class="pr" style="cursor:pointer" onclick="openChangePassword()"><b>Change my password</b></div>') +
       '<div class="pr" style="cursor:pointer" onclick="LG.signOut()"><b>Sign out</b></div>';
     p.hidden = false;
   };

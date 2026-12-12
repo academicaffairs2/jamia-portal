@@ -44,7 +44,36 @@
       <div class="fld"><label for="lg_pass">Password</label><div class="pw"><input id="lg_pass" type="password" class="form-control" autocomplete="current-password">
         <button type="button" class="peek" aria-label="Show password" onclick="LG.peek('lg_pass', this)">Show</button></div></div>
       <button id="lg_go" class="btn btn-dark w-100" type="submit">Sign In</button>
-      <div class="lg-foot">Forgotten your password? Ask your Principal. They will escalate it and get it taken care of.</div>
+      <button id="lg_newuser" type="button" class="btn btn-outline-dark w-100 mt-2" onclick="LG.openCode()">New User? Use Your Code</button>
+      <div class="lg-foot">Forgotten your username or password? Ask your Principal for a new sign-up code.</div>
+    </form>
+
+    <form id="lg_cd" onsubmit="return LG.codeGo(event)" hidden>
+      <div id="lg_cd1">
+        <div class="fld"><label for="lg_code">Your sign-up code</label><input id="lg_code" class="form-control lg-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX-XXXX" inputmode="text"></div>
+        <div class="lg-foot" style="text-align:left;margin:-.2rem 0 .9rem">It is on the paper the administration gave you: twelve letters and numbers.</div>
+      </div>
+      <div id="lg_cd2" hidden>
+        <div class="fld"><label for="lg_cuser">Choose a username</label><input id="lg_cuser" class="form-control" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40">
+          <div class="lg-foot" style="text-align:left;margin-top:.3rem">3 to 40 letters, numbers, dots, dashes or underscores. You sign in with it from now on.</div></div>
+        <div class="fld"><label for="lg_cpass">Choose a password</label><div class="pw"><input id="lg_cpass" type="password" class="form-control" autocomplete="new-password" oninput="LG.meter('cpass', 'cbar')">
+          <button type="button" class="peek" aria-label="Show password" onclick="LG.peek('lg_cpass', this)">Show</button></div>
+          <div class="lg-meter"><i id="lg_cbar"></i></div>
+          <div class="lg-foot" style="text-align:left;margin-top:.3rem">At least 8 characters. Not your username, and not only numbers.</div></div>
+        <div class="fld"><label for="lg_cpass2">Password again</label><div class="pw"><input id="lg_cpass2" type="password" class="form-control" autocomplete="new-password">
+          <button type="button" class="peek" aria-label="Show password" onclick="LG.peek('lg_cpass2', this)">Show</button></div></div>
+      </div>
+      <button id="lg_cdgo" class="btn btn-dark w-100" type="submit">Continue</button>
+      <div class="lg-foot"><a href="#" onclick="return LG.backToSignIn(event)">Back to sign in</a></div>
+    </form>
+
+    <form id="lg_un" onsubmit="return LG.unameGo(event)" hidden>
+      <div class="fld"><label for="lg_uname">New username</label><input id="lg_uname" class="form-control" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40">
+        <div class="lg-foot" style="text-align:left;margin-top:.3rem">3 to 40 letters, numbers, dots, dashes or underscores. Your password stays the same.</div></div>
+      <div class="fld"><label for="lg_upass">Your password</label><div class="pw"><input id="lg_upass" type="password" class="form-control" autocomplete="current-password">
+        <button type="button" class="peek" aria-label="Show password" onclick="LG.peek('lg_upass', this)">Show</button></div></div>
+      <button id="lg_ungo" class="btn btn-dark w-100" type="submit">Change My Username</button>
+      <div class="lg-foot"><a href="#" onclick="return LG.cancelChange(event)">Not now</a></div>
     </form>
 
     <form id="lg_ch" onsubmit="return LG.change(event)" hidden>
@@ -103,5 +132,6 @@
 <script src="/js/waves.js"></script>
 <script src="/js/login.js"></script>
 <script src="/js/shell.js"></script>
+<script src="/js/codesheet.js" defer></script>
 </body>
 </html>

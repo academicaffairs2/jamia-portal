@@ -12,6 +12,10 @@
   .rl-mail { font-size:.8rem; color:var(--mute); overflow-wrap:anywhere; margin-top:.1rem; }
   .rl-people td.rl-act { width:1%; } .rl-acts { display:grid; grid-template-columns:repeat(2, auto); gap:.3rem; justify-content:end; }
   .rl-acts .btn { white-space:nowrap; }
+  .rl-pcode { display:flex; gap:.8rem; align-items:center; justify-content:space-between; padding:.7rem .8rem; border:1px solid var(--line); border-radius:10px; background:var(--soft); }
+  .rl-pcode .btn { flex:0 0 auto; }
+  .rl-codes td { padding:.35rem .45rem; } .rl-csheets { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:.5rem; }
+  .rl-csheets div { border:1px solid var(--line); border-radius:10px; padding:.5rem .7rem; } .rl-csheets span { display:block; font-size:.8rem; color:var(--mute); }
   .rl-people td:nth-child(3) { min-width:7.5rem; } .rl-tabs .rl-pill { margin:.1rem 0; }
   .rl-roles td.rl-act { width:1%; } .rl-acts3 { grid-template-columns:repeat(3, auto); }   /* a role's five buttons in two short rows */
   .rl-roles td .rl-name b, .rl-roles td:nth-child(2) { min-width:9rem; }
@@ -160,6 +164,9 @@
   <div class="modal-body">
     <div id="rl_perr" class="alert alert-danger py-2 small" hidden></div>
     <div class="small mute mb-3" id="rl_pwho"></div>
+    <div class="rl-pcode"><div><b>Sign-up code</b><div class="small mute">The easy way: they choose their own username and password with it on the sign-in card. Works once, for 60 days.</div></div>
+      <button type="button" class="btn btn-dark btn-sm" id="rl_pcode" onclick="RLS.codeOne()">Make A Sign-Up Code</button></div>
+    <div class="small fw-semibold mt-3 mb-2">Or set a password yourself</div>
     <div><label class="small fw-semibold">Username</label><input id="rl_puser" class="form-control" maxlength="40" autocapitalize="none" spellcheck="false">
       <div class="small mute mt-1">Letters, numbers, dots, dashes and underscores. This is what they type to sign in.</div></div>
     <div class="mt-3"><label class="small fw-semibold">New password</label><input id="rl_ppass" class="form-control" maxlength="200">
@@ -295,7 +302,7 @@
     var students = users.filter(isStu), alumni = users.filter(isAlum), staff = users.filter(function (u) { return !isStu(u) && !isAlum(u); });
     var uh = '<div class="rl-card"><div class="d-flex flex-wrap gap-2 align-items-center mb-2"><div><b>People</b> <span class="small mute">' + staff.length + ' staff &middot; ' + students.length + ' students &middot; ' + alumni.length + ' alumni</span></div>' +
       '<button class="btn btn-sm btn-outline-dark ms-auto" onclick="RLS.importStudents()" title="Makes an account for any student on a roster who has none, and puts right any account that has drifted from its roster line. Safe to run again.">Check Student Accounts</button>' +
-      (students.length ? '<button class="btn btn-sm btn-outline-dark" onclick="RLS.studentPw()">Student Passwords</button>' : '') +
+      '<button class="btn btn-sm btn-outline-dark" onclick="RLS.codes()" title="Codes people use on the sign-in card to choose their own username and password">Sign-Up Codes</button>' +
       '<button class="btn btn-sm btn-outline-dark" onclick="YE.open()" title="The checklist for the end of the academic year, and the one button that moves every roster and the portal into the next year.">Close The Academic Year</button>' +
       '<button class="btn btn-sm btn-outline-dark" onclick="ALU.add()" title="Adds a graduate to his campus\'s alumni list and makes his account.">+ New Alumni</button>' +
       (D.canHierarchy ? '<button class="btn btn-sm btn-outline-dark" onclick="RLS.seed(true)">Add Test People</button>' : '') +
@@ -400,8 +407,9 @@
     if (!c) return '<span class="mute">-</span>';
     if (c.locked) return '<span class="rl-pill" style="background:color-mix(in srgb,var(--bad) 20%,transparent);color:var(--bad)">locked</span> ' +
       '<button class="btn btn-sm btn-outline-dark" data-e="' + e2(email) + '" onclick="RLS.unlock(this.dataset.e)">Unlock</button>';
-    if (!c.hasPassword) return '<span class="text-danger small">no password yet</span>';
-    return '<b>' + e2(c.username || '(no username)') + '</b>' + (c.mustChange ? ' <span class="rl-pill">must change</span>' : '');
+    var wait = c.code && !c.code.expired ? ' <span class="rl-pill edit" title="A sign-up code is waiting to be used, until ' + e2(String(c.code.expires).slice(0, 10)) + '">code waiting</span>' : c.code ? ' <span class="rl-pill" title="Their sign-up code ran out">code ran out</span>' : '';
+    if (!c.hasPassword) return '<span class="text-danger small">not signed up yet</span>' + wait;
+    return '<b>' + e2(c.username || '(no username)') + '</b>' + (c.mustChange ? ' <span class="rl-pill">must change</span>' : '') + wait;
   }
   function loadCreds(after) {
     GS().withFailureHandler(function () { if (after) after(); })
@@ -555,6 +563,91 @@
     w.document.close(); w.focus(); w.print();
   }
   function closePw() { if (!confirm('Close the list? It cannot be shown again.')) return; S.pwList = null; close('s'); }
+  /* ---- SIGN-UP CODES: choose a campus and a group, tick the people, make their codes, download the sheets ---- */
+  var GROUPS = [['students', 'Students'], ['staff', 'Staff'], ['parents', 'Parents'], ['alumni', 'Alumni'], ['', 'Everyone']];
+  var C = { campus: '', group: 'students', fresh: true, rows: [], tick: {}, made: null };
+  function codes() {
+    C.made = null; g('st').textContent = 'Sign-Up Codes';
+    g('sbody').innerHTML = '<div class="small mute mb-3">A sign-up code lets a person choose their own username and password on the sign-in card (<b>New User? Use Your Code</b>). ' +
+      'Each code works once and runs out after 60 days. Making a code changes nothing about anyone\'s present sign-in; using it replaces their password, so a new code also helps someone who forgot theirs.</div>' +
+      '<div class="d-flex flex-wrap gap-2 align-items-end mb-2"><div><label class="small fw-semibold" for="rl_cc">Campus</label><select id="rl_cc" class="form-select form-select-sm" onchange="RLS.codesLoad()"><option value="">All campuses</option></select></div>' +
+      '<div><span class="small fw-semibold d-block">Who</span><div class="d-flex flex-wrap gap-1" id="rl_cg">' + GROUPS.map(function (x) { return '<button type="button" class="btn btn-sm ' + (C.group === x[0] ? 'btn-dark' : 'btn-outline-dark') + '" data-cg="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="form-check mb-1"><input type="checkbox" id="rl_cf" class="form-check-input"' + (C.fresh ? ' checked' : '') + ' onchange="RLS.codesLoad()"><label for="rl_cf" class="form-check-label small">Only people who have not signed in yet</label></div></div>' +
+      '<div id="rl_clist"><div class="skel"><i></i><i></i></div></div><div id="rl_sperr" class="alert alert-danger py-2 small mt-3" hidden></div>';
+    g('sfoot').innerHTML = '<span class="small mute me-auto" id="rl_csum"></span><button type="button" class="btn btn-outline-dark" onclick="RLS.close(\'s\')">Close</button>' +
+      '<button type="button" id="rl_creprint" class="btn btn-outline-dark" onclick="RLS.codesReprint()" hidden>Print Codes Not Used Yet</button><button type="button" id="rl_cgo" class="btn btn-dark" onclick="RLS.codesMake()">Make Codes</button>';
+    g('cg').onclick = function (e) { var b = e.target.closest('[data-cg]'); if (!b) return; C.group = b.dataset.cg; [].forEach.call(g('cg').children, function (x) { x.className = 'btn btn-sm ' + (x === b ? 'btn-dark' : 'btn-outline-dark'); }); codesLoad(); };
+    modal('s').show(); codesLoad(true);
+  }
+  function codesLoad(first) {
+    C.campus = first ? C.campus : g('cc').value; C.fresh = g('cf').checked; g('sperr').hidden = true;
+    api('codesList', { campus: C.campus, group: C.group }).then(function (d) {
+      var sel = g('cc'); if (sel.options.length === 1) { d.campuses.forEach(function (k) { var o = document.createElement('option'); o.textContent = k; sel.appendChild(o); }); sel.value = C.campus; }
+      C.rows = d.rows.filter(function (r) { return !C.fresh || !r.signedIn; }); C.tick = {}; C.rows.forEach(function (r) { C.tick[r.id] = !(r.code && !r.code.expired); });   // those with a code waiting are not ticked: they already have one
+      codesDraw();
+    }).catch(function (e) { g('clist').innerHTML = ''; g('sperr').textContent = e.message; g('sperr').hidden = false; });
+  }
+  var cState = function (r) { return r.signedIn ? (r.code && !r.code.expired ? 'Signed in as ' + r.username + '; a new code is waiting' : 'Signed in as ' + r.username) : r.code ? (r.code.expired ? 'Code ran out ' + String(r.code.expires).slice(0, 10) : 'Code waiting, until ' + String(r.code.expires).slice(0, 10)) : 'No code yet'; };
+  function codesDraw() {
+    var rows = C.rows, n = rows.filter(function (r) { return C.tick[r.id]; }).length, waiting = rows.filter(function (r) { return r.code && !r.code.expired; });
+    g('clist').innerHTML = !rows.length ? '<div class="mute small py-3">Nobody here' + (C.fresh ? ' who has not signed in yet' : '') + '.</div>' :
+      '<div class="d-flex gap-2 small mb-1"><a href="#" data-ct="all">Tick all</a><a href="#" data-ct="none">Tick none</a><a href="#" data-ct="new">Tick those without a code</a></div>' +
+      '<table class="rl-t rl-codes"><tr class="rl-h"><th style="width:2rem"></th><th>Name</th><th>' + (C.group === 'students' ? 'Year' : 'Group') + '</th><th>Sign-in</th></tr>' +
+      rows.map(function (r) { return '<tr><td><input type="checkbox" class="form-check-input" data-ci="' + r.id + '"' + (C.tick[r.id] ? ' checked' : '') + ' aria-label="' + e2(r.name) + '"></td><td><b>' + e2(r.name) + '</b><div class="rl-mail">' + e2(r.campus) + '</div></td>' +
+        '<td class="small">' + e2(r.group === 'students' ? yr(r.grade || '') : r.role || r.groupName) + '</td><td class="small' + (r.code && !r.code.expired ? ' text-success' : r.signedIn ? '' : ' mute') + '">' + e2(cState(r)) + '</td></tr>'; }).join('') + '</table>';
+    g('csum').textContent = n + ' ticked';
+    g('cgo').textContent = n ? 'Make ' + n + (n === 1 ? ' Code' : ' Codes') : 'Make Codes'; g('cgo').disabled = !n;
+    g('creprint').hidden = !waiting.length; g('creprint').textContent = 'Print ' + waiting.length + ' Code' + (waiting.length === 1 ? '' : 's') + ' Not Used Yet';
+    g('clist').onchange = function (e) { var t = e.target; if (t.dataset.ci) { C.tick[t.dataset.ci] = t.checked; codesDraw(); } };
+    g('clist').onclick = function (e) { var a = e.target.closest('[data-ct]'); if (!a) return; e.preventDefault(); C.rows.forEach(function (r) { C.tick[r.id] = a.dataset.ct === 'all' ? true : a.dataset.ct === 'none' ? false : !(r.code && !r.code.expired); }); codesDraw(); };
+  }
+  function codesMake() {
+    var ids = C.rows.filter(function (r) { return C.tick[r.id]; }).map(function (r) { return r.id; }); if (!ids.length) return;
+    var replacing = C.rows.filter(function (r) { return C.tick[r.id] && r.code && !r.code.expired; }).length;
+    if (replacing && !confirm(replacing + (replacing === 1 ? ' person already has a code waiting. It' : ' people already have a code waiting. Those') + ' will stop working and new ones are made. Go on?')) return;
+    var btn = g('cgo'), made = [], at = 0, expires = '';
+    btn.disabled = true; g('sperr').hidden = true;
+    var step = function () {
+      if (at >= ids.length) return codesDone(made, expires);
+      var part = ids.slice(at, at + 100); btn.textContent = 'Making ' + (at + 1) + ' to ' + (at + part.length) + ' of ' + ids.length + '...';
+      api('codesMake', part).then(function (r) { made = made.concat(r.made); expires = r.expires; at += part.length; step(); })
+        .catch(function (e) { if (made.length) codesDone(made, expires, ' It stopped after ' + made.length + ': ' + e.message); else { btn.disabled = false; codesDraw(); g('sperr').textContent = e.message; g('sperr').hidden = false; } });
+    };
+    step();
+  }
+  function codesReprint() {
+    var ids = C.rows.filter(function (r) { return r.code && !r.code.expired; }).map(function (r) { return r.id; });
+    g('creprint').disabled = true;
+    api('codesPrint', ids).then(function (r) { g('creprint').disabled = false; codesDone(r.codes, '', '', true); }).catch(function (e) { g('creprint').disabled = false; g('sperr').textContent = e.message; g('sperr').hidden = false; });
+  }
+  /* The codes, ready to download. They can be printed again later from here, until each is used or runs out. */
+  function codesDone(list, expires, extra, again) {
+    C.made = { codes: list, expires: expires };
+    var gs = window.CODESHEET ? CODESHEET.groups(list) : [];
+    g('sbody').innerHTML = '<div class="mb-3"><b>' + list.length + (again ? ' code' + (list.length === 1 ? '' : 's') + ' not used yet.' : ' sign-up code' + (list.length === 1 ? '' : 's') + ' made.') + '</b> ' +
+      '<span class="small mute">Download them now. ' + (again ? '' : 'Any code not used yet can be printed again later from Sign-Up Codes. ') + e2(extra || '') + '</span></div>' +
+      '<div class="rl-csheets">' + gs.map(function (x) { return '<div><b>' + e2(x.campus + ', ' + (x.group === 'students' ? (x.grade ? yr(x.grade) + ' Students' : 'Students') : x.groupName)) + '</b><span>' + x.rows.length + (x.rows.length === 1 ? ' person' : ' people') + '</span></div>'; }).join('') + '</div>' +
+      '<div class="small mute mt-3"><b>The list</b> has every code of a group on one page, for the Principal. <b>The slips</b> have one person on each, ten to a page, to cut out and hand to each person.</div>';
+    g('sfoot').innerHTML = '<button type="button" class="btn btn-outline-dark me-auto" onclick="RLS.codes()">Back</button><button type="button" class="btn btn-outline-dark" onclick="RLS.codesPdf(\'slips\', this)">Download Slips (PDF)</button><button type="button" class="btn btn-dark" onclick="RLS.codesPdf(\'list\', this)">Download List (PDF)</button>';
+    loadCreds(function () { draw(); });
+  }
+  function codesPdf(kind, btn) {
+    if (!C.made || !window.CODESHEET) return;
+    var was = btn.textContent; btn.disabled = true; btn.textContent = 'Making the PDF...';
+    var stamp = new Date().toISOString().slice(0, 10), file = 'Sign-up codes, ' + (kind === 'slips' ? 'slips' : 'list') + ', ' + stamp + '.pdf';
+    CODESHEET[kind](C.made.codes, { expires: C.made.expires, file: file }).then(function () { btn.disabled = false; btn.textContent = was; window.toast('The PDF was saved'); })
+      .catch(function (e) { btn.disabled = false; btn.textContent = was; window.toast(e.message, true); });
+  }
+  /* One person's code, from their Password window. */
+  function codeOne() {
+    if (!S.pwUser) return; var u = S.pwUser, c = cred(u.email) || {};
+    if (c.code && !c.code.expired && !confirm('A code is already waiting for ' + (u.name || u.email) + '. Make a new one? The old one stops working.')) return;
+    g('pcode').disabled = true;
+    api('codesMake', [c.id]).then(function (r) {
+      g('pcode').disabled = false; close('p'); modal('s').show();
+      g('st').textContent = 'Sign-Up Code'; codesDone(r.made, r.expires);
+    }).catch(function (e) { g('pcode').disabled = false; err('p', e.message); });
+  }
   function newUser() { openUser(null); }
   function editUser(email) { openUser((S.D.users || []).filter(function (u) { return u.email === email; })[0] || null); }
   function openUser(u) {
@@ -785,7 +878,7 @@
     password: password, savePw: savePw, clearPw: clearPw, unlock: unlock, feats: feats, setAllF: setAllF, saveFeats: saveFeats, newUser: newUser, editUser: editUser, saveUser: saveUser, delUser: delUser,
     overToggle: overToggle, preview: preview, previewUser: previewUser, peek: peek, peekRole: peekRole, peekClose: peekClose, showWork: showWork, showSees: showSees,
     pvType: pvType, pvKey: pvKey, pvBlur: pvBlur, pvPick: pvPick, seed: seed,
-    filterPeople: filterPeople, importStudents: importStudents, studentPw: studentPw, studentPwGo: studentPwGo, copyPw: copyPw, printPw: printPw, closePw: closePw };
+    filterPeople: filterPeople, importStudents: importStudents, codes: codes, codesLoad: codesLoad, codesMake: codesMake, codesReprint: codesReprint, codesPdf: codesPdf, codeOne: codeOne, studentPw: studentPw, studentPwGo: studentPwGo, copyPw: copyPw, printPw: printPw, closePw: closePw };
 })();
 </script>
 
@@ -1111,7 +1204,7 @@
   function showRuns(done) {
     el('ye_final').innerHTML = '<h4 style="margin:0 0 .4rem;font-size:1.05rem">' + (done ? 'The year is closed' : 'Closing the year. Keep this page open.') + '</h4>' + runs.map(function (r) {
       return '<div class="ye-run ' + (r.s === 'err' ? 'err' : '') + '"><b><i class="ye-dot ' + (r.s === 'ok' ? '' : r.s === 'err' ? 'bad' : r.s === 'on' ? 'warn' : 'idle') + '" style="display:inline-block;margin-right:.45rem"></i>' + h(r.t) + '</b><span>' + h(r.m || (r.s === 'on' ? 'Working...' : r.s ? '' : 'Waiting')) + '</span></div>'; }).join('') +
-      (done ? '<div class="mt-3"><b>Next</b><ol class="mb-2 mt-1"><li>Set the semester dates for ' + h(D.next) + ' in the Gradebook set-up.</li><li>Check each year\'s teachers and subjects on the teaching grid.</li><li>Students now in Dora Tul Hadith need a black ID card: open the Rosters page and press ID Cards.</li><li>Give new students their passwords with Student Passwords.</li></ol><button type="button" class="btn btn-dark" onclick="YE.finish()">Done</button></div>' : '');
+      (done ? '<div class="mt-3"><b>Next</b><ol class="mb-2 mt-1"><li>Set the semester dates for ' + h(D.next) + ' in the Gradebook set-up.</li><li>Check each year\'s teachers and subjects on the teaching grid.</li><li>Students now in Dora Tul Hadith need a black ID card: open the Rosters page and press ID Cards.</li><li>Give new students their sign-up codes with Sign-Up Codes.</li></ol><button type="button" class="btn btn-dark" onclick="YE.finish()">Done</button></div>' : '');
   }
   function go(i, q) {
     if (i >= runs.length) { busy = false; showRuns(true); say('The ' + D.year + ' year is closed. The portal is now in ' + D.next + '.'); return; }

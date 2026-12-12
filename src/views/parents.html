@@ -15,6 +15,7 @@
   .pp-flag { font-size:.74rem; font-weight:700; border-radius:99px; padding:.12rem .55rem; background:var(--soft); color:var(--mute); white-space:nowrap; }
   .pp-flag.ok { background:#dff3e8; color:#116246; } .pp-flag.wait { background:#fff1c9; color:#6b4a05; }
   .pp-btns { display:flex; flex-wrap:wrap; gap:.3rem; } .pp-btns .btn { padding:.18rem .6rem; font-size:.78rem; }
+  .pp-code { font:700 1.2rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; letter-spacing:.1em; padding:.3rem .7rem; border-radius:8px; background:var(--soft); }
   .pp-form { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; background:var(--soft); border-radius:10px; padding:.55rem .6rem; margin-top:.3rem; }
   .pp-form input { flex:1 1 170px; min-width:0; } .pp-form small { flex:1 1 100%; color:var(--mute); font-size:.78rem; }
   .pp-none { color:var(--mute); font-size:.86rem; padding:.2rem 0; display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
@@ -67,7 +68,7 @@
   /* ---------------------------------------------------------------- staff: the accounts */
   function flag(g) {
     if (!g.active) return '<span class="pp-flag">Closed</span>';
-    if (!g.password) return '<span class="pp-flag wait">No password yet</span>';
+    if (!g.password) return '<span class="pp-flag wait">' + (g.code ? 'Code waiting' : 'Not signed up yet') + '</span>';
     if (g.mustChange) return '<span class="pp-flag wait">Has not signed in yet</span>';
     return '<span class="pp-flag ok">In use</span>';
   }
@@ -77,6 +78,9 @@
     if (kind === 'pw') return '<div class="pp-form"><input class="form-control form-control-sm" id="pp_pw" value="' + h(F.pw || '') + '" aria-label="Password for ' + h(g.name) + '" autocomplete="off" spellcheck="false">' +
       '<button class="btn btn-dark btn-sm" data-pp="pw-save" data-u="' + g.id + '">Save Password</button><button class="btn btn-outline-dark btn-sm" data-pp="shut">Cancel</button>' +
       '<small>Give this password to the parent with the username <b>' + h(g.username) + '</b>. They choose their own the first time they sign in. It cannot be read back after you save.</small></div>';
+    if (kind === 'code') return '<div class="pp-form"><div class="pp-code">' + h(F.code ? F.code.made[0].code : '') + '</div>' +
+      '<button class="btn btn-dark btn-sm" data-pp="code-pdf">Download Slip (PDF)</button><button class="btn btn-outline-dark btn-sm" data-pp="shut">Done</button>' +
+      '<small>Give this code to ' + h(g.name) + '. On the sign-in card they click <b>New User? Use Your Code</b> and choose their own username and password. It works once, until ' + h(String(F.code ? F.code.expires : '').slice(0, 10)) + '. It can be printed again from Roles &amp; Users while it is not used.</small></div>';
     if (kind === 'msg') return '<div class="pp-form"><input class="form-control form-control-sm" id="pp_mt" maxlength="120" placeholder="What it is about" aria-label="What the message is about">' +
       '<textarea class="form-control form-control-sm" id="pp_mb" maxlength="2000" placeholder="Your message to ' + h(g.name) + ' about ' + h(st.name) + '" aria-label="Message"></textarea>' +
       '<button class="btn btn-dark btn-sm" data-pp="msg-save" data-s="' + st.id + '" data-u="' + g.id + '">Send Message</button><button class="btn btn-outline-dark btn-sm" data-pp="shut">Cancel</button>' +
@@ -92,11 +96,12 @@
     if (!gs.length) out += '<div class="pp-none">No parent account.' + (D.canEdit ? ' <button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="add" data-s="' + st.id + '">Add Account</button>' : '') + '</div>' + form('add', st, null);
     gs.forEach(function (g) {
       out += '<div class="pp-acc"><div class="pp-who"><b>' + h(g.name) + '</b><span>' + h(g.email) + ', username ' + h(g.username) + '</span></div>' + flag(g) +
-        (D.canEdit ? '<div class="pp-btns"><button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="pw" data-s="' + st.id + '" data-u="' + g.id + '">' + (g.password ? 'New Password' : 'Set Password') + '</button>' +
+        (D.canEdit ? '<div class="pp-btns">' + (g.active ? '<button class="btn btn-dark btn-sm" data-pp="code" data-s="' + st.id + '" data-u="' + g.id + '" title="A code the parent uses to choose their own username and password">Sign-Up Code</button>' : '') +
+          '<button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="pw" data-s="' + st.id + '" data-u="' + g.id + '">' + (g.password ? 'New Password' : 'Set Password') + '</button>' +
           (g.active ? '<button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="msg" data-s="' + st.id + '" data-u="' + g.id + '">Message</button>' : '') +
           '<button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="edit" data-s="' + st.id + '" data-u="' + g.id + '">Edit</button>' +
           '<button class="btn btn-outline-dark btn-sm" data-pp="remove" data-s="' + st.id + '" data-u="' + g.id + '">Remove</button></div>' : '') +
-        form('pw', st, g) + form('edit', st, g) + form('msg', st, g) + '</div>';
+        form('code', st, g) + form('pw', st, g) + form('edit', st, g) + form('msg', st, g) + '</div>';
     });
     if (gs.length && gs.length < D.max && D.canEdit) out += '<div class="pp-none"><button class="btn btn-outline-dark btn-sm" data-pp="open" data-k="second" data-s="' + st.id + '">Add A Second Account</button></div>' + form('second', st, null);
     return out + '</div></div>';
@@ -128,7 +133,19 @@
     if (k === 'add-save' || k === 'edit-save') {
       var name = document.getElementById('pp_name').value.trim(), mail = document.getElementById('pp_mail').value.trim(); b.disabled = true;
       var p = k === 'edit-save' ? api('ppGuardianEdit', { userId: uid, name: name, email: mail }) : api('ppGuardianSave', { studentId: sid, name: name, email: mail, second: b.getAttribute('data-second') === '1' });
-      return p.then(function (r) { F.open = ''; say(k === 'edit-save' ? 'Saved' : r.made ? 'Account made. Set a password for it next.' : 'Added to ' + r.name + '\'s account'); return load(); }, function (er) { b.disabled = false; say(er.message, true); });
+      return p.then(function (r) { F.open = ''; say(k === 'edit-save' ? 'Saved' : r.made ? 'Account made. Make its sign-up code next.' : 'Added to ' + r.name + '\'s account'); return load(); }, function (er) { b.disabled = false; say(er.message, true); });
+    }
+    if (k === 'code') {
+      b.disabled = true;
+      return api('ppCode', uid).then(function (r) {
+        F.code = r; F.open = 'code:' + sid + ':' + uid;
+        (D.campuses || []).forEach(function (k) { (k.students || []).forEach(function (x) { (x.guardians || []).forEach(function (gg) { if (String(gg.id) === String(uid)) gg.code = r.expires; }); }); });   // every child of that parent
+        drawStaff();
+      }, function (er) { b.disabled = false; say(er.message, true); });
+    }
+    if (k === 'code-pdf') {
+      if (!F.code || !window.CODESHEET) return; b.disabled = true;
+      return CODESHEET.slips(F.code.made, { expires: F.code.expires, file: 'Sign-up code, ' + F.code.made[0].name + '.pdf' }).then(function () { b.disabled = false; say('The PDF was saved'); }, function (er) { b.disabled = false; say(er.message, true); });
     }
     if (k === 'pw-save') {
       var st = find(F.open.split(':')[1]), g = st && st.guardians.filter(function (x) { return String(x.id) === String(uid); })[0], pw = document.getElementById('pp_pw').value;

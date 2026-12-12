@@ -16,6 +16,13 @@
  *                       with every call, so the portal's own background calls never keep an unattended screen signed in.
  *
  * FIVE WRONG TRIES lock an account for 15 minutes. Thirty wrong tries from one address lock that address for 10.
+ *
+ * SIGN-UP CODES (mod/codes.mjs makes them)
+ *   A person who has never signed in is given a code instead of a password. On the sign-in card, New User: they type the
+ *   code, then choose their own username and password, which signs them in. A code
+ *   works once, for 60 days, and using it replaces any old password, so a fresh code also serves as "I forgot everything".
+ *   The table keeps the code sealed one way (lookup, to find it) and locked with PORTAL_SECRET (sealed, so an unused code
+ *   can be printed again). Wrong codes count against the address like wrong passwords.
  */
 import { fail, hmac, sha256, randomHex, sameText, clean, lower, nowIso } from './util.mjs';
 import { seedRoles, bumpRoles } from './roles.mjs';
@@ -165,6 +172,77 @@ export async function login(c, username, clientHash) {
   return { ok: true, name: u.name, username: u.username, mustChange: !!u.must_change };
 }
 export const ESCALATE = 'Ask your Principal. They will escalate it and get it taken care of.';
+
+/* ------------------------------------------------------------------ sign-up codes */
+export const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LEN = 12, CODE_DAYS = 60;   // no 0/O, 1/I/L: nothing to mistake
+/** What a person typed, as the code: capitals, no spaces or dashes. */
+export const normCode = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 40);
+export const showCode = (v) => normCode(v).replace(/(.{4})(?=.)/g, '$1-');
+export const codeLookup = (env, code) => hmac(secretOf(env), 'signup:' + normCode(code));
+const USERNAME_RULE = 'A username is 3 to 40 letters, numbers, dots, dashes or underscores, starting with a letter or number.';
+/** A username someone wants: the rules, and nobody else has it as a username or an email. */
+export async function freeName(c, want, selfId) {
+  const u = lower(want);
+  if (!USER_RE.test(u)) fail(USERNAME_RULE);
+  if (await c.db.one('SELECT id FROM users WHERE (username = ?1 OR email = ?1) AND id <> ?2', u, Number(selfId) || 0)) fail('That username is already taken. Try another, for example with your middle name or a number.');
+  return u;
+}
+/** The person a code belongs to, or a refusal. A wrong code counts against the address. */
+async function codeOwner(c, code) {
+  const ipKey = 'signup:' + c.ip, norm = normCode(code), bad = 'That code is not right. Check it against the paper you were given.';
+  if (await throttled(c, ipKey)) fail('Too many wrong codes from this connection. Wait ten minutes and try again.', 429);
+  if (norm.length !== CODE_LEN) { await strike(c, ipKey, IP_FAILS, 600000, IP_LOCK_MIN * 60000); fail(norm.length < CODE_LEN ? 'A code has ' + CODE_LEN + ' letters and numbers. Check that none is missing.' : bad, 400); }
+  const r = await c.db.one(`SELECT sc.user_id, sc.expires, u.name, u.username, u.active, u.is_owner, u.campus, u.grade, (cr.user_id IS NOT NULL) AS had
+    FROM signup_codes sc JOIN users u ON u.id = sc.user_id LEFT JOIN creds cr ON cr.user_id = u.id WHERE sc.lookup = ?1`, await codeLookup(c.env, norm));
+  if (!r) { await strike(c, ipKey, IP_FAILS, 600000, IP_LOCK_MIN * 60000); await authLog(c, 'code', 'FAILED', 'unknown sign-up code'); fail(bad, 401); }
+  if (r.expires <= c.now) fail('That code has run out. ' + ESCALATE.replace('escalate it and get it taken care of', 'give you a new one'), 410);
+  if (!r.active || r.is_owner) fail('This account has been switched off. ' + ESCALATE, 403);
+  return r;
+}
+/** Step one of New User: whose code this is. Nothing is changed. */
+export async function codeCheck(c, code) {
+  const r = await codeOwner(c, code);
+  return { ok: true, name: r.name, first: String(r.name || '').split(' ')[0], campus: r.campus, grade: r.grade, username: r.username, had: !!r.had };
+}
+/** Step two: the person's own username and password (hashed in the browser). The code is used up and they are signed in. */
+export async function codeClaim(c, o) {
+  o = o || {};
+  if (!SALT_RE.test(String(o.clientSalt || '')) || !HASH_RE.test(String(o.clientHash || ''))) fail('The password did not arrive properly. Reload the page and try again.');
+  const r = await codeOwner(c, o.code), uname = await freeName(c, o.username, r.user_id), at = nowIso(c.now), salt = randomHex(16);
+  const was = r.username;
+  await c.db.batch([
+    c.db.st('UPDATE users SET username = ?1, last_seen = ?2 WHERE id = ?3', [uname, at, r.user_id]),
+    c.db.st(`INSERT INTO creds (user_id, client_salt, salt, hash, must_change, failed, locked_until, updated_at) VALUES (?1, ?2, ?3, ?4, 0, 0, 0, ?5)
+      ON CONFLICT(user_id) DO UPDATE SET client_salt = excluded.client_salt, salt = excluded.salt, hash = excluded.hash, must_change = 0, failed = 0, locked_until = 0, updated_at = excluded.updated_at`,
+      [r.user_id, o.clientSalt, salt, await seal(c.env, salt, o.clientHash), at]),
+    c.db.st('DELETE FROM signup_codes WHERE user_id = ?1', [r.user_id]),
+    c.db.st('DELETE FROM sessions WHERE user_id = ?1', [r.user_id])       // an old password's sessions end with it
+  ]);
+  await authLog(c, uname, 'SIGNED UP', r.had ? 'with a code (replaced the old password)' : 'with a code' + (was !== uname ? ', username ' + was + ' chosen as ' + uname : ''));
+  await issue(c, r.user_id);
+  return { ok: true, name: r.name, username: uname, mustChange: false };
+}
+
+/** The signed-in person chooses a new username. Their current password confirms it. Only one place keeps a username, so
+ *  every page shows the new one at once; their password and sessions are not touched. */
+export async function changeUsername(c, o) {
+  o = o || {};
+  if (!c.user) fail('Sign in first.', 401);
+  if (!HASH_RE.test(String(o.currentHash || ''))) fail('The password did not arrive properly. Reload the page and try again.');
+  const cr = await c.db.one('SELECT salt, hash FROM creds WHERE user_id = ?1', c.user.id);
+  if (!cr) fail('This account has no password yet. ' + ESCALATE);
+  if (await throttled(c, 'pw:' + c.user.id)) fail('Too many wrong tries. Wait ' + LOCK_MIN + ' minutes.', 429);
+  if (!sameText(await seal(c.env, cr.salt, o.currentHash), cr.hash)) {
+    const locked = await strike(c, 'pw:' + c.user.id, MAX_FAILS, 900000, LOCK_MIN * 60000);
+    await authLog(c, c.user.username, 'FAILED', 'wrong password on username change');
+    fail(locked ? 'Too many wrong tries. Wait ' + LOCK_MIN + ' minutes.' : 'The password is not right.', 401);
+  }
+  const uname = await freeName(c, o.username, c.user.id);
+  if (uname === lower(c.user.username)) fail('That is already your username.');
+  await c.db.run('UPDATE users SET username = ?1 WHERE id = ?2', uname, c.user.id);
+  await authLog(c, uname, 'USERNAME CHANGED', 'from ' + c.user.username);
+  return { ok: true, username: uname };
+}
 
 export async function logout(c) {
   if (c.sessionHash) { await c.db.run('DELETE FROM sessions WHERE id_hash = ?1', c.sessionHash); if (c.user) await authLog(c, c.user.username, 'SIGNED OUT', ''); }

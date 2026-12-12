@@ -112,7 +112,8 @@ function ownPage(req) {
 async function body(req) { try { const t = await req.text(); if (t.length > 2000000) fail('That is too much to send at once.', 413); return t ? JSON.parse(t) : {}; } catch (e) { if (e instanceof UserError) throw e; fail('The request could not be read.', 400); } }
 
 const OPEN = { state: (c) => auth.state(c), setup: (c, a) => auth.setup(c, a[0]), warm: (c, a) => auth.warm(c, a[0]), login: (c, a) => auth.login(c, a[0], a[1]),
-  logout: (c) => auth.logout(c), changePassword: (c, a) => auth.changePassword(c, a[0]) };
+  logout: (c) => auth.logout(c), changePassword: (c, a) => auth.changePassword(c, a[0]), changeUsername: (c, a) => auth.changeUsername(c, a[0]),
+  codeCheck: (c, a) => auth.codeCheck(c, a[0]), codeClaim: (c, a) => auth.codeClaim(c, a[0]) };
 
 /** FILES. A file is too large for one question-and-answer, so it travels in parts through a door of its own:
  *    GET  /api/file/<name>/<id>?n=<part>   one part comes down

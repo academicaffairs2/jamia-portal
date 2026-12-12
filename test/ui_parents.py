@@ -24,7 +24,7 @@ async def main():
         row = '#pg20 .pp-st:has(> b:text-is("Ali Khan"))'
         await pg.click(row + ' button:has-text("Add Account")'); await pg.fill('#pp_name', 'Mr Khan'); await pg.fill('#pp_mail', 'khan.family@example.test'); await pg.keyboard.press('Enter')
         await wait(pg, "/Account made/.test(document.getElementById('toast').textContent)"); await pg.wait_for_selector(row + ' .pp-acc')
-        t = await pg.inner_text(row); ok('the account is listed with its username, waiting for a password', 'Mr Khan' in t and 'username khan.family' in t and 'No password yet' in t and 'Add A Second Account' in t, t)
+        t = await pg.inner_text(row); ok('the account is listed with its username, waiting for a password', 'Mr Khan' in t and 'username khan.family' in t and 'Not signed up yet' in t and 'Add A Second Account' in t, t)
         await pg.click(row + ' button:has-text("Set Password")'); await pg.wait_for_selector('#pp_pw')
         made = await pg.input_value('#pp_pw'); ok('a password is suggested, ready to hand over', len(made) >= 10, made)
         await pg.fill('#pp_pw', 'Parent-Pass-1'); await pg.click('#pg20 button:has-text("Save Password")'); await wait(pg, "/cannot be read back/.test(document.getElementById('toast').textContent)")

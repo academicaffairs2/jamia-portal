@@ -49,9 +49,10 @@ register({
   } },
   /** Who has a password, who must change it, who is locked out. */
   getCredentialSummary: { rule: ['Roles & Users', 'view'], run: async (c) => {
-    const creds = {}; (await c.db.all('SELECT user_id, must_change, locked_until, updated_at FROM creds')).forEach((r) => { creds[r.user_id] = r; });
-    return { loginsOn: true, googleOn: false, domain: '', rows: (await allUsers(c)).map((u) => { const cr = creds[u.id]; return { email: u.email, name: u.name, active: u.active, username: u.username, hasPassword: !!cr, mustChange: !!(cr && cr.must_change),
-      locked: cr && cr.locked_until > c.now ? 'until ' + nowIso(cr.locked_until) : '' }; }) };
+    const creds = {}, codes = {}; (await c.db.all('SELECT user_id, must_change, locked_until, updated_at FROM creds')).forEach((r) => { creds[r.user_id] = r; });
+    (await c.db.all('SELECT user_id, made_at, expires FROM signup_codes')).forEach((r) => { codes[r.user_id] = r; });   // a sign-up code waiting to be used
+    return { loginsOn: true, googleOn: false, domain: '', rows: (await allUsers(c)).map((u) => { const cr = creds[u.id], k = codes[u.id]; return { id: u.id, email: u.email, name: u.name, active: u.active, username: u.username, hasPassword: !!cr, mustChange: !!(cr && cr.must_change),
+      locked: cr && cr.locked_until > c.now ? 'until ' + nowIso(cr.locked_until) : '', code: k ? { made: k.made_at, expires: nowIso(k.expires), expired: k.expires <= c.now } : null }; }) };
   } }
 });
 

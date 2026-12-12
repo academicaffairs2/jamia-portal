@@ -287,7 +287,7 @@ window.tm = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }
      GS().withSuccessHandler(f).withFailureHandler(g).name(a, b)  -> the same call in the older style the pages were first written in.
      Either way: the button that was pressed shows a wheel until the answer comes, a thin bar runs along the top, and at
      most six calls travel at once. Work started by the portal itself (inBackground) waits for anything the person clicked. */
-  const OPEN_CALLS = { state: 1, setup: 1, warm: 1, login: 1, logout: 1, changePassword: 1 };
+  const OPEN_CALLS = { state: 1, setup: 1, warm: 1, login: 1, logout: 1, changePassword: 1, changeUsername: 1, codeCheck: 1, codeClaim: 1 };
   const Q = { max: 6, active: 0, wait: [], bg: [], bgActive: 0 };
   function qPump() {
     while (Q.wait.length && Q.active < Q.max) { Q.active++; Q.wait.shift()(); }

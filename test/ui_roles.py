@@ -17,7 +17,7 @@ async def main():
         await pg.click('button:has-text("+ New Person")'); await pg.wait_for_selector('#rl_u.show')
         await pg.fill('#rl_uemail', 'amina@example.test'); await pg.fill('#rl_uname', 'Amina Shah')
         await pg.locator('#rl_uroles label:has-text("Teacher (Jamia tul Madinah Houston)") input').check(); await pg.click('#rl_ugo')
-        await wait(pg, "/Amina Shah/.test(document.getElementById('rl_utable').textContent)"); ok('a person is added', 'no password yet' in await pg.locator('#rl_utable tr:has-text("Amina Shah")').inner_text())
+        await wait(pg, "/Amina Shah/.test(document.getElementById('rl_utable').textContent)"); ok('a person is added', 'not signed up yet' in await pg.locator('#rl_utable tr:has-text("Amina Shah")').inner_text())
         await pg.locator('#rl_utable tr:has-text("Amina Shah") button:has-text("Password")').click(); await pg.wait_for_selector('#rl_p.show')
         ok('the username is offered', await pg.input_value('#rl_puser') == 'amina')
         await pg.fill('#rl_ppass', '12345678'); await pg.click('#rl_pgo'); await wait(pg, "!document.getElementById('rl_perr').hidden")
@@ -26,7 +26,7 @@ async def main():
         ok('a password can be made for them', len(made) == 14 and made.count('-') == 2, made)
         await pg.fill('#rl_ppass', 'Teacher-Pass-1'); await pg.uncheck('#rl_pmust'); await pg.click('#rl_pgo')
         await wait(pg, "/amina/.test((document.querySelector('#rl_utable tr:nth-child(2)')||{}).textContent||'') || /Saved/.test((document.getElementById('toast')||{}).textContent||'')")
-        await wait(pg, "!/no password yet/.test(Array.from(document.querySelectorAll('#rl_utable tr')).filter(r=>/Amina Shah/.test(r.textContent))[0].textContent)")
+        await wait(pg, "!/not signed up yet/.test(Array.from(document.querySelectorAll('#rl_utable tr')).filter(r=>/Amina Shah/.test(r.textContent))[0].textContent)")
         ok('the password is set and the sign-in column shows the username', 'amina' in await pg.locator('#rl_utable tr:has-text("Amina Shah")').inner_text())
         # tab access for a role
         await pg.locator('#rl_rows tr:has-text("Teacher (Jamia tul Madinah Houston)") button:has-text("Tabs")').click(); await pg.wait_for_selector('#rl_a.show')
@@ -54,19 +54,32 @@ async def main():
         await pg.select_option('#rl_ugrade', '1st Grade'); await pg.click('#rl_ugo')
         await wait(pg, "/Hasan Raza/.test(document.getElementById('rl_utable').textContent)")
         ok('the student is added with a username in place of an address', 'hasan.raza' in await pg.locator('#rl_utable tr:has-text("Hasan Raza")').inner_text() and '@' not in await pg.locator('#rl_utable tr:has-text("Hasan Raza") td').nth(1).inner_text())
-        # student passwords
-        await pg.click('button:has-text("Student Passwords")'); await pg.wait_for_selector('#rl_s.show'); await pg.select_option('#rl_spc', 'Houston'); await pg.click('#rl_spgo')
-        await wait(pg, "/temporary passwords? set/.test(document.getElementById('rl_sbody').textContent)", 30000)
-        body = await pg.inner_text('#rl_sbody'); await shot(pg, '22-student-passwords')
-        ok('first passwords are made for the campus and shown once', '2 temporary passwords set' in body and 'hasan.raza' in body, body[:200])
-        import re; m = re.search(r'hasan\.raza\s+([A-Za-z]+-\d{4})', body)
-        st = await new_page(b); await sign_in(st, 'hasan.raza', m.group(1))
-        try: await st.wait_for_selector('#lg_ch:not([hidden])', timeout=15000)
-        except Exception: print('student sign-in:', m.group(1), '|', await st.inner_text('#lg_msg'), '|', body[-300:]); raise
-        ok('the student signs in with it and is asked to choose his own, without typing the temporary one again', not await st.is_visible('#lg_curbox'))
-        await st.fill('#lg_new', 'My-Own-Pass-7'); await st.fill('#lg_new2', 'My-Own-Pass-7'); await st.click('#lg_chgo'); await portal_open(st)
-        ok('and then his portal opens', await st.evaluate("ME.name") == 'Hasan Raza')
-        await pg.click('#rl_sfoot button:has-text("Done")')
+        # sign-up codes: made in Roles & Users, used on the sign-in card
+        await pg.click('button:has-text("Sign-Up Codes")'); await pg.wait_for_selector('#rl_s.show'); await wait(pg, "!!document.querySelector('#rl_clist .rl-codes')")
+        await pg.select_option('#rl_cc', 'Houston'); await wait(pg, "/Hasan Raza/.test(document.getElementById('rl_clist').textContent) && !/Sacramento/.test(document.getElementById('rl_clist').textContent)")
+        ok('the code window lists the campus\'s students who have not signed in, all ticked', await pg.locator('#rl_clist input[data-ci]:checked').count() == 2 and 'Make 2 Codes' in await pg.inner_text('#rl_cgo'))
+        await pg.click('#rl_cgo'); await wait(pg, "/sign-up codes? made/.test(document.getElementById('rl_sbody').textContent)", 30000)
+        body = await pg.inner_text('#rl_sbody'); await shot(pg, '22-signup-codes')
+        ok('the codes are made, grouped by campus and year', '2 sign-up codes made' in body and 'Houston, 1st Year Students' in body, body[:300])
+        import os
+        for label, kind in (('Download List (PDF)', 'list'), ('Download Slips (PDF)', 'slips')):
+            async with pg.expect_download() as dl: await pg.click('#rl_sfoot button:has-text("%s")' % label)
+            f = await (await dl.value).path(); data = open(f, 'rb').read()
+            ok('the %s downloads as a PDF' % kind, data[:5] == b'%PDF-' and len(data) > 2000, len(data))
+            os.makedirs('/tmp/shots', exist_ok=True); open('/tmp/shots/codes-%s.pdf' % kind, 'wb').write(data)
+        hid = (await call(pg, 'dbQuery', "SELECT id FROM users WHERE name = 'Hasan Raza'"))['rows'][0]['id']
+        code = (await call(pg, 'codesPrint', [hid]))['codes'][0]['code']
+        await pg.click('#rl_sfoot button:has-text("Back")'); await wait(pg, "!!document.querySelector('#rl_clist .rl-codes')")
+        ok('back in the list he shows a code waiting', 'Code waiting' in await pg.locator('#rl_clist tr:has-text("Hasan Raza")').inner_text())
+        await pg.click('#rl_sfoot button:has-text("Close")')
+        st = await new_page(b); await st.goto(BASE); await st.wait_for_selector('#lg_newuser'); await st.click('#lg_newuser')
+        await st.fill('#lg_code', code.lower().replace('-', ' ')); await st.click('#lg_cdgo'); await st.wait_for_selector('#lg_cd2:not([hidden])')
+        ok('the new user is asked to choose a username, offered the one he has', 'Choose the username' in await st.inner_text('#lg_hello') and 'Hasan' not in await st.inner_text('#lg_hello') and await st.input_value('#lg_cuser') == 'hasan.raza')
+        await shot(st, '22b-new-user')
+        await st.fill('#lg_cuser', 'hasan2026'); await st.fill('#lg_cpass', 'My-Own-Pass-7'); await st.fill('#lg_cpass2', 'My-Own-Pass-7'); await st.click('#lg_cdgo'); await portal_open(st)
+        ok('and then his portal opens, signed in with the username he chose', await st.evaluate("ME.name") == 'Hasan Raza' and await st.evaluate("ME.username") == 'hasan2026')
+        await pg.evaluate("RLS.reload()"); await wait(pg, "/hasan2026/.test(document.getElementById('rl_utable').textContent)")
+        ok('Roles & Users shows the username he chose', True)
         # the teaching grid
         await pg.click('#rl_subs button:has-text("Teaching Grid")'); await pg.wait_for_selector('#rl_teach:not([hidden])'); await wait(pg, "/1st Period/.test(document.getElementById('rl_teach').textContent)")
         await shot(pg, '23-teaching')

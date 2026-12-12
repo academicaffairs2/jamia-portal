@@ -246,3 +246,9 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
 - Days & Deadlines: the three loose due-by boxes are gone; the due-time grid has an Every campus column (Settings 'Due Times' key '*|kind'), which each campus falls back to before the standard.
 - Campus Status late: the save time is on the portal's clock; it is now converted onto each campus's clock (was read as UTC).
 - Report viewer loading bars stay light in dark mode.
+
+## 12 December, evening: sign-up codes
+- signup_codes (schema 18): one code per person, lookup = HMAC(PORTAL_SECRET), sealed = AES-GCM with a key from PORTAL_SECRET (reprintable). Sealed on the Database page.
+- Open calls codeCheck / codeClaim (sign up), changeUsername; codesList / codesMake / codesPrint / codeCancel (Roles & Users edit, rank rule); ppCode (Parent Portal).
+- Sheets: src/js/codesheet.js (jsPDF): list per group, slips ten to a page. Help Center: 7 entries rewritten, 3 added (by migration for the live guide, only where unchanged).
+- Tests: api_codes (44), ui_codes (11), ui_roles rewritten for codes.

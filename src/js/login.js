@@ -14,14 +14,14 @@
   }
   function mode(m) {
     S.mode = m;
-    g('in').hidden = m !== 'in'; g('ch').hidden = m !== 'change'; g('su').hidden = m !== 'setup';
+    g('in').hidden = m !== 'in'; g('ch').hidden = m !== 'change'; g('su').hidden = m !== 'setup'; g('cd').hidden = m !== 'code'; g('un').hidden = m !== 'uname';
     var card = document.querySelector('.lg-card'); if (card) card.classList.toggle('opening', m === 'opening');
     if (card && m === 'opening' && card.style && card.style.setProperty) card.style.setProperty('--t0', '-' + (Date.now() % 386400) + 'ms');   // 386.4 s is a whole number of every loop on the card (1.15 s, 1.4 s, 2.4 s)
     var name = S.state && S.state.name ? String(S.state.name).trim().replace(/\s+/g, ' ') : '';
-    g('h').textContent = m === 'change' ? 'Change your password' : m === 'setup' ? 'Set up the portal' : m === 'opening' ? 'Welcome' + (name ? ', ' + name : '') : 'Sign in';
-    g('sub').textContent = m === 'change' ? (name ? 'Signed in as ' + name : '') : m === 'setup' ? 'This is done once. It makes the Developer account.' : m === 'opening' ? 'Opening your portal' : 'Jamia tul Madinah Portal';
+    g('h').textContent = m === 'change' ? 'Change your password' : m === 'uname' ? 'Change your username' : m === 'code' ? 'New user' : m === 'setup' ? 'Set up the portal' : m === 'opening' ? 'Welcome' + (name ? ', ' + name : '') : 'Sign in';
+    g('sub').textContent = m === 'change' || m === 'uname' ? (name ? 'Signed in as ' + name : '') : m === 'code' ? 'Jamia tul Madinah Portal' : m === 'setup' ? 'This is done once. It makes the Developer account.' : m === 'opening' ? 'Opening your portal' : 'Jamia tul Madinah Portal';
     if (m === 'opening') { S.openAt = Date.now(); return; }
-    JTM.focusSoon(m === 'change' ? (S.forced && S.lastPass ? g('new') : g('cur')) : m === 'setup' ? g('su_code') : g('user'), 120);   // never pulls the cursor out of a box the person is already typing in
+    JTM.focusSoon(m === 'change' ? (S.forced && S.lastPass ? g('new') : g('cur')) : m === 'setup' ? g('su_code') : m === 'code' ? (S.code ? g('cuser') : g('code')) : m === 'uname' ? g('uname') : g('user'), 120);   // never pulls the cursor out of a box the person is already typing in
   }
   function hideBootScreen() { var bs = document.getElementById('bootScreen'); if (bs) bs.style.display = 'none'; }
   function busy(btn, on, working, idle) { S.busy = on; var b = g(btn); if (b) { b.disabled = on; b.textContent = on ? working : idle; } }
@@ -100,6 +100,72 @@
     return false;
   }
 
+  /* NEW USER: the code from the administration first (the portal says whose it is), then the person's own username and
+     password. The password is hashed here, like every password, and the person is signed straight in. */
+  function openCode(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    S.code = null; g('code').value = ''; g('cd1').hidden = false; g('cd2').hidden = true; g('cdgo').textContent = 'Continue';
+    var h = document.getElementById('lg_hello'); if (h) h.remove();
+    msg(''); mode('code'); return false;
+  }
+  function backToSignIn(ev) { if (ev) ev.preventDefault(); S.code = null; ['cpass', 'cpass2', 'code'].forEach(function (k) { g(k).value = ''; }); msg(''); mode('in'); return false; }
+  function codeGo(ev) {
+    ev.preventDefault();
+    if (S.busy) return false;
+    if (!S.code) {                                                        // step one: whose code is it
+      var code = g('code').value.trim();
+      if (!code) { msg('Type the code from your paper.', 'bad'); return false; }
+      busy('cdgo', true, 'Checking...', 'Continue'); msg('');
+      api('codeCheck', code).then(function (r) {
+        busy('cdgo', false, '', 'Create My Sign-In');
+        S.code = { code: code, name: r.name, username: r.username };
+        g('cd1').hidden = true; g('cd2').hidden = false; g('cuser').value = r.username || ''; g('cpass').value = ''; g('cpass2').value = ''; meter('cpass', 'cbar');
+        var hello = document.createElement('div'); hello.id = 'lg_hello'; hello.className = 'lg-hello';
+        hello.textContent = 'Choose the username and password you will sign in with.' + (r.had ? ' This code replaces your old password.' : '');
+        g('cd2').insertBefore(hello, g('cd2').firstChild);
+        JTM.focusSoon(g('cuser'), 80);
+      }).catch(function (e) { busy('cdgo', false, '', 'Continue'); msg((e && e.message) || 'That did not work.', 'bad'); });
+      return false;
+    }
+    var u = g('cuser').value.trim(), a = g('cpass').value, b = g('cpass2').value;   // step two: their own username and password
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,39}$/.test(u)) { msg('A username is 3 to 40 letters, numbers, dots, dashes or underscores, starting with a letter or number.', 'bad'); return false; }
+    var why = JTM.pw.check(a, u, S.code.name); if (why) { msg(why, 'bad'); return false; }
+    if (a !== b) { msg('The two passwords are not the same.', 'bad'); return false; }
+    busy('cdgo', true, 'Setting Up...', 'Create My Sign-In'); msg('');
+    JTM.pw.seal(a).then(function (pw) { return api('codeClaim', { code: S.code.code, username: u, clientSalt: pw.clientSalt, clientHash: pw.clientHash }); }).then(function (r) {
+      busy('cdgo', false, '', 'Create My Sign-In');
+      ['cpass', 'cpass2', 'code'].forEach(function (k) { g(k).value = ''; }); S.code = null;
+      S.state = { signedIn: true, name: r.name, username: r.username }; window.SIGNED_IN = true;
+      msg(''); mode('opening'); if (window.bootApp) window.bootApp();
+    }).catch(function (e) {
+      busy('cdgo', false, '', 'Create My Sign-In');
+      if (e && (e.status === 401 || e.status === 410) && /code/i.test(e.message || '')) { openCode(); }   // the code itself failed: start again from it
+      msg((e && e.message) || 'That did not work.', 'bad');
+    });
+    return false;
+  }
+  /* CHANGE MY USERNAME (the account menu): the password confirms it. */
+  function openUname() {
+    S.forced = false; g('uname').value = (S.state && S.state.username) || ''; g('upass').value = '';
+    hideBootScreen(); msg(''); show(true); mode('uname');
+  }
+  function unameGo(ev) {
+    ev.preventDefault();
+    if (S.busy) return false;
+    var want = g('uname').value.trim(), p = g('upass').value, uname = (S.state && S.state.username) || (window.ME && ME.username) || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,39}$/.test(want)) { msg('A username is 3 to 40 letters, numbers, dots, dashes or underscores, starting with a letter or number.', 'bad'); return false; }
+    if (want.toLowerCase() === uname.toLowerCase()) { msg('That is already your username.', 'bad'); return false; }
+    if (!p) { msg('Enter your password.', 'bad'); return false; }
+    busy('ungo', true, 'Saving...', 'Change My Username'); msg('');
+    delete S.salts[uname.toLowerCase()];
+    saltFor(uname).then(function (salt) { return JTM.pw.hash(p, salt); }).then(function (h) { return api('changeUsername', { currentHash: h, username: want }); }).then(function (r) {
+      busy('ungo', false, '', 'Change My Username'); g('upass').value = '';
+      if (S.state) S.state.username = r.username; if (window.ME) { ME.username = r.username; if (ME.realUsername !== undefined) ME.realUsername = r.username; }
+      show(false); msg('');
+      if (window.toast) window.toast('Your username is now ' + r.username + '. Sign in with it from now on.');
+    }).catch(function (e) { busy('ungo', false, '', 'Change My Username'); delete S.salts[uname.toLowerCase()]; g('upass').value = ''; msg((e && e.message) || 'That did not work.', 'bad'); });
+    return false;
+  }
   function openChange(forced) {
     S.forced = !!forced;
     g('cur').value = forced && S.lastPass ? S.lastPass : ''; g('new').value = ''; g('new2').value = ''; meter();
@@ -176,5 +242,6 @@
     location.reload();
   };
   window.LG = { showLogin: showLogin, showSetup: showSetup, submit: submit, setup: setup, change: change, openChange: openChange, cancelChange: cancelChange, meter: meter, peek: peek,
+    openCode: openCode, backToSignIn: backToSignIn, codeGo: codeGo, openUname: openUname, unameGo: unameGo,
     signOut: signOut, welcomeOff: welcomeOff, welcomeLeft: welcomeLeft, takeFlash: takeFlash, state: function () { return S.state; }, setState: function (s) { S.state = s; } };
 })();

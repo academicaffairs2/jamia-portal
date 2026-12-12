@@ -458,7 +458,7 @@
       var boxes = row.querySelectorAll('[data-hp-kind]'), kinds = boxes.length ? [].filter.call(boxes, function (b) { return b.checked; }).map(function (b) { return b.dataset.hpKind; }) : [];
       if (on && boxes.length && !kinds.length) { toast('Tick at least one, or untick Takes attendance.', true); return; }
       row.querySelectorAll('input').forEach(function (i) { i.disabled = true; });
-      call('atHelperSave', key, S.campus, id, on, kinds).then(function (r) { toast(!on ? s.name + ' no longer takes attendance' : r.noPassword ? s.name + ' can take attendance, but has no password yet. Give him one in Roles & Users so he can sign in.' : s.name + ' can take attendance', on && r.noPassword); hpLoad(); }, function (e) { toast(e.message, true); hpLoad(); });
+      call('atHelperSave', key, S.campus, id, on, kinds).then(function (r) { toast(!on ? s.name + ' no longer takes attendance' : r.noPassword ? s.name + ' can take attendance, but has not signed up yet. Make him a sign-up code in Roles & Users so he can sign in.' : s.name + ' can take attendance', on && r.noPassword); hpLoad(); }, function (e) { toast(e.message, true); hpLoad(); });
     }
 
     /* ============================================================ SET UP (Other Attendance, the Developer) */

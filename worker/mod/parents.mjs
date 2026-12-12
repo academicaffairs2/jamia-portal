@@ -23,6 +23,7 @@
 //
 // The page has two faces. Staff with the Parent Portal page (the Principal and above by standard) see the accounts of their
 // campuses and issue them. A parent sees their children.
+import { makeFor } from './codes.mjs';
 import { fail, clean, cleanText, lower, nowIso, addDays } from '../core/util.mjs';
 import { register, audit, jobs } from '../core/api.mjs';
 import { whoIs, can, isDev, myCampuses, roleData, PARENT_ROLE, PARENT_LEVEL } from '../core/roles.mjs';
@@ -266,9 +267,9 @@ async function ppNewsSeen(c) {
 async function accounts(c, w) {
   const all = await c.db.all(`SELECT id, name, campus, grade, program FROM students WHERE status = 'enrolled' ORDER BY name COLLATE NOCASE`);
   const mine = all.filter((s) => !w.campuses.length || w.campuses.indexOf(s.campus) > -1), ok = {}; mine.forEach((s) => { ok[s.id] = 1; });
-  const links = await c.db.all(`SELECT g.student_id, u.id, u.name, u.email, u.username, u.active, cr.user_id AS pw, cr.must_change, u.last_seen
-    FROM guardians g JOIN users u ON u.id = g.user_id JOIN students s ON s.id = g.student_id LEFT JOIN creds cr ON cr.user_id = u.id WHERE s.status = 'enrolled' ORDER BY g.id`);
-  const by = {}; links.forEach((l) => { if (ok[l.student_id]) (by[l.student_id] = by[l.student_id] || []).push({ id: l.id, name: l.name, email: l.email, username: l.username, active: !!l.active, password: !!l.pw, mustChange: !!l.must_change, seen: l.last_seen || '' }); });
+  const links = await c.db.all(`SELECT g.student_id, u.id, u.name, u.email, u.username, u.active, cr.user_id AS pw, cr.must_change, u.last_seen, sc.expires AS code
+    FROM guardians g JOIN users u ON u.id = g.user_id JOIN students s ON s.id = g.student_id LEFT JOIN creds cr ON cr.user_id = u.id LEFT JOIN signup_codes sc ON sc.user_id = u.id WHERE s.status = 'enrolled' ORDER BY g.id`);
+  const by = {}; links.forEach((l) => { if (ok[l.student_id]) (by[l.student_id] = by[l.student_id] || []).push({ id: l.id, name: l.name, email: l.email, username: l.username, active: !!l.active, password: !!l.pw, mustChange: !!l.must_change, seen: l.last_seen || '', code: l.code && l.code > c.now ? nowIso(l.code) : '' }); });
   const closed = await c.db.one(`SELECT COUNT(*) AS n FROM users u WHERE u.active = 0 AND u.id IN (SELECT user_id FROM guardians)`);
   const camps = {}; mine.forEach((s) => { (camps[s.campus] = camps[s.campus] || []).push({ id: s.id, name: s.name, year: yrOf(s.program === 'Hifz' ? 'Hifz' : s.grade), ord: s.program === 'Hifz' ? 60 : gradeOrd(s.grade), guardians: by[s.id] || [] }); });
   return { parent: false, canEdit: w.edit, max: MAX_GUARDIANS, closed: closed ? closed.n : 0,
@@ -345,6 +346,15 @@ async function ppPassword(c, userId, pw) {
   return { ok: true, username: u.username };
 }
 
+/** A sign-up code for a parent: with it they choose their own username and password on the sign-in card. */
+async function ppCode(c, userId) {
+  const w = await staff(c, true), u = await accountFor(c, w, userId);
+  if (!u.parentOnly && !isDev(w.me)) fail('This person also has a staff account. Their sign-up code is made in Roles & Users.');
+  if (!u.active) fail('This account is closed. Link it to a student on the roster first.');
+  const kids = await c.db.all('SELECT s.name, s.campus FROM guardians g JOIN students s ON s.id = g.student_id WHERE g.user_id = ?1 ORDER BY s.name', u.id);
+  return makeFor(c, [{ id: u.id, name: u.name || u.email, campus: (kids[0] || {}).campus || '', grade: '', group: 'parents', groupName: 'Parents', role: kids.length ? 'Parent of ' + kids.map((k) => k.name).join(', ') : 'Parent' }]);
+}
+
 /** Closes parent accounts whose students have all left the roster. Three statements, whatever the number of accounts. */
 export async function closeParents(c) {
   const none = `id IN (SELECT user_id FROM guardians) AND NOT EXISTS (SELECT 1 FROM guardians g JOIN students s ON s.id = g.student_id WHERE g.user_id = users.id AND s.status = 'enrolled')`;
@@ -364,6 +374,7 @@ register({
   ppGuardianEdit: { rule: ['Parent Portal', 'edit'], run: ppGuardianEdit },
   ppGuardianRemove: { rule: ['Parent Portal', 'edit'], run: ppGuardianRemove },
   ppPassword: { rule: ['Parent Portal', 'edit'], run: ppPassword },
+  ppCode: { rule: ['Parent Portal', 'edit'], write: true, run: ppCode },
   ppMessage: { rule: ['Parent Portal', 'edit'], run: ppMessage },
   ppNews: { rule: ['Parent Portal', 'view'], run: ppNews },
   ppNewsSave: { rule: ['Parent Portal', 'edit'], run: ppNewsSave },
