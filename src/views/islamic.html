@@ -13,7 +13,7 @@
   /* one card per posted assignment, so several in a row stay apart */
   .is-post { background:var(--card); border:1px solid var(--line); border-left:5px solid var(--accent); border-radius:14px; box-shadow:var(--shadow); padding:.95rem 1.1rem; margin-bottom:.8rem; }
   .is-post.past { border-left-color:color-mix(in srgb,var(--bad, #b42318) 70%,transparent); }
-  .is-post h5 { font-family:Newsreader,Georgia,serif; font-weight:700; font-size:1.12rem; margin:0; overflow-wrap:anywhere; }
+  .is-post h5 { font-family:Newsreader,Georgia,serif; font-weight:700; font-size:1.12rem; margin:0; overflow-wrap:break-word; }
   .is-post .btn { white-space:nowrap; }
   .is-badge { display:inline-block; font-size:.72rem; font-weight:700; padding:.14rem .55rem; border-radius:99px; background:var(--soft); color:var(--ink); margin:0 .3rem .25rem 0; }
   .is-badge.bad { background:color-mix(in srgb,#dc2626 16%,transparent); color:#b42318; } [data-bs-theme=dark] .is-badge.bad { color:#fca5a5; }
@@ -27,7 +27,7 @@
   .ovt th.gh { width:1%; vertical-align:top; color:var(--ink); font-size:1rem; font-family:Newsreader,Georgia,serif; font-weight:700; text-transform:none; letter-spacing:0; padding:.8rem .5rem 0 .1rem; }   /* width:1% = only as wide as its label, so the campuses start right beside it */
   .ovt th.gh span { display:block; width:5rem; line-height:1.2; }   /* a long name ("Dora Tul Hadith") wraps instead of pushing every campus to the right */
   .ovt thead th:first-child { width:1%; padding:0; }
-  .ovt td.ov { padding:.75rem .8rem; vertical-align:top; cursor:pointer; min-width:0; overflow-wrap:anywhere; border-radius:14px; background:var(--card);
+  .ovt td.ov { padding:.75rem .8rem; vertical-align:top; cursor:pointer; min-width:0; overflow-wrap:break-word; border-radius:14px; background:var(--card);
                border:1px solid var(--line); box-shadow:var(--shadow); transition:transform .14s, box-shadow .14s, border-color .14s; }
   .ovt td.ov:hover { transform:translateY(-2px); box-shadow:0 14px 30px -14px rgba(15,29,46,.4); border-color:var(--accent); }
   .ovt td.ov.empty { background:transparent; border-style:dashed; box-shadow:none; }

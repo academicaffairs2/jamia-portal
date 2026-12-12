@@ -23,7 +23,7 @@
   .db-bar { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; padding:.6rem 1rem; border-bottom:1px solid var(--line); }
   .db-bar .form-control, .db-bar .form-select { width:auto; min-width:0; font-size:.85rem; padding:.3rem .6rem; }
   .db-bar .grow { flex:1 1 180px; }
-  table.db-fit { table-layout:fixed; } table.db-fit th { white-space:normal; } .db-fit th button { line-height:1.2; } table.db-fit td { overflow-wrap:anywhere; white-space:normal; } .db-fit th:first-child { width:22%; } .db-fit th button { padding:.4rem .45rem; font-size:.78rem; } .db-fit td { padding-left:.45rem !important; padding-right:.45rem !important; }
+  table.db-fit { table-layout:fixed; } table.db-fit th { white-space:normal; } .db-fit th button { line-height:1.2; } table.db-fit td { overflow-wrap:break-word; white-space:normal; } .db-fit th:first-child { width:27%; } table.db-fit td:first-child { font-size:.78rem; overflow-wrap:anywhere; }   /* request names are code, not words: they may break */ .db-fit th button { padding:.4rem .45rem; font-size:.78rem; } .db-fit td { padding-left:.45rem !important; padding-right:.45rem !important; }
   @media (max-width:900px) {                                          /* narrow: each request a small card */
     .db-fit, .db-fit tbody, .db-fit tr { display:block; width:100%; } .db-fit thead { display:none; }
     .db-fit tr { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:.2rem .6rem; padding:.5rem .2rem; border-bottom:1px solid var(--line); }

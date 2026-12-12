@@ -51,7 +51,7 @@
   .ql-head h4 { margin:0; font-family:Newsreader,Georgia,serif; font-weight:700; font-size:1.25rem; }
   .ql-body { overflow:auto; padding:1rem 1.2rem 1.2rem; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1.4rem; }
   .ql-day { font-weight:700; font-size:.78rem; color:var(--mute); margin:.75rem 0 .25rem; }
-  .ql-it { display:flex; align-items:baseline; gap:.55rem; padding:.34rem .55rem; margin-bottom:.25rem; border-radius:8px; background:var(--soft); font-size:.86rem; overflow-wrap:anywhere; }
+  .ql-it { display:flex; align-items:baseline; gap:.55rem; padding:.34rem .55rem; margin-bottom:.25rem; border-radius:8px; background:var(--soft); font-size:.86rem; overflow-wrap:break-word; }
   .ql-it .t { flex:none; width:3.2rem; color:var(--mute); font-size:.76rem; }
   .ql-it .s { flex:none; max-width:45%; margin-left:auto; text-align:right; color:var(--mute); font-size:.72rem; }
   .ql-it.hi { box-shadow:inset 3px 0 0 var(--bad); }
@@ -155,7 +155,7 @@
   .whoami { display:flex; align-items:center; gap:.5rem; font-size:.76rem; color:var(--mute); padding:.3rem .1rem 0; border-top:1px solid var(--line); margin-top:.1rem; }
   .whoami .dot { flex:none; width:22px; height:22px; border-radius:7px; display:grid; place-items:center; font-size:.62rem; font-weight:800; color:#fff; background:var(--accent); }
   .whoami .rt { flex:1; min-width:0; line-height:1.15; }
-  .whoami .rt b { display:block; color:var(--ink); font-size:.8rem; overflow-wrap:anywhere; }
+  .whoami .rt b { display:block; color:var(--ink); font-size:.8rem; overflow-wrap:break-word; }
   .whoami .rt span { display:block; overflow-wrap:anywhere; }
   /* the role box: only for a person who holds several roles (Roles.gs: setActiveRole) */
   .whoami.many { flex-wrap:wrap; row-gap:.35rem; }
@@ -253,7 +253,7 @@
   @media (max-width:700px) {
     .gridwrap .sg { font-size:.74rem; }
     .gridwrap .sg td { min-width:68px; padding:.3rem .4rem; }
-    .gridwrap .sg td.c1 { min-width:108px; width:108px; max-width:108px; white-space:normal; overflow-wrap:anywhere; line-height:1.2; box-shadow:1px 0 0 var(--line), 6px 0 8px -6px rgba(0,0,0,.25); }
+    .gridwrap .sg td.c1 { min-width:108px; width:108px; max-width:108px; white-space:normal; overflow-wrap:break-word; line-height:1.2; box-shadow:1px 0 0 var(--line), 6px 0 8px -6px rgba(0,0,0,.25); }
     .gridwrap .sg td.c2 { position:relative; left:auto; min-width:64px; z-index:auto; }
     .gridwrap .sg tr.h td.c2 { position:sticky; left:auto; top:0; z-index:3; }
     .shtabs { flex-wrap:nowrap; overflow-x:auto; padding-bottom:.2rem; } .shtab { flex:none; }

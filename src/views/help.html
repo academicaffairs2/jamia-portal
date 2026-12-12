@@ -195,7 +195,7 @@
       (I.rows.length ? I.rows.map(function (r, i) {
         var done = /^(done|closed)/i.test(r.status);
         return '<div class="hp-rep' + (S.link === r.id ? ' hp-linked' : '') + '" data-rep="' + h(r.id) + '"><div class="d-flex flex-wrap align-items-center gap-2"><b>' + h(r.name || r.email) + '</b><span class="small mute">' + h([r.role, r.campus].filter(Boolean).join(', ')) + '</span><span class="hp-pill ' + (done ? 'done' : 'new') + '">' + h(r.status) + '</span><span class="small mute ms-auto">' + h(r.when) + '</span></div>' +
-          '<div class="small mt-1"><b>' + h(r.type) + '</b>' + (r.tab ? ', ' + h(r.tab) : '') + '</div><div class="mt-1" style="white-space:pre-wrap;overflow-wrap:anywhere">' + h(r.what) + '</div>' +
+          '<div class="small mt-1"><b>' + h(r.type) + '</b>' + (r.tab ? ', ' + h(r.tab) : '') + '</div><div class="mt-1" style="white-space:pre-wrap;overflow-wrap:break-word">' + h(r.what) + '</div>' +
           (r.expected ? '<div class="small mt-1"><span class="mute">Expected:</span> ' + h(r.expected) + '</div>' : '') + (r.lastError ? '<div class="small mt-1"><span class="mute">Last error shown:</span> ' + h(r.lastError) + '</div>' : '') +
           '<details class="small mt-1"><summary class="mute" style="cursor:pointer">Device and sign-in name</summary><div class="mute" style="overflow-wrap:anywhere">' + h(r.email) + '<br>' + h(r.device || 'Not recorded') + '</div></details>' +
           '<div class="row g-2 mt-1"><div class="col-md-3"><label class="small" for="hp_is' + i + '">Status</label><select id="hp_is' + i + '" class="form-select form-select-sm">' + I.statuses.map(function (x) { return '<option' + (x === r.status ? ' selected' : '') + '>' + h(x) + '</option>'; }).join('') + '</select></div>' +
