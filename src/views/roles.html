@@ -7,6 +7,11 @@
   .rl-t td { padding:.5rem .55rem; border-bottom:1px solid var(--line); vertical-align:middle; }
   .rl-t tr:last-child td { border-bottom:0; }
   .rl-t tr.off td { opacity:.5; }
+  /* People: the name with the sign-in name under it, and the buttons two by two, so a row never runs past the card */
+  .rl-people td:first-child { overflow-wrap:anywhere; } .rl-people td:first-child b { line-height:1.3; }
+  .rl-mail { font-size:.8rem; color:var(--mute); overflow-wrap:anywhere; margin-top:.1rem; }
+  .rl-people td.rl-act { width:1%; } .rl-acts { display:grid; grid-template-columns:repeat(2, auto); gap:.3rem; justify-content:end; }
+  .rl-acts .btn { white-space:nowrap; }
   .rl-lvl { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:8px; background:var(--soft); font-weight:800; font-size:.78rem; flex:none; }
   .rl-name { display:flex; align-items:center; gap:.55rem; min-width:0; }
   .rl-name b { overflow-wrap:anywhere; }
@@ -79,11 +84,11 @@
     .rl-people tr { grid-template-columns:minmax(0,1fr); }
     .rl-people tr[hidden] { display:none; }
     .rl-people td:nth-child(1) b { font-size:.98rem; }
-    .rl-people td:nth-child(2) { overflow-wrap:anywhere; }
-    .rl-people td:nth-child(3)::before { content:'Roles: '; color:var(--mute); }
-    .rl-people td:nth-child(4)::before { content:'Sign-in: '; color:var(--mute); }
+    .rl-people td:nth-child(2)::before { content:'Roles: '; color:var(--mute); }
+    .rl-people td:nth-child(3)::before { content:'Sign-in: '; color:var(--mute); }
+    .rl-people td.rl-act { width:auto; } .rl-people .rl-acts { grid-template-columns:repeat(2, minmax(0,1fr)); }
     .rl-roles td:last-child, .rl-people td:last-child { display:grid; gap:.35rem; white-space:normal !important; text-align:left !important; margin-top:.35rem; }
-    .rl-roles td:last-child { grid-template-columns:repeat(5, minmax(0,1fr)); } .rl-people td:last-child { grid-template-columns:repeat(3, minmax(0,1fr)); }
+    .rl-roles td:last-child { grid-template-columns:repeat(5, minmax(0,1fr)); } .rl-people td:last-child { display:block; }
     .rl-roles td:last-child .btn, .rl-people td:last-child .btn { padding:.45rem .15rem; font-size:.78rem; }
     .rl-grid { grid-template-columns:1fr; }
   }
@@ -295,17 +300,17 @@
       '<div class="d-flex flex-wrap gap-2 align-items-center mb-2"><input id="rl_uq" class="form-control form-control-sm" style="width:16rem" placeholder="Search name, email, role, grade" autocomplete="off" oninput="RLS.filterPeople()">' +
       '<div class="d-flex gap-1 flex-wrap" id="rl_uchips">' + [['all', 'Everyone'], ['staff', 'Staff'], ['students', 'Students'], ['alumni', 'Alumni']].map(function (c) { return '<button class="btn btn-sm ' + ((S.pf || 'all') === c[0] ? 'btn-dark' : 'btn-outline-dark') + '" onclick="RLS.filterPeople(\'' + c[0] + '\')">' + c[1] + '</button>'; }).join('') + '</div>' +
       '<span class="small mute" id="rl_ucount"></span></div>' +
-      '<table class="rl-t rl-people" id="rl_utable"><tr class="rl-h"><th>Name</th><th>Email / username</th><th>Roles</th><th>Sign-in</th><th></th></tr>' +
+      '<table class="rl-t rl-people" id="rl_utable"><tr class="rl-h"><th>Name and sign-in name</th><th>Roles</th><th>Sign-in</th><th></th></tr>' +
       users.map(function (u) {
         var stu = isStu(u), hay = (u.name + ' ' + u.email + ' ' + u.roles.join(' ') + ' ' + (u.grade || '') + ' ' + (u.campus || '')).toLowerCase();
         var alum = isAlum(u);
-        return '<tr class="' + (u.active ? '' : 'off') + '" data-kind="' + (stu ? 'students' : alum ? 'alumni' : 'staff') + '" data-hay="' + e2(hay + (hasAlum(u) ? ' alumni graduate' : '')) + '"><td><b>' + e2(u.name || '(no name)') + '</b>' + (stu ? ' <span class="rl-pill">' + e2(u.grade || 'no grade') + (u.campus ? ' &middot; ' + e2(u.campus) : '') + '</span>' : '') + (u.tabs.length ? ' <span class="rl-pill">limited tabs</span>' : '') + (u.active ? '' : ' <span class="rl-pill">off</span>') + '</td>' +
-          '<td class="small mute">' + e2(/\.student$/.test(u.email) ? u.username : u.email) + '</td><td class="small">' + (u.roles.length ? e2(stu ? u.roles.map(function (r) { return r.split('(')[0].trim(); }).join(', ') : u.roles.join(', ')) : '<span class="mute">none</span>') + '</td>' +
+        return '<tr class="' + (u.active ? '' : 'off') + '" data-kind="' + (stu ? 'students' : alum ? 'alumni' : 'staff') + '" data-hay="' + e2(hay + (hasAlum(u) ? ' alumni graduate' : '')) + '"><td><b>' + e2(u.name || '(no name)') + '</b>' + (stu ? ' <span class="rl-pill">' + e2(u.grade || 'no grade') + (u.campus ? ' &middot; ' + e2(u.campus) : '') + '</span>' : '') + (u.tabs.length ? ' <span class="rl-pill">limited tabs</span>' : '') + (u.active ? '' : ' <span class="rl-pill">off</span>') +
+          '<div class="rl-mail">' + e2(/\.student$/.test(u.email) ? u.username : u.email) + '</div></td><td class="small">' + (u.roles.length ? e2(stu ? u.roles.map(function (r) { return r.split('(')[0].trim(); }).join(', ') : u.roles.join(', ')) : '<span class="mute">none</span>') + '</td>' +
           '<td class="small">' + signinCell(u.email) + '</td>' +
-          '<td class="text-end text-nowrap">' + (hasAlum(u) ? '' : '<button class="btn btn-sm btn-outline-dark" data-e="' + e2(u.email) + '" onclick="ALU.move(this.dataset.e)" title="' + (stu ? 'Takes him off the roster, puts him on its alumni list and makes his account an alumni account.' : 'For staff who graduated from the Jamia: adds him to the alumni list and gives him the Alumni role beside his own.') + '">' + (stu ? 'Move To Alumni' : 'Also Alumni') + '</button> ') +
+          '<td class="rl-act"><div class="rl-acts">' + (hasAlum(u) ? '' : '<button class="btn btn-sm btn-outline-dark" data-e="' + e2(u.email) + '" onclick="ALU.move(this.dataset.e)" title="' + (stu ? 'Takes him off the roster, puts him on its alumni list and makes his account an alumni account.' : 'For staff who graduated from the Jamia: adds him to the alumni list and gives him the Alumni role beside his own.') + '">' + (stu ? 'Move To Alumni' : 'Also Alumni') + '</button> ') +
           '<button class="btn btn-sm btn-outline-dark" data-e="' + e2(u.email) + '" onclick="RLS.password(this.dataset.e)">Password</button> ' +
           '<button class="btn btn-sm btn-outline-dark" data-e="' + e2(u.email) + '" onclick="RLS.editUser(this.dataset.e)">Edit</button> ' +
-          '<button class="btn btn-sm btn-outline-danger" data-e="' + e2(u.email) + '" onclick="RLS.delUser(this.dataset.e)">Delete</button></td></tr>';
+          '<button class="btn btn-sm btn-outline-danger" data-e="' + e2(u.email) + '" onclick="RLS.delUser(this.dataset.e)">Delete</button></div></td></tr>';
       }).join('') + '</table>' + (users.length ? '' : '<div class="mute small mt-2">Nobody is listed yet. Add test people to try the hierarchy, or add the real addresses now.</div>') + '</div>';
 
     g('body').innerHTML = rh + uh;

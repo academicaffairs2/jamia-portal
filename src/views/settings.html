@@ -2,6 +2,20 @@
      allowed them, the institution's: the shared categories, holidays, excused days, the Gradebook set-up, and the Developer's
      cards (classes, expected days and deadlines, automatic notices). Each card saves itself; the bar at the bottom saves the boxes. -->
 <style>
+  .cp-t td { overflow-wrap:anywhere; } .cp-t select { max-width:100%; }
+  @media (max-width:760px) {                                         /* a phone: a card per campus */
+    .cp-t, .cp-t tbody, .cp-t tr, .cp-t td { display:block; width:100%; } .cp-t thead { display:none; }
+    .cp-t tr { border:1px solid var(--line); border-radius:10px; padding:.5rem .7rem; margin-bottom:.6rem; } .cp-t td { border:0; padding:.2rem 0; }
+    .cp-t td[data-l]::before { content:attr(data-l); display:block; font-size:.72rem; color:var(--mute); }
+  }
+  .sch-due { table-layout:fixed; width:100%; } .sch-due th:first-child, .sch-due td:first-child { width:26%; } .sch-due .sch-dt { min-width:0; width:100%; }
+  .sch-due .sch-all { background:rgba(31,122,92,.06); }
+  @media (max-width:700px) {                                         /* one card per row instead of a wide table */
+    .sch-due, .sch-due tbody, .sch-due tr, .sch-due td { display:block; width:100% !important; } .sch-due thead { display:none; }
+    .sch-due tr { border:1px solid var(--line); border-radius:10px; padding:.4rem .6rem; margin-bottom:.5rem; display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:.35rem .6rem; }
+    .sch-due td { border:0; padding:0; } .sch-due td:first-child { grid-column:1 / -1; font-weight:700; }
+    .sch-due td[data-l]::before { content:attr(data-l); display:block; font-size:.72rem; color:var(--mute); }
+  }
   .sch-due .sch-dt::placeholder { color:#a3b3ab; opacity:1; } .sch-due .sch-dt:not(:placeholder-shown) { font-weight:700; border-color:#1f7a5c; }
   .sgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:1rem; align-items:start; }
   .scard { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1.1rem 1.3rem; min-width:0; }
@@ -176,11 +190,11 @@
       if (!k.active) return '<tr data-cp="' + h(k.name) + '" class="mute"><td><b>' + h(k.name) + '</b><div class="small">Removed. Its records are kept.</div></td><td>' + (k.number ? 'JTM-' + k.number : '') + '</td><td colspan="2"></td><td><button type="button" class="btn btn-outline-dark btn-sm" data-cp-restore>Bring Back</button></td></tr>';
       var edit = CP.edit === k.name;
       return '<tr data-cp="' + h(k.name) + '"><td>' + (edit ? '<div class="d-flex gap-1"><input class="form-control form-control-sm" id="cp_rn" value="' + h(k.name) + '" maxlength="40" aria-label="New name" style="width:10rem"><button type="button" class="btn btn-dark btn-sm" data-cp-rename>Save</button><button type="button" class="btn btn-outline-dark btn-sm" data-cp-cancel>Cancel</button></div><div class="small mute mt-1">Every record of the campus follows the new name. Student sign-in names stay as they are.</div>' :
-        '<b>' + h(k.name) + '</b><div class="d-flex gap-1 mt-1"><button type="button" class="btn btn-link btn-sm p-0" data-cp-edit>Rename</button><span class="mute">&middot;</span><button type="button" class="btn btn-link btn-sm p-0 text-danger" data-cp-remove>Remove</button></div>') + '</td><td>' + (k.number ? 'JTM-' + k.number : '<span class="mute">none</span>') + '</td><td>' + tzPick('', k.tz, 'data-cp-tz') + '</td><td>' +
-        k.rosters.map(function (r) { return r.on ? h(r.program) + ' <span class="mute">(' + r.students + ')</span> <button type="button" class="btn btn-link btn-sm p-0 text-danger" data-cp-unroster="' + r.program + '" title="Take the ' + r.program + ' roster away" aria-label="Take the ' + r.program + ' roster away">&times;</button>' : '<button type="button" class="btn btn-outline-dark btn-sm" data-cp-roster="' + r.program + '">Add ' + r.program + ' Roster</button>'; }).join(' &middot; ') + '</td><td>' +
+        '<b>' + h(k.name) + '</b><div class="d-flex gap-1 mt-1"><button type="button" class="btn btn-link btn-sm p-0" data-cp-edit>Rename</button><span class="mute">&middot;</span><button type="button" class="btn btn-link btn-sm p-0 text-danger" data-cp-remove>Remove</button></div>') + '</td><td data-l="Student IDs">' + (k.number ? 'JTM-' + k.number : '<span class="mute">none</span>') + '</td><td data-l="Time zone">' + tzPick('', k.tz, 'data-cp-tz') + '</td><td data-l="Rosters (students)">' +
+        k.rosters.map(function (r) { return r.on ? h(r.program) + ' <span class="mute">(' + r.students + ')</span> <button type="button" class="btn btn-link btn-sm p-0 text-danger" data-cp-unroster="' + r.program + '" title="Take the ' + r.program + ' roster away" aria-label="Take the ' + r.program + ' roster away">&times;</button>' : '<button type="button" class="btn btn-outline-dark btn-sm" data-cp-roster="' + r.program + '">Add ' + r.program + ' Roster</button>'; }).join(' &middot; ') + '</td><td data-l="Roles">' +
         k.roles + (k.missingRoles ? ' <button type="button" class="btn btn-outline-dark btn-sm ms-1" data-cp-roles>Add The ' + k.missingRoles + ' Missing Roles</button>' : '') + '</td></tr>';
     }).join('');
-    $('cp_body').innerHTML = '<div class="table-responsive"><table class="table table-sm align-middle mb-3"><thead><tr><th>Campus</th><th>Student IDs</th><th>Time zone</th><th>Rosters (students)</th><th>Roles</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    $('cp_body').innerHTML = '<div><table class="table table-sm align-middle mb-3 cp-t"><thead><tr><th>Campus</th><th>Student IDs</th><th>Time zone</th><th>Rosters (students)</th><th>Roles</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<div class="d-flex flex-wrap gap-2 align-items-end" id="cp_add"><label class="small">Name<input class="form-control form-control-sm" id="cp_name" maxlength="40" placeholder="Dallas"></label>' +
       '<label class="small">Time zone' + tzPick('cp_tz', 'America/Chicago') + '</label>' +
       '<label class="small">Student ID number<input class="form-control form-control-sm" id="cp_no" type="number" min="100" max="999" value="' + CP.nextNumber + '" style="width:7rem"></label>' +
@@ -243,26 +257,27 @@
   function schDraw(note, bad) {
     var d = SCH, b = $('sch_body'); if (!b) return; b.className = '';
     var row = function (id, label, val, hint) { return '<label for="' + id + '">' + h(label) + (hint ? ' <small>' + h(hint) + '</small>' : '') + '</label><input id="' + id + '" class="form-control form-control-sm" value="' + h(val) + '" maxlength="40">'; };
-    b.innerHTML = '<div class="shelp mb-2">Write days like <b>Mon-Thu</b>, or <b>Mon, Wed</b>, or <b>Fri</b>, or <b>LAST</b> for the last day of the month. Write times like <b>10:00 PM</b>.</div><div class="s-days">' +
+    b.innerHTML = '<div class="shelp mb-2">Write days like <b>Mon-Thu</b>, or <b>Mon, Wed</b>, or <b>Fri</b>, or <b>LAST</b> for the last day of the month. </div><div class="s-days">' +
       d.rows.map(function (r, i) { return row('sch_d' + i, r.label, r.days, r.days !== r.standard ? '(usually ' + r.standard + ')' : ''); }).join('') +
-      row('sch_cd', 'Class periods (Islamic Studies)', d.classDays, '') + row('sch_sd', 'Attendance is due by', d.statusDeadline, '') + row('sch_pa', 'Class periods are due by', d.periodAlert, '') + row('sch_cdl', 'Conduct scores, on the 3rd and the 17th, are due by', d.conductDeadline, '') + '</div>' + dueGrid(d) +
+      row('sch_cd', 'Class periods (Islamic Studies)', d.classDays, '') + '</div>' + dueGrid(d) +
       '<div class="d-flex gap-2 align-items-center mt-3"><button type="button" class="btn btn-dark btn-sm" onclick="STG.schSave()">Save Days &amp; Deadlines</button><span id="sch_msg" class="small">' + (note ? '<span' + (bad ? ' class="text-danger"' : '') + '>' + h(note) + '</span>' : '') + '</span></div>';
   }
   /* Each campus's own due time for each kind, on that campus's clock. An empty box keeps the standard time above. */
   function dueGrid(d) {
     if (!d.dueCols || !d.dueCampuses || !d.dueCampuses.length) return '';
     var tzName = function (tz) { var t = (TZS || []).filter(function (x) { return x[0] === tz; })[0]; return t ? t[1] : tz; };
-    return '<h4 class="mt-3 mb-1" style="font-size:1rem">Due times at each campus</h4><div class="shelp mb-2">On each campus\'s own clock. Leave a box empty to use the standard time above (shown faintly). Campus Status, the Action Center notices and the class period list all go by these.</div>' +
-      '<div class="table-responsive"><table class="table table-sm align-middle sch-due"><thead><tr><th>Attendance</th>' + d.dueCampuses.map(function (k) { return '<th>' + h(k.campus) + '<div class="small mute fw-normal">' + h(tzName(k.tz)) + ' time</div></th>'; }).join('') + '</tr></thead><tbody>' +
-      d.dueCols.map(function (col) { return '<tr><td>' + h(col.label) + '</td>' + d.dueCampuses.map(function (k) {
-        if (col.jamiaOnly && !k.jamia) return '<td class="mute small">no Jamia</td>';
-        var id = k.campus + '|' + col.key; return '<td><input class="form-control form-control-sm sch-dt" data-due="' + h(id) + '" value="' + h(d.due[id] || '') + '" placeholder="' + h(col.std) + '" maxlength="10" style="min-width:6.5rem" aria-label="' + h(col.label + ' at ' + k.campus) + '"></td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+    var box = function (id, label, std, ph) { return '<input class="form-control form-control-sm sch-dt" data-due="' + h(id) + '" data-std="' + h(std) + '" value="' + h(d.due[id] || '') + '" placeholder="' + h(ph) + '" maxlength="10" aria-label="' + h(label) + '">'; };
+    return '<h4 class="mt-3 mb-1" style="font-size:1rem">Due times</h4><div class="shelp mb-2">Write times like <b>10:00 PM</b>, on each campus\'s own clock. <b>Every campus</b> sets a time for all of them at once; a campus\'s own box overrides it for that campus. Leave a box empty to use the time shown faintly. Campus Status, the Action Center notices and the class period list all go by these. Conduct scores are due on the 3rd and the 17th.</div>' +
+      '<table class="table table-sm align-middle sch-due"><thead><tr><th>Attendance</th><th>Every campus</th>' + d.dueCampuses.map(function (k) { return '<th>' + h(k.campus) + '<div class="small mute fw-normal">' + h(tzName(k.tz)) + '</div></th>'; }).join('') + '</tr></thead><tbody>' +
+      d.dueCols.map(function (col) { var all = d.due['*|' + col.key] || ''; return '<tr><td>' + h(col.label) + '</td><td class="sch-all">' + box('*|' + col.key, col.label + ' at every campus', col.std, col.std) + '</td>' + d.dueCampuses.map(function (k) {
+        if (col.jamiaOnly && !k.jamia) return '<td class="mute small" data-l="' + h(k.campus) + '">no Jamia</td>';
+        return '<td data-l="' + h(k.campus) + '">' + box(k.campus + '|' + col.key, col.label + ' at ' + k.campus, col.std, all || col.std) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
   }
   function schSave() {
     var days = {}; SCH.rows.forEach(function (r, i) { days[r.key] = $('sch_d' + i).value; });
     msg('sch_msg', 'Saving...');
     var due = {}; [].forEach.call(document.querySelectorAll('#sch_card .sch-dt'), function (x) { if (x.value.trim()) due[x.dataset.due] = x.value.trim(); });
-    api('saveSchedule', { days: days, classDays: $('sch_cd').value, statusDeadline: $('sch_sd').value, periodAlert: $('sch_pa').value, conductDeadline: $('sch_cdl').value, due: due }).then(function (d) { SCH = d; schDraw('Saved.'); }).catch(function (e) { msg('sch_msg', e.message, true); });
+    api('saveSchedule', { days: days, classDays: $('sch_cd').value, due: due }).then(function (d) { SCH = d; schDraw('Saved.'); }).catch(function (e) { msg('sch_msg', e.message, true); });
   }
   /* ---- automatic notifications (the Developer) ---- */
   function anLoad() { if (!$('an_card')) return; api('getAutoNotify').then(function (d) { AN = d; $('an_card').hidden = false; anDraw(); }).catch(function () { var c = $('an_card'); if (c) c.remove(); }); }
@@ -290,6 +305,11 @@
     api('saveAutoNotify', { on: $('an_on').checked, campus: $('an_campus').checked, islamic: $('an_isl').checked, absences: $('an_abs').checked, off: off }).then(function (d) { AN = d; anDraw('Saved.'); if (window.navBadges) navBadges(); }).catch(function (e) { msg('an_msg', e.message, true); });
   }
   /* ---- what the page listens for ---- */
+  $('sGrid').addEventListener('input', function (e) {
+    var t = e.target; if (!t.classList || !t.classList.contains('sch-dt') || t.dataset.due.indexOf('*|') !== 0) return;
+    var key = t.dataset.due.slice(2), v = t.value.trim() || t.dataset.std;
+    [].forEach.call(document.querySelectorAll('#sch_card .sch-dt'), function (x) { if (x.dataset.due !== t.dataset.due && x.dataset.due.slice(x.dataset.due.indexOf('|') + 1) === key) x.placeholder = v; });
+  });
   $('sGrid').addEventListener('change', function (e) {
     var t = e.target;
     if (t.dataset.cf) { SC[+t.dataset.ci][t.dataset.cf] = t.dataset.cf === 'name' ? t.value.trim() : t.value; return; }

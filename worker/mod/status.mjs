@@ -26,6 +26,7 @@
  * (items switched off one by one:  mon:Campus|Monitor ; isl:Campus ).
  */
 import { fail, clean, dayIn, timeIn, addDays, nowIso } from '../core/util.mjs';
+import { portalTz } from '../core/school.mjs';
 import { register, saveSettings, jobs } from '../core/api.mjs';
 import { whoIs, can, myCampuses, hasFeature, roleData, allUsers, isAlumniRole, isStudentRole } from '../core/roles.mjs';
 import { sendRequest, askableRoles } from './action.mjs';
@@ -47,7 +48,10 @@ export const conductDeadline = (c) => hhmm((c.set || {})['Conduct Deadline'], '2
 /** A campus's own due time for one kind of attendance (Settings 'Due Times': { 'Campus|key': 'HH:MM' }), on its own clock;
  *  without one, the standard time. Keys: 'ac:<kind>', 'pd:<kind>', 'bc', 'isl'. */
 function dueTimes(c) { try { const d = JSON.parse((c.set || {})['Due Times'] || '{}'); return d && typeof d === 'object' ? d : {}; } catch (e) { return {}; } }
-export function dueAt(c, campus, key, std) { const v = dueTimes(c)[campus + '|' + key]; return /^\d{2}:\d{2}$/.test(v || '') ? v : std; }
+export function dueAt(c, campus, key, std) {
+  const d = dueTimes(c), ok = (v) => /^\d{2}:\d{2}$/.test(v || '');
+  return ok(d[campus + '|' + key]) ? d[campus + '|' + key] : ok(d['*|' + key]) ? d['*|' + key] : std;   // the campus's own time, else the time for every campus, else the standard
+}
 const CONDUCT_DAYS = [3, 17], weekday = (day) => new Date(day + 'T12:00:00Z').getUTCDay();
 const AC_NAME = 'Academic Coursework Attendance', BC_NAME = 'Behavior & Conduct', ISL_NAME = 'Class Period Attendance';
 /** The monitors of the two attendance programmes: one per kind. -> [{ prog, kind, name, slots }] */
@@ -68,11 +72,15 @@ const mins = (t) => +String(t).slice(0, 2) * 60 + +String(t).slice(3, 5);
  *  brought in from the old sheets carry no real time, so they are never called late. */
 function lateBy(tz, rec, day, deadline, x) {
   if (!rec || /^Brought in/i.test(String(rec.taken_by || ''))) return 0;
-  const ms = Date.parse(rec.taken_at || rec.at || ''); if (isNaN(ms)) return 0;
-  /* the campus's clock: its offset from UTC, worked out once a day (formatting a time zone is the slow part) */
-  const k = tz + '|' + day, cache = x ? (x.offs = x.offs || {}) : {};
-  let off = cache[k]; if (off === undefined) { const noon = Date.parse(day + 'T12:00:00Z'); off = cache[k] = Math.round((Date.parse(dayIn(tz, noon) + 'T' + timeIn(tz, noon) + ':00Z') - noon) / 60000); }
-  const loc = new Date(ms + off * 60000).toISOString(), d = loc.slice(0, 10); if (d < day) return 0;
+  const raw = String(rec.taken_at || rec.at || ''), cache = x ? (x.offs = x.offs || {}) : {};
+  /* a time zone's offset from UTC on a day, worked out once (formatting a time zone is the slow part) */
+  const offOf = (z) => { const k = z + '|' + day; if (cache[k] === undefined) { const noon = Date.parse(day + 'T12:00:00Z'); cache[k] = Math.round((Date.parse(dayIn(z, noon) + 'T' + timeIn(z, noon) + ':00Z') - noon) / 60000); } return cache[k]; };
+  let ms;
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(raw)) ms = Date.parse(raw.replace(' ', 'T') + (raw.length <= 16 ? ':00' : '') + 'Z') - offOf(x && x.ptz ? x.ptz : 'America/Chicago') * 60000;   // the portal writes its own clock
+  else ms = Date.parse(raw);                                                                                         // a UTC time, brought in from elsewhere
+  if (isNaN(ms)) return 0;
+  const loc = new Date(ms + offOf(tz) * 60000).toISOString();                                                       // onto the campus's clock
+  const d = loc.slice(0, 10); if (d < day) return 0;
   const gap = Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(day + 'T12:00:00Z')) / 86400000) * 1440 + mins(loc.slice(11, 16)) - mins(deadline);
   return gap > 0 ? gap : 0;
 }
@@ -93,7 +101,7 @@ async function statusCtx(c, camps, lo, hi) {
   const hifz = {}; (await c.db.all(`SELECT campus FROM rosters WHERE program = 'Hifz' AND active = 1`)).forEach((r) => { hifz[r.campus] = true; });
   /* the first day each campus took any attendance: days before it are not counted as missed */
   const start = {}; (await c.db.all(`SELECT campus, MIN(day) AS d FROM (SELECT campus, MIN(day) AS day FROM pg_days GROUP BY campus UNION ALL SELECT k.campus, MIN(a.day) FROM att_days a JOIN classes k ON k.id = a.class_id GROUP BY k.campus) GROUP BY campus`)).forEach((r) => { start[String(r.campus).toLowerCase()] = r.d; });
-  return { start: start, tzs: tzs, hol: hol, jam: jam, mons: mons, classes: classes, got: got, scored: scored, taken: taken, hifz: hifz, dl: statusDeadline(c), cdl: conductDeadline(c) };
+  return { ptz: portalTz(c), start: start, tzs: tzs, hol: hol, jam: jam, mons: mons, classes: classes, got: got, scored: scored, taken: taken, hifz: hifz, dl: statusDeadline(c), cdl: conductDeadline(c) };
 }
 /** The lines a campus has: each attendance monitor that applies there, then (Jamia campuses) conduct and the class periods. */
 function linesOf(c, x, campus) {
@@ -387,8 +395,8 @@ async function saveSchedule(c, o) {
       const out = {}, keys = cur.dueCols.map((x) => x.key), camps = cur.dueCampuses.map((x) => x.campus);
       Object.keys(o.due || {}).forEach((k) => {
         const i = k.indexOf('|'), campus = k.slice(0, i), key = k.slice(i + 1), v = String(o.due[k] || '').trim(); if (!v) return;
-        if (camps.indexOf(campus) < 0 || keys.indexOf(key) < 0) return;
-        const t = hhmm(v, ''); if (!t) fail('The time for ' + cur.dueCols.filter((x) => x.key === key)[0].label + ' at ' + campus + ' cannot be read. Write a time like 9:30 PM.');
+        if ((campus !== '*' && camps.indexOf(campus) < 0) || keys.indexOf(key) < 0) return;
+        const t = hhmm(v, ''); if (!t) fail('The time for ' + cur.dueCols.filter((x) => x.key === key)[0].label + (campus === '*' ? ' at every campus' : ' at ' + campus) + ' cannot be read. Write a time like 9:30 PM.');
         out[campus + '|' + key] = t;
       });
       return JSON.stringify(out);

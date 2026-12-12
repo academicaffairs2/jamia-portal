@@ -5,7 +5,7 @@
   .is-chip.on { background:var(--accent); border-color:var(--accent); color:#fff; } [data-bs-theme=dark] .is-chip.on { color:#06201d; }
   .is-sub { border:0; background:none; padding:.55rem 1rem; font-weight:600; color:var(--mute); border-bottom:3px solid transparent; cursor:pointer; }
   .is-sub.on { color:var(--ink); border-color:var(--accent); }
-  .is-subs { display:flex; gap:.25rem; border-bottom:1px solid var(--line); margin-bottom:.9rem; overflow-x:auto; scrollbar-width:none; } .is-subs::-webkit-scrollbar { display:none; }
+  .is-subs { display:flex; flex-wrap:wrap; gap:.25rem; border-bottom:1px solid var(--line); margin-bottom:.9rem; }   /* tabs wrap to a second line rather than run off the side */ .is-subs::-webkit-scrollbar { display:none; }
   .is-sub { white-space:nowrap; flex:0 0 auto; }
   /* the assignment form says where a graded assignment will be marked, before it is posted */
   .is-tg { margin-top:.6rem; padding:.6rem .8rem; border:1px solid var(--line); border-radius:12px; background:var(--soft); font-size:.88rem; } .is-tg.warn { border-color:#c9a24b; background:color-mix(in srgb,#c9a24b 12%,transparent); }
@@ -20,14 +20,14 @@
   .is-badge.soon { background:color-mix(in srgb,#c9a24b 24%,transparent); color:color-mix(in srgb,#8a6a1c 85%,var(--ink)); }
   .is-post .is-foot { border-top:1px solid var(--line); margin-top:.6rem; padding-top:.45rem; }
   .is-gbl { margin-top:.5rem; padding:.45rem .7rem; border-radius:10px; background:var(--soft); font-size:.84rem; display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .8rem; } .is-gbl.warn { background:color-mix(in srgb,#c9a24b 14%,transparent); }
-  .is-subs.more { -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent); }   /* a phone: more parts to the right */
+  .is-subs.more { }   /* a phone: more parts to the right */
   @media (max-width:700px) { .is-sub { padding:.5rem .6rem; font-size:.9rem; } }
-  .ovt { border-collapse:separate; border-spacing:8px; width:100%; min-width:760px; }
+  .ovt { border-collapse:separate; border-spacing:8px; width:100%; table-layout:fixed; }   /* the campuses share the width; nothing scrolls sideways */
   .ovt th { padding:.5rem .7rem; font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); text-align:left; }
   .ovt th.gh { width:1%; vertical-align:top; color:var(--ink); font-size:1rem; font-family:Newsreader,Georgia,serif; font-weight:700; text-transform:none; letter-spacing:0; padding:.8rem .5rem 0 .1rem; }   /* width:1% = only as wide as its label, so the campuses start right beside it */
   .ovt th.gh span { display:block; width:5rem; line-height:1.2; }   /* a long name ("Dora Tul Hadith") wraps instead of pushing every campus to the right */
   .ovt thead th:first-child { width:1%; padding:0; }
-  .ovt td.ov { padding:.75rem .8rem; vertical-align:top; cursor:pointer; min-width:210px; border-radius:14px; background:var(--card);
+  .ovt td.ov { padding:.75rem .8rem; vertical-align:top; cursor:pointer; min-width:0; overflow-wrap:anywhere; border-radius:14px; background:var(--card);
                border:1px solid var(--line); box-shadow:var(--shadow); transition:transform .14s, box-shadow .14s, border-color .14s; }
   .ovt td.ov:hover { transform:translateY(-2px); box-shadow:0 14px 30px -14px rgba(15,29,46,.4); border-color:var(--accent); }
   .ovt td.ov.empty { background:transparent; border-style:dashed; box-shadow:none; }
@@ -46,6 +46,12 @@
   .is-sj li { margin:0; }
   .is-sj .nb { font-size:.74rem; color:var(--mute); margin-top:.15rem; }
   .ovt td.ov.ro { cursor:default; }
+  .ovt thead th:first-child, .ovt th.gh { width:5.6rem; }
+  @media (max-width:860px) {                                          /* narrow: each year a block, its campuses one under another */
+    .ovt, .ovt tbody, .ovt tr, .ovt th.gh, .ovt td.ov { display:block; width:100% !important; } .ovt thead { display:none; } .ovt { border-spacing:0; }
+    .ovt tr { margin-bottom:1rem; } .ovt th.gh { padding:.2rem 0 .4rem; } .ovt th.gh span { width:auto; } .ovt td.ov { margin-bottom:.5rem; }
+    .ovt td.ov::before { content:attr(data-l); display:block; font-size:.72rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--ink); margin-bottom:.2rem; }
+  }
   .ovt td.ov.ro:hover { transform:none; border-color:var(--line); box-shadow:var(--shadow); }
   .is-pop { position:absolute; z-index:30; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); padding:.6rem .8rem; min-width:230px; max-height:320px; overflow:auto; }
   .is-pop label { display:flex; align-items:center; gap:.5rem; padding:.2rem 0; font-weight:600; font-size:.86rem; cursor:pointer; }
@@ -151,9 +157,9 @@
       <div class="small mute mb-2">Every year is copied. A subject the other campus already has is left as it is; only what is missing is added.</div>
       <button class="btn btn-dark btn-sm" onclick="${W}.copyCampus(this)">Copy Subjects and Books</button></div></div>` : '') + '</div>';
     if (!cs.length) return bar + '<div class="is-maint"><h5 class="serif">All campuses are hidden</h5><div class="mute">Use the Campuses button above to show one.</div></div>';
-    return bar + '<div style="overflow:auto"><table class="ovt"><thead><tr><th></th>' + cs.map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>' +
+    return bar + '<div><table class="ovt"><thead><tr><th></th>' + cs.map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>' +
       D.grades.map(g => `<tr><th class="gh"><span>${esc(yr(g))}</span></th>` + cs.map(c => { const b = bucket(c, g);
-        return `<td class="ov${b.length ? '' : ' empty'}${ed ? '' : ' ro'}" data-c="${esc(c)}" data-g="${esc(g)}" ${ed ? `onclick="${W}.cell(this)"` : ''}>${b.length ? `<div class="cnt">${b.length} subject${b.length > 1 ? 's' : ''}</div>` + b.map(s => subjectCard(s, ed)).join('') : '<div class="cnt">Empty</div>' + (ed ? '<div class="mute small">Click to add subjects</div>' : '<div class="mute small">No subjects yet</div>')}</td>`; }).join('') + '</tr>').join('') + '</tbody></table></div>';
+        return `<td class="ov${b.length ? '' : ' empty'}${ed ? '' : ' ro'}" data-l="${esc(c)}" data-c="${esc(c)}" data-g="${esc(g)}" ${ed ? `onclick="${W}.cell(this)"` : ''}>${b.length ? `<div class="cnt">${b.length} subject${b.length > 1 ? 's' : ''}</div>` + b.map(s => subjectCard(s, ed)).join('') : '<div class="cnt">Empty</div>' + (ed ? '<div class="mute small">Click to add subjects</div>' : '<div class="mute small">No subjects yet</div>')}</td>`; }).join('') + '</tr>').join('') + '</tbody></table></div>';
   }
   function cell(td) { if (mayEdit()) edit(td.dataset.c, td.dataset.g); }
   function togglePop() { const p = $i('pop'); if (p) p.hidden = !p.hidden; }

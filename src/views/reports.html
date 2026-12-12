@@ -22,7 +22,8 @@
   .rv-bar { display:flex; align-items:center; gap:.6rem; padding:.6rem .9rem; background:var(--card); border-bottom:1px solid var(--line); flex:none; }
   .rv-bar b { font-family:Newsreader,Georgia,serif; font-size:1.05rem; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); }
   .rv-scroll { flex:1; overflow:auto; padding:1rem .75rem 2.5rem; }
-  .rv-msg { max-width:560px; margin:3rem auto; text-align:center; color:var(--mute); }
+  .rv-msg { max-width:560px; margin:3rem auto; text-align:center; color:#5b6b64; }
+  .rv-scroll .skel i { background:linear-gradient(90deg,#dfe9e4 25%,#f1f6f3 50%,#dfe9e4 75%); background-size:300% 100%; }   /* the viewer is always light, whatever the portal theme */
   #rv_pages { width:816px; margin:0 auto; }
   .rv-page { width:816px; height:1056px; position:relative; overflow:hidden; margin:0 0 18px; padding:40px 50px 0; color:#0f1d2e; font:12.5px/1.42 Inter,system-ui,sans-serif; background:#ffffff linear-gradient(180deg,#e9f5ef 0,#f6faf8 150px,#ffffff 300px); box-shadow:0 2px 6px rgba(15,29,46,.08),0 18px 40px -22px rgba(15,29,46,.4); }
   .rv-body { height:956px; overflow:hidden; }
@@ -60,10 +61,11 @@
   .pc-id { display:grid; grid-template-columns:2fr 1fr 1.3fr 1fr; gap:6px; } .pc-id div { border:1px solid #b9d8c8; border-radius:7px; padding:4px 9px; background:#eef7f1; } .pc-id span { display:block; font-size:9.5px; color:#3d6654; } .pc-id b { font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
   .pc-main { flex:1; min-height:0; display:grid; grid-template-columns:1fr 268px; gap:10px; align-items:start; }
   .pc-plain { border:1px dashed #b9d8c8; border-radius:8px; padding:14px; color:#3d6654; }
-  .pc-t { width:100%; border-collapse:collapse; } .pc-t th { background:#6aa84f; color:#fff; font-weight:700; padding:4px 8px; border:1px solid #fff; font-size:11px; width:23%; } .pc-t th.l { width:auto; }
-  .pc-t td { border:1px solid #cfe3d7; padding:0 8px; height:22px; } .pc-t .l { text-align:left; } .pc-t .n { text-align:center; font-variant-numeric:tabular-nums; } .pc-t .n i, .pc-tcs i { font-style:normal; color:#5b7568; font-size:10.5px; }
+  .pc-t { width:100%; border-collapse:separate; border-spacing:0; border:1px solid #b9d8c8; border-radius:8px; overflow:hidden; background:#fff; }   /* drawn like the Tier Composite Score box beside it */
+  .pc-t th { background:#1f7a5c; color:#fff; font-weight:700; padding:4px 10px; border:0; border-left:1px solid rgba(255,255,255,.22); font-size:11px; width:23%; } .pc-t th:first-child { border-left:0; } .pc-t th.l { width:auto; }
+  .pc-t td { border:0; border-top:1px solid #dcebe2; border-left:1px solid #dcebe2; padding:0 10px; height:22px; } .pc-t td:first-child { border-left:0; } .pc-t .l { text-align:left; } .pc-t .n { text-align:center; font-variant-numeric:tabular-nums; } .pc-t .n i, .pc-tcs i { font-style:normal; color:#5b7568; font-size:10.5px; }
   .pc-t .wait, .pc-tcs em { color:#8a6a1c; font-size:10.5px; font-style:normal; } .pc-t .low { background:#fff1c2; } .pc-t .bad { background:#e25b5b; color:#fff; } .pc-t .bad i { color:#fff; }
-  .pc-t tfoot td { background:#d9ead3; font-weight:700; height:23px; } .pc-t .big { font-size:14px; }
+  .pc-t tfoot td { background:#eef7f1; font-weight:700; height:23px; border-top-color:#b9d8c8; } .pc-t .big { font-size:14px; }
   .pc-t td[data-card-score] { cursor:pointer; } .pc-t td[data-card-score]:hover, .pc-t td[data-card-score]:focus { box-shadow:inset 0 0 0 2px #1f7a5c; outline:none; } .pc-t td input { width:64px; height:18px; padding:0 4px; border:1px solid #1f7a5c; border-radius:4px; font:inherit; text-align:center; }
   .rv-gaps a { color:inherit; font-weight:600; } .rv-adjform { margin-top:.7rem; padding:.85rem 1rem .8rem; background:#fffdf6; border:1px solid #ecd9a3; border-radius:12px; color:#2b2a26; }
   #rv_cardnote { color-scheme:light; }

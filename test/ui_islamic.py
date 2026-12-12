@@ -27,6 +27,7 @@ async def main():
 
         # ---- the page and its four parts
         ok('the Gradebook has no menu entry of its own for someone who has Islamic Studies', await pg.evaluate("document.getElementById('b14').hidden && !document.getElementById('b8').hidden"))
+        await call(pg, 'saveSchedule', {'classDays': 'Sun-Sat'})   # classes every day, so the walk is the same on a weekend
         await pg.click('#b8'); await wait(pg, "document.querySelectorAll('#is_subs .is-sub').length >= 4")
         ok('Islamic Studies opens with its four parts', [x.strip() for x in await pg.locator('#is_subs .is-sub').all_inner_texts()] == ['Subjects & Books', 'Attendance', 'Assignments', 'Gradebook'], await pg.locator('#is_subs .is-sub').all_inner_texts())
         await wait(pg, "/Nahw/.test(document.getElementById('is_body').textContent)")

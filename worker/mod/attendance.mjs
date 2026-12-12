@@ -23,7 +23,7 @@ import { gbCfg, gbClasses, periodLabel, stamp } from './gradebook.mjs';
 const CODE = { Present: 'P', Tardy: 'T', Absent: 'A', Excused: 'E' }, WORD = { P: 'Present', T: 'Tardy', A: 'Absent', E: 'Excused' };
 /** After this time of day (the campus's own clock) a class that has not been taken counts as missing. Settings: Period Alert Time. */
 export const alertTime = (c, campus) => {
-  if (campus) { try { const o = JSON.parse(c.set['Due Times'] || '{}')[campus + '|isl']; if (/^\d{2}:\d{2}$/.test(o || '')) return o; } catch (e) {} }   // a campus's own time (Settings, Days & Deadlines)
+  try { const d = JSON.parse(c.set['Due Times'] || '{}'), o = campus ? d[campus + '|isl'] : '', all = campus ? d['*|isl'] : ''; if (/^\d{2}:\d{2}$/.test(o || '')) return o; if (/^\d{2}:\d{2}$/.test(all || '')) return all; } catch (e) {}   // a campus's own time (Settings, Days & Deadlines)
   const v = String(c.set['Period Alert Time'] || '16:00').trim(); return /^\d{1,2}:\d{2}$/.test(v) ? ('0' + v).slice(-5) : '16:00';
 };
 /** The weekdays class periods run on. Settings key "Class Days" (for example Mon-Fri, the default, or Mon-Thu). */

@@ -42,11 +42,14 @@ async def main():
         await pg.locator('#cls_body [data-ckey]:checked').first.uncheck(); await pg.wait_for_selector('#jtmAsk'); await pg.click('#jtmAsk [data-a=yes]'); await wait(pg, "/5 of 36 running/.test(document.getElementById('cls_body').textContent)", 20000)
         ok('switching one off asks first', True)
         # expected days and deadlines
-        ok('the expected days are listed with the deadlines', await pg.input_value('#sch_d0') == 'Mon-Thu' and await pg.input_value('#sch_sd') == '10:00 PM' and await pg.input_value('#sch_cd') == 'Mon-Fri' and await pg.locator('#sch_body .s-days input').count() == 14)
+        ok('the expected days are listed, and the due times only once, in the grid', await pg.input_value('#sch_d0') == 'Mon-Thu' and await pg.input_value('#sch_cd') == 'Mon-Fri' and await pg.locator('#sch_body .s-days input').count() == 11 and await pg.locator('#sch_sd').count() == 0 and 'Every campus' in await pg.inner_text('#sch_body .sch-due'))
+        ok('the grid shows the standard time faintly', await pg.get_attribute('[data-due="*|ac:"]', 'placeholder') == '10:00 PM')
         await pg.fill('#sch_d0', 'someday'); await pg.click('button:has-text("Save Days")'); await wait(pg, "/cannot be read/.test(document.getElementById('sch_msg').textContent)")
         ok('days that cannot be read are refused', True)
-        await pg.fill('#sch_d0', 'Mon, Wed'); await pg.fill('#sch_sd', '9:30 PM'); await pg.click('button:has-text("Save Days")'); await wait(pg, "/Saved/.test(document.getElementById('sch_msg').textContent)")
-        sc = await call(pg, 'getSchedule'); ok('changed days and a changed deadline are saved', sc['rows'][0]['days'] == 'Mon, Wed' and sc['rows'][0]['standard'] == 'Mon-Thu' and sc['statusDeadline'] == '9:30 PM' and 'usually Mon-Thu' in await pg.inner_text('#sch_body'))
+        await pg.fill('#sch_d0', 'Mon, Wed'); await pg.fill('[data-due="*|ac:"]', '9:30 PM')
+        ok('a campus box shows the every-campus time faintly as it is typed', await pg.get_attribute('[data-due="Houston|ac:"]', 'placeholder') == '9:30 PM')
+        await pg.click('button:has-text("Save Days")'); await wait(pg, "/Saved/.test(document.getElementById('sch_msg').textContent)")
+        sc = await call(pg, 'getSchedule'); ok('changed days and an every-campus time are saved', sc['rows'][0]['days'] == 'Mon, Wed' and sc['rows'][0]['standard'] == 'Mon-Thu' and sc['due'].get('*|ac:') == '9:30 PM' and 'usually Mon-Thu' in await pg.inner_text('#sch_body'))
         # notifications
         await pg.check('#an_on'); await pg.locator('.an-item').first.uncheck(); await pg.click('button:has-text("Save Notifications")'); await wait(pg, "/Saved/.test(document.getElementById('an_msg').textContent)")
         an = await call(pg, 'getAutoNotify'); ok('the notification switches are saved', an['on'] is True and len(an['off']) == 1)

@@ -2,7 +2,7 @@
      what is new, and for the Developer the inbox of everyone's reports. The guide is the help_entries table: it is asked for only
      when this page is opened, never when the portal opens, and kept for the rest of the visit. -->
 <style>
-  .is-subs { display:flex; gap:.25rem; border-bottom:1px solid var(--line); margin-bottom:.9rem; overflow-x:auto; scrollbar-width:none; } .is-subs::-webkit-scrollbar { display:none; }
+  .is-subs { display:flex; flex-wrap:wrap; gap:.25rem; border-bottom:1px solid var(--line); margin-bottom:.9rem; }   /* tabs wrap to a second line rather than run off the side */ .is-subs::-webkit-scrollbar { display:none; }
   .is-sub { border:0; background:none; padding:.55rem 1rem; font-weight:600; color:var(--mute); border-bottom:3px solid transparent; cursor:pointer; white-space:nowrap; flex:0 0 auto; } .is-sub.on { color:var(--ink); border-color:var(--accent); }
   .hp-card { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1.05rem 1.2rem; max-width:860px; }
   .hp-find { position:relative; max-width:640px; } .hp-find input { padding-left:2.5rem; border-radius:999px; height:2.7rem; }

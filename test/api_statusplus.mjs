@@ -44,6 +44,15 @@ ok('a line already in cannot be reminded about', /already in/.test(await refused
 ok('nor a line that is not on the list', /not on your Campus Status/.test(await refused(dev, 'remindCampus', 'Houston', 'Nothing Like This')));
 ok('the Principal sees his own campus and its absences too', (await ph.call('getDashboard')).campuses.filter((k) => k.campus === 'Houston')[0].absent.length === 1);
 
+/* a time for every campus at once, overridden by a campus's own */
+await dev.call('saveSchedule', { due: { ['*|pd:' + K['Past Due']]: '23:59' } });
+ok('a time for every campus applies where a campus has none of its own', (await dev.call('getDashboard')).items.filter((x) => x.campus === 'Houston' && x.monitor === 'Past Due')[0].deadline === '11:59 PM');
+await dev.call('saveSchedule', { due: { ['*|pd:' + K['Past Due']]: '23:59', ['Houston|pd:' + K['Past Due']]: '0:00' } });
+ok('and a campus\'s own time wins over it', (await dev.call('getDashboard')).items.filter((x) => x.campus === 'Houston' && x.monitor === 'Past Due')[0].status === 'MISSING');
+ok('the schedule hands back the every-campus time', (await dev.call('getSchedule')).due['*|pd:' + K['Past Due']] === '11:59 PM');
+await dev.call('saveSchedule', { due: { ['*|isl']: '17:30' } });
+ok('class periods take the every-campus time too', (await dev.call('getSchedule')).due['*|isl'] === '5:30 PM');
+
 /* a day off */
 await dev.call('addHoliday', { start: today, end: today, campus: 'Houston', note: 'Snow day', kind: 'holiday' });
 D = await dev.call('getDashboard');

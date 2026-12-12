@@ -23,6 +23,13 @@
   .db-bar { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; padding:.6rem 1rem; border-bottom:1px solid var(--line); }
   .db-bar .form-control, .db-bar .form-select { width:auto; min-width:0; font-size:.85rem; padding:.3rem .6rem; }
   .db-bar .grow { flex:1 1 180px; }
+  table.db-fit { table-layout:fixed; } table.db-fit th { white-space:normal; } .db-fit th button { line-height:1.2; } table.db-fit td { overflow-wrap:anywhere; white-space:normal; } .db-fit th:first-child { width:22%; } .db-fit th button { padding:.4rem .45rem; font-size:.78rem; } .db-fit td { padding-left:.45rem !important; padding-right:.45rem !important; }
+  @media (max-width:900px) {                                          /* narrow: each request a small card */
+    .db-fit, .db-fit tbody, .db-fit tr { display:block; width:100%; } .db-fit thead { display:none; }
+    .db-fit tr { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:.2rem .6rem; padding:.5rem .2rem; border-bottom:1px solid var(--line); }
+    .db-fit td { display:block; border:0 !important; text-align:left !important; } .db-fit td:first-child { grid-column:1 / -1; font-weight:700; }
+    .db-fit td[data-l]::before { content:attr(data-l); display:block; font-size:.7rem; color:var(--mute); }
+  }
   .db-scroll { overflow:auto; max-height:max(360px,calc(100vh - 330px)); }
   table.db-grid { border-collapse:separate; border-spacing:0; width:100%; font-size:.84rem; }
   .db-grid th { position:sticky; top:0; z-index:2; background:var(--soft); text-align:left; white-space:nowrap; padding:0; border-bottom:1px solid var(--line); font-weight:600; }
@@ -176,8 +183,8 @@
         'Together they read <b>' + num(srv.reduce(function (t, r) { return t + r.read; }, 0)) + '</b> rows and wrote <b>' + num(srv.reduce(function (t, r) { return t + r.written; }, 0)) + '</b>.</p>' +
         '<p class="hint" style="margin:0 0 .35rem">Reached Cloudflare at: ' + (list(edge) || 'not reported') + '. The server code ran: ' + where + '.</p>' +
         '<p class="hint" style="margin:0">The whole wait is what the person feels. The server part is nearly all waiting for the database, one journey after another. The rest is the road between this device and Cloudflare.</p></div>' +
-      '<div class="db-scroll"><table class="db-grid"><thead><tr>' + ['Request', 'Times', 'Whole wait, typical', 'Slowest', 'On the server, typical', 'Journeys to the database', 'Rows read, each', 'Rows written, each'].map(function (h) { return '<th><button type="button" tabindex="-1">' + h + '</button></th>'; }).join('') + '</tr></thead><tbody>' +
-        rows.map(function (g) { return '<tr><td>' + esc(g.fn) + '</td><td class="num">' + g.n + '</td><td class="num">' + ms(g.mid) + '</td><td class="num">' + ms(g.max) + '</td><td class="num">' + ms(g.srv) + '</td><td class="num">' + num(g.tr) + '</td><td class="num">' + (g.had ? num(g.read / g.had) : '') + '</td><td class="num">' + (g.had ? num(g.written / g.had) : '') + '</td></tr>'; }).join('') +
+      '<div class="db-scroll db-fitwrap"><table class="db-grid db-fit"><thead><tr>' + ['Request', 'Times', 'Whole wait, typical', 'Slowest', 'On the server, typical', 'Journeys to the database', 'Rows read, each', 'Rows written, each'].map(function (h) { return '<th><button type="button" tabindex="-1">' + h + '</button></th>'; }).join('') + '</tr></thead><tbody>' +
+        rows.map(function (g) { var L = ['Times', 'Whole wait, typical', 'Slowest', 'On the server, typical', 'Journeys to the database', 'Rows read, each', 'Rows written, each'], v = [g.n, ms(g.mid), ms(g.max), ms(g.srv), num(g.tr), g.had ? num(g.read / g.had) : '', g.had ? num(g.written / g.had) : '']; return '<tr><td>' + esc(g.fn) + '</td>' + v.map(function (x, i) { return '<td class="num" data-l="' + L[i] + '">' + x + '</td>'; }).join('') + '</tr>'; }).join('') +
         '</tbody></table></div>') + '</div>';
   }
 
@@ -340,7 +347,7 @@
     S.imp = S.imp || { kind: 'roles', campus: '', program: 'Jamia', text: '', res: null };
     const I = S.imp, k = IMP.filter(function (x) { return x[0] === I.kind; })[0], camps = (window.CAMPUSES || []).map(function (c) { return c.name || c; });
     document.getElementById('db_body').innerHTML = '<div class="db-sql"><p class="hint" style="margin:0 0 .7rem">Copy the rows out of the old portal, <b>with their row of headings</b>, and paste them below. Do it in the order of the list: roles first, gradebook classes last. <b>Check</b> reads the rows and says what would happen, changing nothing. Passwords are not brought over: set a new one for each person under Roles &amp; Users. History comes last, after the rosters: one tab at a time by pasting, or a whole workbook at once below.</p>' + bookBox() +
-      '<div class="row2" style="margin:0 0 .6rem;flex-wrap:wrap"><label class="hint" for="db_ik">Bringing in</label><select id="db_ik" class="form-select" style="width:auto">' + IMP.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === I.kind ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>' +
+      '<div class="row2" style="margin:0 0 .6rem;flex-wrap:wrap"><label class="hint" for="db_ik">Bringing in</label><select id="db_ik" class="form-select" style="width:auto;max-width:100%">' + IMP.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === I.kind ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>' +
       (I.kind === 'roster' || isHist(I.kind) ? '<select id="db_ic" class="form-select" style="width:auto" aria-label="Campus of these rows"><option value="">Which campus?</option>' + camps.map(function (c) { return '<option' + (c === I.campus ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' + (I.kind === 'roster' ? '<select id="db_ip" class="form-select" style="width:auto" aria-label="Programme of this roster"><option' + (I.program === 'Jamia' ? ' selected' : '') + '>Jamia</option><option' + (I.program === 'Hifz' ? ' selected' : '') + '>Hifz</option></select>' : '') +
         (I.kind === 'pd_month' ? '<select id="db_ipk" class="form-select" style="width:auto" aria-label="Which Personal Development record"><option value="">Which record?</option>' + PD_KINDS.map(function (x) { return '<option' + (x === I.pd ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' : '') +
         (isHist(I.kind) ? '<input id="db_ie" class="form-control" style="width:auto;min-width:16rem" aria-label="Students who are at another campus now" placeholder="At another campus now (names, optional)" value="' + esc(I.elsewhere || '') + '">' : '') +
@@ -435,7 +442,7 @@
     h += '<div id="db_note"></div>';
     if (!d.rows.length) h += '<div class="db-empty">' + (o.find || o.col ? 'No line matches. Clear the search to see everything.' : 'This table is empty.') + '</div>';
     else {
-      h += '<div class="db-scroll"><table class="db-grid"><thead><tr>' + d.cols.map(function (c) {
+      h += '<div class="db-scroll" data-fit-ok title="A database table can be wider than the screen: scroll sideways to see every column."><table class="db-grid"><thead><tr>' + d.cols.map(function (c) {
         return '<th scope="col"><button type="button" data-db-sort="' + esc(c.name) + '" title="Sort by ' + esc(c.name) + '">' + esc(c.name) + ' <small>' + esc(c.link ? c.linkTitle : c.choices ? 'one of a list' : c.pk ? 'key' : c.type.toLowerCase()) + '</small>' + (o.sort === c.name ? '<span class="ar">' + (o.dir === 'desc' ? '&#9660;' : '&#9650;') + '</span>' : '') + '</button></th>';
       }).join('') + (canDel || kin ? '<th scope="col"><span class="visually-hidden">More</span></th>' : '') + '</tr></thead><tbody>' + d.rows.map(function (r) {
         return '<tr data-id="' + r._id + '">' + d.cols.map(function (c) {

@@ -9,7 +9,7 @@
   .pg-chips { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:.9rem; }
   .chipb { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:12px; padding:.5rem 1.05rem; font-weight:700; font-family:Newsreader,Georgia,serif; font-size:1.02rem; cursor:pointer; }
   .chipb.on { background:var(--accent); border-color:var(--accent); color:#fff; } [data-bs-theme=dark] .chipb.on { color:#06201d; }
-  .pg-subs { display:flex; gap:.2rem; border-bottom:1px solid var(--line); margin-bottom:.9rem; overflow-x:auto; scrollbar-width:none; }
+  .pg-subs { display:flex; flex-wrap:wrap; gap:.2rem; border-bottom:1px solid var(--line); margin-bottom:.9rem; }   /* tabs wrap to a second line rather than run off the side */
   .pg-sub { border:0; background:none; padding:.55rem .95rem; font-weight:600; color:var(--mute); border-bottom:3px solid transparent; cursor:pointer; white-space:nowrap; }
   .pg-sub.on { color:var(--ink); border-color:var(--accent); }
   .pg-grp { font-size:.78rem; font-weight:700; color:var(--mute); padding:.75rem 0 .15rem; border-top:1px solid var(--line); } .pg-grp:first-child { border-top:0; padding-top:.2rem; }

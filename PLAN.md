@@ -239,3 +239,10 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
 ## 12 December, later: older Academic Coursework brought in; Campus Status grows
 - Academic Coursework from the tutors' sheets brought in on the live site: Houston Aug 17 to Oct 29 (41 days, 881 marks), Baltimore Sep 15 to Oct 28 (25 days, 259 marks). A day with nobody ticked was taken as no class. Names matched only when they point to one roster student; left out for the Director to place: Houston Anas, Anas Sheikh, Faizan, Soban/Subhan Hussein; Baltimore Ali, Azaan, Ibrahim, Tahseen M., Taseen, Abdullah. Personal Development archives already all in (except the two unlabeled Houston September columns).
 - Campus Status: seven-day strip per line, late, week and month rates, Principal and Remind, today's absences, day off. Tests: api_statusplus (18), ui_statusplus (9).
+
+## 12 December, afternoon: fit and finish
+- Report card: the Islamic Curriculum table drawn like the Tier Composite Score box (same green header, outline, lines, footer tint).
+- Nothing scrolls sideways or sticks out of its card, on any page, at 1366, 1100 and 390px: People (name over sign-in name, buttons two by two), Alumni (five columns, cards on a phone), Islamic Studies grid (campuses share the width, stacked when narrow), every page's tab bar (wraps), Gradebook semesters (a block each), Settings Campuses and due times (cards on a phone), Database Speed. The raw table browser on the Database page is the one exception. New walk: test/ui_fit.py.
+- Days & Deadlines: the three loose due-by boxes are gone; the due-time grid has an Every campus column (Settings 'Due Times' key '*|kind'), which each campus falls back to before the standard.
+- Campus Status late: the save time is on the portal's clock; it is now converted onto each campus's clock (was read as UTC).
+- Report viewer loading bars stay light in dark mode.
