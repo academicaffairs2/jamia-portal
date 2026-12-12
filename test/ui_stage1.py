@@ -163,8 +163,8 @@ async def main():
         await wait(pg, "/not right/.test(document.getElementById('lg_msg').textContent)"); ok('the old password no longer works', True)
         await pg.fill('#lg_user', 'Dev'); await pg.fill('#lg_pass', 'Developer-Pass-2'); await pg.click('#lg_go'); await portal_open(pg)
         ok('the new one signs in', await pg.evaluate("ME.name") == 'Dev One')
-        # a page with no file yet
-        await pg.click('#b17'); ok('a page that is not built yet says so', 'Under Maintenance' in await pg.inner_text('#pg17'))
+        # Admissions was the last page waiting to be built: it opens like the others
+        await pg.click('#b17'); await wait(pg, "!!document.getElementById('ad_tabs') && document.getElementById('ad_tabs').children.length > 0"); ok('Admissions opens', 'Under Maintenance' not in await pg.inner_text('#pg17'))
         # a phone
         ph = await new_page(b, 390, 800, is_mobile=True, has_touch=True)
         await sign_in(ph, 'dev', 'Developer-Pass-2'); await portal_open(ph)

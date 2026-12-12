@@ -5,6 +5,7 @@ import './mod/session.mjs';
 import './mod/dbadmin.mjs';
 import './mod/people.mjs';
 import './mod/codes.mjs';
+import './mod/admissions.mjs';
 import './mod/students.mjs';
 import './mod/classes.mjs';
 import './mod/rolesadmin.mjs';

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>Admission Application | Jamia tul Madinah USA</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<script src="/js/theme.js"></script>
+<link href="/vendor/fonts.css" rel="stylesheet">
+<link href="/vendor/bootstrap.min.css" rel="stylesheet">
+<link href="/css/app.css" rel="stylesheet">
+<link href="/css/apply.css" rel="stylesheet">
+</head>
+<body class="ap-body">
+<header class="ap-hero">
+  <div class="ap-hero-in">
+    <img src="/logo.png" alt="" class="ap-logo">
+    <div>
+      <div class="ap-kicker">Jamia tul Madinah USA</div>
+      <h1>Admission Application</h1>
+      <p class="ap-lede">Read the requirements first, then fill in the form. It takes about 20 minutes. Nobody needs an account to apply.</p>
+    </div>
+  </div>
+  <ol class="ap-steps" id="ap_steps" aria-label="Steps">
+    <li data-s="req" class="on">Requirements</li>
+    <li data-s="form">Application</li>
+    <li data-s="done">Sent</li>
+  </ol>
+</header>
+
+<main class="ap-main" id="ap_main">
+  <div class="ap-loading" id="ap_loading"><div class="skel" aria-label="Loading"><i></i><i></i><i></i></div></div>
+
+  <!-- step 1: the requirements page -->
+  <section id="ap_req" class="ap-step" hidden aria-labelledby="ap_req_t">
+    <div class="ap-card ap-reqs">
+      <h2 id="ap_req_t">Admission Requirements</h2>
+      <p class="mute">Please read these before you apply. Applications are only processed once every document below has been received.</p>
+      <h3>Documents to provide</h3>
+      <ul class="ap-docs" id="ap_req_docs"></ul>
+      <details class="ap-more" open><summary>Guidelines for admission into Jamia tul Madinah</summary><ul id="ap_req_guide"></ul></details>
+      <details class="ap-more"><summary>The Madani Uniform and rules of residence</summary><ul id="ap_req_uniform"></ul></details>
+      <details class="ap-more"><summary>Conditions for removal from Jamia tul Madinah</summary><ul id="ap_req_removal"></ul></details>
+      <label class="ap-agree"><input type="checkbox" id="ap_read" class="form-check-input"> <span>I have read the admission requirements and guidelines.</span></label>
+      <div class="ap-act"><button type="button" class="btn btn-dark" id="ap_start" disabled>Start The Application</button>
+        <a class="btn btn-outline-dark" href="/apply" id="ap_print_req" onclick="window.print();return false">Print The Requirements</a></div>
+    </div>
+  </section>
+
+  <!-- step 2: the form -->
+  <section id="ap_form" class="ap-step" hidden>
+    <div class="ap-layout">
+      <nav class="ap-toc" aria-label="Sections of the form"><div class="ap-toc-in"><div class="ap-toc-t">Your progress</div><ol id="ap_toc"></ol><div class="ap-save" id="ap_saved" aria-live="polite"></div></div></nav>
+      <form id="ap_f" class="ap-form" novalidate autocomplete="on">
+        <div class="ap-hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" id="ap_hp" tabindex="-1" autocomplete="off"></label></div>
+        <div id="ap_sections"></div>
+        <div class="ap-card ap-send">
+          <div id="ap_err" class="ap-err" role="alert" hidden></div>
+          <div class="ap-act"><button type="submit" class="btn btn-dark btn-lg" id="ap_submit">Submit Application</button>
+            <button type="button" class="btn btn-outline-dark" id="ap_back">Back To The Requirements</button></div>
+          <p class="small mute mb-0 mt-2">Your answers are kept in this browser tab while you work, so a reload does not lose them. They are cleared when the application is sent.</p>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- sending -->
+  <div id="ap_busy" class="ap-busy" hidden role="dialog" aria-modal="true" aria-labelledby="ap_busy_t">
+    <div class="ap-card"><h2 id="ap_busy_t">Sending your application</h2><p class="mute" id="ap_busy_m">Please keep this page open.</p><div class="ap-bar"><u id="ap_busy_b"></u></div></div>
+  </div>
+
+  <!-- step 3: sent -->
+  <section id="ap_done" class="ap-step" hidden aria-labelledby="ap_done_t">
+    <div class="ap-card ap-donecard">
+      <div class="ap-tick" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></div>
+      <h2 id="ap_done_t">Your application has been received</h2>
+      <p>Your reference number is</p>
+      <div class="ap-ref" id="ap_ref"></div>
+      <p class="mute">Keep this number. Give it to the campus office when you ask about your application.</p>
+      <div id="ap_done_files"></div>
+      <div class="ap-act justify-content-center"><button type="button" class="btn btn-dark" id="ap_print">Print A Copy</button></div>
+    </div>
+  </section>
+
+  <section id="ap_closed" class="ap-step" hidden>
+    <div class="ap-card ap-donecard"><h2>Applications are closed</h2><p id="ap_closed_m" class="mute"></p></div>
+  </section>
+</main>
+<div id="ap_copy" class="ap-copy" aria-hidden="true"></div>
+<footer class="ap-foot">Jamia tul Madinah USA, a project of Dawat-e-Islami. Questions about admission? Contact your campus office.</footer>
+<script src="/js/apply.js"></script>
+</body>
+</html>

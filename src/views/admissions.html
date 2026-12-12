@@ -1,0 +1,264 @@
+<!-- ADMISSIONS: every application sent through the public admission form (/apply), as cards by status. Open one to read it,
+     see its documents, write notes, and move it to Under Review, Approved or Rejected. A person tied to campuses sees only theirs. -->
+<style>
+  .ad-bar { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:center; padding:.85rem 1rem; margin-bottom:.9rem; }
+  .ad-bar .lnk { flex:1 1 260px; min-width:0; } .ad-bar .lnk b { display:block; font-size:.95rem; } .ad-bar .lnk code { font-size:.82rem; color:var(--accent); overflow-wrap:anywhere; }
+  .ad-bar .acts { display:flex; flex-wrap:wrap; gap:.4rem; }
+  .ad-pill { display:inline-flex; align-items:center; gap:.35rem; padding:.18rem .6rem; border-radius:99px; font-size:.74rem; font-weight:700; background:var(--soft); color:var(--mute); }
+  .ad-pill.on { background:color-mix(in srgb,var(--ok) 15%,transparent); color:var(--ok); } .ad-pill.off { background:color-mix(in srgb,var(--bad) 14%,transparent); color:var(--bad); }
+  .ad-meter { font-size:.76rem; color:var(--mute); min-width:180px; } .ad-meter i { display:block; height:5px; border-radius:99px; background:var(--soft); overflow:hidden; margin-top:.2rem; } .ad-meter i u { display:block; height:100%; background:var(--accent); }
+  .ad-tools { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-bottom:.9rem; }
+  .ad-tabs { display:flex; flex-wrap:wrap; gap:.3rem; margin-right:auto; }
+  .ad-tabs button { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; padding:.42rem .8rem; font-weight:600; font-size:.86rem; }
+  .ad-tabs button b { font-weight:700; margin-left:.3rem; color:var(--mute); } .ad-tabs button.on { background:var(--accent); border-color:var(--accent); color:#fff; } .ad-tabs button.on b { color:#fff; }
+  .ad-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(255px, 1fr)); gap:.8rem; }
+  .ad-card { text-align:left; background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:.9rem 1rem .8rem; display:flex; flex-direction:column; gap:.35rem; color:var(--ink); min-width:0; position:relative; }
+  .ad-card:hover { border-color:color-mix(in srgb,var(--accent) 45%,var(--line)); } .ad-card:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .ad-card .nm { font-weight:700; font-size:1.02rem; line-height:1.25; overflow-wrap:break-word; padding-right:4.5rem; }
+  .ad-card .rf { position:absolute; top:.95rem; right:.9rem; font:600 .68rem/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--mute); }
+  .ad-card .ln { font-size:.84rem; color:var(--mute); overflow-wrap:break-word; }
+  .ad-card .tags { display:flex; flex-wrap:wrap; gap:.3rem; margin-top:.2rem; }
+  .ad-tag { font-size:.72rem; font-weight:700; padding:.12rem .5rem; border-radius:99px; background:var(--soft); color:var(--mute); }
+  .ad-tag.warn { background:color-mix(in srgb,var(--bad) 13%,transparent); color:var(--bad); } .ad-tag.med { background:color-mix(in srgb,var(--wait) 15%,transparent); color:var(--wait); }
+  .ad-tag.st-new { background:color-mix(in srgb,var(--accent) 14%,transparent); color:var(--accent); } .ad-tag.st-review { background:color-mix(in srgb,var(--wait) 15%,transparent); color:var(--wait); }
+  .ad-tag.st-approved { background:color-mix(in srgb,var(--ok) 15%,transparent); color:var(--ok); } .ad-tag.st-rejected { background:color-mix(in srgb,var(--bad) 13%,transparent); color:var(--bad); }
+  .ad-empty { padding:2.2rem 1rem; text-align:center; color:var(--mute); }
+  .ad-over { position:fixed; inset:0; z-index:1080; display:flex; justify-content:center; align-items:flex-start; overflow:auto; padding:2rem 1rem; background:color-mix(in srgb,var(--ink) 55%,transparent); } .ad-over[hidden] { display:none; }
+  .ad-sheet { width:min(1080px,100%); background:var(--bg); border-radius:18px; box-shadow:var(--shadow-lg, var(--shadow)); overflow:hidden; }
+  .ad-head { background:var(--card); border-bottom:1px solid var(--line); padding:1rem 1.2rem; display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:center; position:sticky; top:0; z-index:2; }
+  .ad-head .who { flex:1 1 260px; min-width:0; } .ad-head h3 { font-family:Newsreader,Georgia,serif; font-size:1.45rem; margin:0; overflow-wrap:break-word; } .ad-head .sub { font-size:.84rem; color:var(--mute); }
+  .ad-head .acts { display:flex; flex-wrap:wrap; gap:.4rem; }
+  .ad-body { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); gap:1rem; padding:1rem 1.2rem 1.3rem; }
+  .ad-box { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:.9rem 1rem; margin-bottom:1rem; min-width:0; }
+  .ad-box h4 { font-size:.95rem; font-weight:700; margin:0 0 .5rem; }
+  .ad-qa { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:.15rem 1rem; font-size:.87rem; }
+  .ad-qa dt { font-weight:500; color:var(--mute); padding:.3rem 0; border-top:1px solid var(--line); overflow-wrap:break-word; } .ad-qa dd { margin:0; padding:.3rem 0; border-top:1px solid var(--line); font-weight:600; overflow-wrap:break-word; white-space:pre-wrap; }
+  .ad-qa dt:first-of-type, .ad-qa dt:first-of-type + dd { border-top:0; } .ad-qa dd.yes-bad { color:var(--bad); } .ad-qa dd.yes-med { color:var(--wait); }
+  .ad-file { display:flex; gap:.5rem; align-items:center; padding:.45rem 0; border-top:1px solid var(--line); font-size:.86rem; } .ad-file:first-of-type { border-top:0; }
+  .ad-file .t { flex:1; min-width:0; } .ad-file .t b { display:block; font-weight:600; overflow-wrap:anywhere; } .ad-file .t small { color:var(--mute); }
+  .ad-check { list-style:none; margin:0 0 .4rem; padding:0; font-size:.82rem; } .ad-check li { display:flex; gap:.45rem; padding:.12rem 0; } .ad-check li i { font-style:normal; font-weight:800; width:1rem; flex:none; } .ad-check li.y i { color:var(--ok); } .ad-check li.n { color:var(--mute); }
+  .ad-note { padding:.55rem 0; border-top:1px solid var(--line); font-size:.85rem; } .ad-note:first-of-type { border-top:0; }
+  .ad-note .m { font-size:.74rem; color:var(--mute); } .ad-note.st .x { color:var(--mute); font-style:italic; } .ad-note .x { white-space:pre-wrap; overflow-wrap:break-word; }
+  .ad-dlg { position:fixed; inset:0; z-index:1090; display:grid; place-items:center; padding:16px; background:color-mix(in srgb,var(--ink) 45%,transparent); } .ad-dlg[hidden] { display:none; }
+  .ad-dlg > div { width:min(460px,100%); background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1.1rem 1.25rem; } .ad-dlg h4 { font-size:1.1rem; font-weight:700; margin:0 0 .5rem; }
+  .ad-view { position:fixed; inset:0; z-index:1095; display:flex; flex-direction:column; background:color-mix(in srgb,#000 82%,transparent); } .ad-view[hidden] { display:none; }
+  .ad-view .bar { display:flex; gap:.5rem; align-items:center; padding:.55rem .8rem; background:var(--card); border-bottom:1px solid var(--line); } .ad-view .bar b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ad-view .vb { flex:1; min-height:0; display:grid; place-items:center; padding:.8rem; overflow:auto; } .ad-view img { max-width:100%; max-height:100%; object-fit:contain; background:#fff; border-radius:6px; } .ad-view iframe { width:min(1100px,100%); height:100%; border:0; background:#fff; border-radius:6px; }
+  .ad-view .msg { color:#fff; text-align:center; }
+  @media (max-width:860px) { .ad-body { grid-template-columns:minmax(0,1fr); } .ad-qa { grid-template-columns:minmax(0,1fr); } .ad-qa dd { border-top:0; padding-top:0; } .ad-over { padding:0; } .ad-sheet { border-radius:0; min-height:100%; } }
+</style>
+<div class="mb-3"><div class="d-flex flex-wrap gap-2 align-items-center"><h2 class="mb-0 me-auto" style="font-size:1.5rem">Admissions</h2>
+  <input id="ad_q" type="search" class="form-control form-control-sm" style="width:220px" placeholder="Search applications" aria-label="Search applications">
+  <select id="ad_campus" class="form-select form-select-sm" style="width:auto" aria-label="Campus" hidden></select></div></div>
+<div id="ad_bar" class="scard ad-bar" hidden></div>
+<div class="ad-tools"><div class="ad-tabs" id="ad_tabs" role="tablist" aria-label="Status"></div>
+  <select id="ad_sort" class="form-select form-select-sm" style="width:auto" aria-label="Sort"><option value="new">Newest First</option><option value="old">Oldest First</option><option value="name">By Name</option></select></div>
+<div id="ad_list"><div class="skel" aria-label="Loading"><i></i><i></i><i></i></div></div>
+
+<div id="ad_over" class="ad-over" hidden role="dialog" aria-modal="true" aria-labelledby="ad_name"><div class="ad-sheet" id="ad_sheet"></div></div>
+<div id="ad_dlg" class="ad-dlg" hidden role="dialog" aria-modal="true" aria-labelledby="ad_dt"><div><h4 id="ad_dt"></h4><div id="ad_dtx" class="small mute mb-2"></div>
+  <label class="small fw-semibold" for="ad_dnote">Why (kept on the application, optional)</label><textarea id="ad_dnote" class="form-control" rows="3" maxlength="1500"></textarea>
+  <div class="d-flex flex-wrap gap-2 mt-3"><button type="button" class="btn btn-dark btn-sm" id="ad_dgo"></button><button type="button" class="btn btn-outline-dark btn-sm" id="ad_dno">Cancel</button></div></div></div>
+<div id="ad_view" class="ad-view" hidden role="dialog" aria-modal="true" aria-labelledby="ad_vt"><div class="bar"><b id="ad_vt"></b><button type="button" class="btn btn-outline-dark btn-sm" id="ad_vdl" hidden>Download</button><button type="button" class="btn btn-dark btn-sm" id="ad_vx">Close</button></div><div class="vb" id="ad_vb"></div></div>
+
+<script>
+(function () {
+  var S = { d: null, tab: 'new', q: '', campus: '', sort: 'new', open: null, blob: null, url: '', ask: 0 };
+  var ORDER = ['new', 'review', 'approved', 'rejected'];
+  function el(id) { return document.getElementById(id); }
+  function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function day(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? (+m[3]) + ' ' + MON[+m[2] - 1] + ' ' + m[1] : ''; }
+  function when(s) { if (!s) return ''; var d = new Date(s); return isNaN(d) ? day(s) : d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() + ', ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+  function age(dob) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob || ''); if (!m) return ''; var n = new Date(), a = n.getFullYear() - m[1]; if (n.getMonth() + 1 < +m[2] || (n.getMonth() + 1 === +m[2] && n.getDate() < +m[3])) a--; return a >= 0 && a < 120 ? a : ''; }
+  function size(n) { return n >= 1000000 ? (n / 1000000).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB'; }
+  function formUrl() { return location.origin + '/apply'; }
+
+  /* ---------------------------------------------------------------- the list */
+  function load(quiet) {
+    var mark = ++S.ask; if (!quiet && !S.d) el('ad_list').innerHTML = '<div class="skel" aria-label="Loading"><i></i><i></i><i></i></div>';
+    return api('admList').then(function (d) { if (mark !== S.ask) return; S.d = d; drawBar(); draw(); }, function (e) { el('ad_list').innerHTML = '<div class="scard ad-empty"><b>' + h(e.message) + '</b></div>'; });
+  }
+  function drawBar() {
+    var d = S.d, pct = Math.min(100, Math.round(d.used / d.max * 100));
+    el('ad_bar').hidden = false;
+    el('ad_bar').innerHTML = '<div class="lnk"><b>The admission form <span class="ad-pill ' + (d.open ? 'on' : 'off') + '">' + (d.open ? 'Open' : 'Closed') + '</span></b><code>' + h(formUrl()) + '</code>' +
+      (!d.open && d.note ? '<div class="small mute">Applicants see: ' + h(d.note) + '</div>' : '') + '</div>' +
+      '<div class="acts"><a class="btn btn-outline-dark btn-sm" href="/apply" target="_blank" rel="noopener">Open The Form</a><button type="button" class="btn btn-outline-dark btn-sm" onclick="ADM.copy()">Copy Form Link</button>' +
+      (d.senior ? '<button type="button" class="btn btn-outline-dark btn-sm" onclick="ADM.toggle()">' + (d.open ? 'Close The Form' : 'Open The Form To Applicants') + '</button>' : '') + '</div>' +
+      (d.canEdit ? '<div class="ad-meter">Documents: ' + size(d.used) + ' of ' + size(d.max) + '<i><u style="width:' + pct + '%"></u></i></div>' : '');
+    var cs = el('ad_campus');
+    if (d.campuses.length > 1) { cs.hidden = false; cs.innerHTML = '<option value="">Every Campus</option>' + d.campuses.map(function (c) { return '<option' + (c === S.campus ? ' selected' : '') + '>' + h(c) + '</option>'; }).join(''); } else cs.hidden = true;
+  }
+  function matches(a) {
+    if (S.campus && a.campus !== S.campus) return false;
+    if (!S.q) return true;
+    var q = S.q.toLowerCase(), digits = q.replace(/\D/g, '');
+    return [a.first, a.last, a.first + ' ' + a.last, a.ref, a.email, a.guardian].some(function (x) { return String(x || '').toLowerCase().indexOf(q) > -1; }) || (digits.length >= 3 && String(a.phone).replace(/\D/g, '').indexOf(digits) > -1);
+  }
+  function draw() {
+    var d = S.d, n = {}; ORDER.forEach(function (k) { n[k] = 0; });
+    var pool = d.apps.filter(matches); pool.forEach(function (a) { n[a.status] = (n[a.status] || 0) + 1; });
+    el('ad_tabs').innerHTML = ORDER.map(function (k) { return '<button type="button" role="tab" aria-selected="' + (S.tab === k) + '" class="' + (S.tab === k ? 'on' : '') + '" data-tab="' + k + '">' + h(d.statuses[k]) + '<b>' + n[k] + '</b></button>'; }).join('') +
+      '<button type="button" role="tab" aria-selected="' + (S.tab === 'all') + '" class="' + (S.tab === 'all' ? 'on' : '') + '" data-tab="all">All<b>' + pool.length + '</b></button>';
+    var list = pool.filter(function (a) { return S.tab === 'all' || a.status === S.tab; });
+    list.sort(S.sort === 'name' ? function (a, b) { return (a.last + ' ' + a.first).localeCompare(b.last + ' ' + b.first); } : S.sort === 'old' ? function (a, b) { return a.id - b.id; } : function (a, b) { return b.id - a.id; });
+    if (!list.length) {
+      el('ad_list').innerHTML = '<div class="scard ad-empty">' + (d.apps.length ? (S.q || S.campus ? 'Nothing here matches the search.' : 'No applications are ' + (S.tab === 'all' ? 'here' : d.statuses[S.tab]) + ' right now.')
+        : 'No applications yet. Share the form link above with families, or put it on the website.') + '</div>';
+      return;
+    }
+    el('ad_list').innerHTML = '<div class="ad-grid">' + list.map(cardHtml).join('') + '</div>';
+  }
+  function cardHtml(a) {
+    var g = age(a.dob), tags = '';
+    if (S.tab === 'all') tags += '<span class="ad-tag st-' + a.status + '">' + h(S.d.statuses[a.status]) + '</span>';
+    tags += '<span class="ad-tag">' + (a.docs ? a.docs + (a.docs === 1 ? ' document' : ' documents') : 'No documents') + '</span>';
+    if (a.flags.indexOf('discipline') > -1) tags += '<span class="ad-tag warn">Discipline: Yes</span>';
+    if (a.flags.indexOf('medical') > -1) tags += '<span class="ad-tag med">Medical</span>';
+    if (a.notes) tags += '<span class="ad-tag">' + a.notes + (a.notes === 1 ? ' note' : ' notes') + '</span>';
+    return '<button type="button" class="ad-card" data-open="' + a.id + '" aria-label="Open the application of ' + h(a.first + ' ' + a.last) + '"><span class="rf">' + h(a.ref) + '</span>' +
+      '<span class="nm">' + h(a.first + ' ' + a.last) + '</span>' +
+      '<span class="ln">' + h([a.campus, g !== '' ? 'Age ' + g : ''].filter(Boolean).join(', ')) + '</span>' +
+      '<span class="ln">Applied ' + h(day(a.at)) + (a.phone ? '<br>' + h(a.phone) : '') + '</span>' +
+      (a.decidedBy && (a.status === 'approved' || a.status === 'rejected') ? '<span class="ln">' + h(S.d.statuses[a.status]) + ' by ' + h(a.decidedBy) + ', ' + h(day(a.decidedAt)) + '</span>' : '') +
+      '<span class="tags">' + tags + '</span></button>';
+  }
+
+  /* ---------------------------------------------------------------- one application */
+  function open(id) {
+    S.open = { id: id }; el('ad_over').hidden = false; document.body.style.overflow = 'hidden';
+    el('ad_sheet').innerHTML = '<div class="ad-head"><div class="who"><h3 id="ad_name">Opening</h3></div><div class="acts"><button type="button" class="btn btn-dark btn-sm" onclick="ADM.close()">Close</button></div></div><div class="p-4"><div class="skel"><i></i><i></i><i></i></div></div>';
+    return api('admGet', id).then(function (g) { if (!S.open || S.open.id !== id) return; S.open = g; S.open.id = id; drawOne(); }, function (e) { window.toast(e.message, true); close(); });
+  }
+  function answer(f, v) {
+    if (f.type === 'check') return 'Yes';
+    if (f.type === 'date') return day(v) || v;
+    return v;
+  }
+  function drawOne() {
+    var g = S.open, a = g.app, d = S.d, st = a.status, edit = d.canEdit, acts = '';
+    if (edit) {
+      if (st !== 'review') acts += '<button type="button" class="btn btn-outline-dark btn-sm" onclick="ADM.move(\'review\')">' + (st === 'new' ? 'Move To Under Review' : 'Back To Under Review') + '</button>';
+      if (st !== 'approved') acts += '<button type="button" class="btn btn-dark btn-sm" onclick="ADM.move(\'approved\')">Approve</button>';
+      if (st !== 'rejected') acts += '<button type="button" class="btn btn-outline-danger btn-sm" onclick="ADM.move(\'rejected\')">Reject</button>';
+    }
+    acts += '<button type="button" class="btn btn-outline-dark btn-sm" onclick="ADM.print()">Print</button><button type="button" class="btn btn-outline-dark btn-sm" onclick="ADM.close()" aria-label="Close the application">Close</button>';
+    var secs = g.sections.map(function (s) {
+      if (s.docs) return '';
+      var rows = s.fields.filter(function (f) { return g.answers[f.k]; }).map(function (f) {
+        var v = g.answers[f.k], cls = v === 'Yes' && f.flag ? ' class="yes-bad"' : v === 'Yes' && /^m_(ill|allergy|cond|special)$/.test(f.k) ? ' class="yes-med"' : '';
+        return '<dt>' + h(f.label) + '</dt><dd' + cls + '>' + h(answer(f, v)) + '</dd>';
+      }).join('');
+      return '<div class="ad-box"><h4>' + h(s.title) + '</h4>' + (rows ? '<dl class="ad-qa">' + rows + '</dl>' : '<div class="small mute">Nothing filled in.</div>') + '</div>';
+    }).join('');
+    var have = {}; g.files.forEach(function (f) { have[f.slot] = (have[f.slot] || 0) + 1; });
+    var check = '<ul class="ad-check">' + g.docs.filter(function (x) { return x.k !== 'other'; }).map(function (x) { return '<li class="' + (have[x.k] ? 'y' : 'n') + '"><i>' + (have[x.k] ? '&#10003;' : '&#8211;') + '</i><span>' + h(x.label) + '</span></li>'; }).join('') + '</ul>';
+    var label = {}; g.docs.forEach(function (x) { label[x.k] = x.label; });
+    var files = g.files.length ? g.files.map(function (f) { return '<div class="ad-file"><div class="t"><b>' + h(f.name) + '</b><small>' + h(label[f.slot] || '') + ', ' + size(f.size) + '</small></div>' +
+      '<button type="button" class="btn btn-outline-dark btn-sm" onclick="ADM.view(' + f.id + ')">View</button></div>'; }).join('') : '<div class="small mute">No documents came with the form.</div>';
+    var notes = g.notes.length ? g.notes.map(function (n) { return '<div class="ad-note' + (n.kind === 'status' ? ' st' : '') + '"><div class="x">' + h(n.text) + '</div><div class="m">' + h(n.by) + ', ' + h(when(n.at)) + '</div></div>'; }).join('') : '<div class="small mute">Nothing yet.</div>';
+    el('ad_sheet').innerHTML = '<div class="ad-head"><div class="who"><h3 id="ad_name">' + h(a.first + ' ' + a.last) + '</h3><div class="sub"><span class="ad-tag st-' + st + '">' + h(d.statuses[st]) + '</span> ' + h(a.ref) + ', ' + h(a.campus) + ', applied ' + h(when(a.at)) +
+      (a.decidedBy && (st === 'approved' || st === 'rejected') ? '. ' + h(d.statuses[st]) + ' by ' + h(a.decidedBy) + ', ' + h(day(a.decidedAt)) : '') + '</div></div><div class="acts">' + acts + '</div></div>' +
+      '<div class="ad-body"><div>' + secs + '</div><div>' +
+      '<div class="ad-box"><h4>Documents</h4>' + check + files + (edit && g.files.length ? '<button type="button" class="btn btn-link btn-sm text-danger px-0 mt-1" onclick="ADM.dropDocs()">Remove The Documents</button>' : '') + '</div>' +
+      '<div class="ad-box"><h4>History And Notes</h4>' + (edit ? '<label class="visually-hidden" for="ad_note">A note</label><textarea id="ad_note" class="form-control form-control-sm" rows="2" maxlength="2000" placeholder="Write a note: a call made, an interview, what is still missing"></textarea><button type="button" class="btn btn-dark btn-sm mt-2 mb-2" onclick="ADM.note()">Add Note</button>' : '') + notes + '</div>' +
+      (d.senior ? '<div class="ad-box"><h4>Delete</h4><div class="small mute mb-2">For an application sent by mistake, twice, or as spam. It cannot be brought back.</div><button type="button" class="btn btn-outline-danger btn-sm" onclick="ADM.del()">Delete This Application</button></div>' : '') +
+      '</div></div>';
+  }
+  function close() { el('ad_over').hidden = true; document.body.style.overflow = ''; S.open = null; }
+  function refreshOne() { var id = S.open && S.open.id; load(true); if (id) return api('admGet', id).then(function (g) { if (S.open && S.open.id === id) { S.open = g; S.open.id = id; drawOne(); } }); }
+
+  /* ---------------------------------------------------------------- deciding */
+  var moving = '';
+  function move(to) {
+    moving = to; var nm = S.open.app.first + ' ' + S.open.app.last;
+    el('ad_dt').textContent = to === 'approved' ? 'Approve ' + nm + '?' : to === 'rejected' ? 'Reject ' + nm + '?' : 'Move ' + nm + ' to Under Review?';
+    el('ad_dtx').textContent = to === 'review' ? 'Others will see it is being looked at.' : 'It moves to ' + S.d.statuses[to] + '. This can be changed later.';
+    el('ad_dgo').textContent = to === 'approved' ? 'Approve' : to === 'rejected' ? 'Reject' : 'Move To Under Review';
+    el('ad_dgo').className = 'btn btn-sm ' + (to === 'rejected' ? 'btn-danger' : 'btn-dark');
+    el('ad_dnote').value = ''; el('ad_dlg').hidden = false; el('ad_dnote').focus();
+  }
+  function moveGo() {
+    var to = moving, b = el('ad_dgo'); b.disabled = true;
+    api('admStatus', S.open.id, to, el('ad_dnote').value).then(function () { b.disabled = false; el('ad_dlg').hidden = true; window.toast((S.open.app.first + ' ' + S.open.app.last) + ': ' + S.d.statuses[to] + '.'); return refreshOne(); },
+      function (e) { b.disabled = false; window.toast(e.message, true); });
+  }
+  function note() {
+    var t = el('ad_note').value.trim(); if (!t) { el('ad_note').focus(); return; }
+    api('admNote', S.open.id, t).then(function () { window.toast('Note added.'); return refreshOne(); }, function (e) { window.toast(e.message, true); });
+  }
+  function dropDocs() {
+    JTM.confirm('The documents of ' + S.open.app.first + ' ' + S.open.app.last + ' are removed for good, to free room. The answers and notes stay.', { title: 'Remove the documents?', ok: 'Remove The Documents', danger: true }).then(function (y) {
+      if (y) api('admRemoveDocs', S.open.id).then(function () { window.toast('Documents removed.'); return refreshOne(); }, function (e) { window.toast(e.message, true); });
+    });
+  }
+  function del() {
+    JTM.confirm('The application of ' + S.open.app.first + ' ' + S.open.app.last + ', its documents and its notes are deleted for good.', { title: 'Delete this application?', ok: 'Delete', danger: true, type: 'DELETE' }).then(function (y) {
+      if (y) api('admDelete', S.open.id).then(function () { window.toast('Application deleted.'); close(); load(true); }, function (e) { window.toast(e.message, true); });
+    });
+  }
+
+  /* ---------------------------------------------------------------- documents */
+  function view(fid) {
+    var f = S.open.files.filter(function (x) { return x.id === fid; })[0]; if (!f) return;
+    shut(); el('ad_vt').textContent = f.name; el('ad_vdl').hidden = true; el('ad_view').hidden = false;
+    el('ad_vb').innerHTML = '<div class="msg">Opening ' + h(f.name) + '</div>';
+    JTM.files.fetch('adm', f.id, f.parts, f.mime).then(function (blob) {
+      if (el('ad_view').hidden) return;
+      S.blob = blob; S.blobName = f.name; S.url = URL.createObjectURL(blob); el('ad_vdl').hidden = false;
+      el('ad_vb').innerHTML = f.mime === 'application/pdf' ? '<iframe title="' + h(f.name) + '" src="' + S.url + '"></iframe>' : '<img alt="' + h(f.name) + '" src="' + S.url + '">';
+    }, function (e) { el('ad_vb').innerHTML = '<div class="msg">' + h(e.message) + '</div>'; });
+  }
+  function shut() { el('ad_view').hidden = true; el('ad_vb').innerHTML = ''; if (S.url) { URL.revokeObjectURL(S.url); S.url = ''; } S.blob = null; }
+
+  /* ---------------------------------------------------------------- printing one application */
+  function print() {
+    var g = S.open, a = g.app, w = window.open('', '_blank'); if (!w) { window.toast('The browser stopped the print window. Allow pop-ups for the portal and try again.', true); return; }
+    var body = '<h1>' + h(a.first + ' ' + a.last) + '</h1><p>' + h(a.ref) + '. ' + h(a.campus) + '. Applied ' + h(when(a.at)) + '. Status: ' + h(S.d.statuses[a.status]) + '.</p>';
+    g.sections.forEach(function (s) {
+      if (s.docs) { body += '<h2>Documents</h2><p>' + (g.files.length ? g.files.map(function (f) { return h(f.name); }).join(', ') : 'None came with the form.') + '</p>'; return; }
+      var rows = s.fields.filter(function (f) { return g.answers[f.k]; }).map(function (f) { return '<tr><td>' + h(f.label) + '</td><td>' + h(answer(f, g.answers[f.k])) + '</td></tr>'; }).join('');
+      if (rows) body += '<h2>' + h(s.title) + '</h2><table>' + rows + '</table>';
+    });
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + h(a.ref + ' ' + a.first + ' ' + a.last) + '</title><style>body{font:10.5pt/1.4 Georgia,serif;margin:1.5cm;color:#000}h1{font-size:18pt;margin:0}h2{font-size:12pt;border-bottom:1px solid #999;margin:14pt 0 4pt;padding-bottom:2pt}table{width:100%;border-collapse:collapse}td{padding:2pt 4pt;border-bottom:1px solid #ddd;vertical-align:top;white-space:pre-wrap}td:first-child{width:45%;color:#333}tr{break-inside:avoid}</style></head><body>' + body + '</body></html>');
+    w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 250);
+  }
+
+  /* ---------------------------------------------------------------- the form's link and switch */
+  function copy() {
+    var t = formUrl(), done = function () { window.toast('The form link is copied: ' + t); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { window.prompt('Copy the form link:', t); }); else window.prompt('Copy the form link:', t);
+  }
+  function toggle() {
+    var d = S.d;
+    if (d.open) {
+      el('ad_dt').textContent = 'Close the admission form?'; el('ad_dtx').textContent = 'Nobody can apply until it is opened again. Write what applicants see instead.';
+      el('ad_dgo').textContent = 'Close The Form'; el('ad_dgo').className = 'btn btn-sm btn-danger'; el('ad_dnote').value = d.note || 'Applications are closed right now. Please check again later.';
+      moving = '__close'; el('ad_dlg').hidden = false; el('ad_dnote').focus(); return;
+    }
+    api('admSettings', { open: true }).then(function () { window.toast('The form is open to applicants.'); load(true); }, function (e) { window.toast(e.message, true); });
+  }
+  el('ad_dgo').addEventListener('click', function () {
+    if (moving !== '__close') return moveGo();
+    api('admSettings', { open: false, note: el('ad_dnote').value }).then(function () { el('ad_dlg').hidden = true; window.toast('The form is closed.'); load(true); }, function (e) { window.toast(e.message, true); });
+  });
+  el('ad_dno').addEventListener('click', function () { el('ad_dlg').hidden = true; });
+
+  /* ---------------------------------------------------------------- wiring */
+  el('ad_tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) { S.tab = b.getAttribute('data-tab'); draw(); } });
+  el('ad_list').addEventListener('click', function (e) { var b = e.target.closest('[data-open]'); if (b) open(+b.getAttribute('data-open')); });
+  var qT = 0; el('ad_q').addEventListener('input', function () { clearTimeout(qT); var v = this.value; qT = setTimeout(function () { S.q = v.trim(); if (S.d) draw(); }, 150); });
+  el('ad_campus').addEventListener('change', function () { S.campus = this.value; draw(); });
+  el('ad_sort').addEventListener('change', function () { S.sort = this.value; draw(); });
+  el('ad_over').addEventListener('mousedown', function (e) { if (e.target === this) close(); });
+  el('ad_vx').addEventListener('click', shut);
+  el('ad_vdl').addEventListener('click', function () { if (S.blob) JTM.files.save(S.blob, S.blobName); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!el('ad_view').hidden) { shut(); e.stopPropagation(); } else if (!el('ad_dlg').hidden) { el('ad_dlg').hidden = true; } else if (!el('ad_over').hidden && !document.getElementById('jtmAsk')) close();
+  });
+  window.ADM = { copy: copy, toggle: toggle, close: close, move: move, note: note, dropDocs: dropDocs, del: del, view: view, print: print, reload: load };
+  JTM.page(17, { open: function () { load(!!S.d); }, warm: function () { return load(true); } });
+})();
+</script>

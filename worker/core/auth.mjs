@@ -48,9 +48,9 @@ export async function authLog(c, who, result, detail) {
 }
 
 /* ---- counters that slow guessing down ---- */
-async function throttled(c, key) { const r = await c.db.one('SELECT n, until FROM throttle WHERE k = ?1', key); return r && r.until > c.now && r.n < 0 ? r.until : 0; }
+export async function throttled(c, key) { const r = await c.db.one('SELECT n, until FROM throttle WHERE k = ?1', key); return r && r.until > c.now && r.n < 0 ? r.until : 0; }
 /** Counts one more against key. Past max within the window, the key is shut for lockMs (n is kept negative while shut). */
-async function strike(c, key, max, windowMs, lockMs) {
+export async function strike(c, key, max, windowMs, lockMs) {
   const r = await c.db.one('SELECT n, until FROM throttle WHERE k = ?1', key);
   let n = r && r.until > c.now && r.n > 0 ? r.n + 1 : 1, until = r && r.until > c.now && r.n > 0 ? r.until : c.now + windowMs;
   if (n >= max) { n = -1; until = c.now + lockMs; }

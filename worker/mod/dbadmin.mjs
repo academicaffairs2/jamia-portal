@@ -20,7 +20,7 @@ import { daysOffChanged } from './settings.mjs';
 
 const PAGE = 50, MAX_QUERY_ROWS = 500, EXPORT_CHUNK = 1000, IMPORT_CHUNK = 200, BIG = 20000;
 /** What may be shown of a sealed table. */
-const SEALED_SHOW = { creds: ['user_id', 'must_change', 'failed', 'locked_until', 'updated_at'], sessions: ['user_id', 'created', 'expires', 'active_at'], res_parts: ['item_id', 'n'], signup_codes: ['user_id', 'made_at', 'made_by', 'expires'] };
+const SEALED_SHOW = { creds: ['user_id', 'must_change', 'failed', 'locked_until', 'updated_at'], sessions: ['user_id', 'created', 'expires', 'active_at'], res_parts: ['item_id', 'n'], adm_parts: ['file_id', 'n'], signup_codes: ['user_id', 'made_at', 'made_by', 'expires'] };
 /** Tables whose changes mean the people or settings caches must be read again. */
 const ROLE_TABLES = { roles: 1, role_access: 1, role_features: 1, users: 1, user_roles: 1, campuses: 1 }, SET_TABLES = { settings: 1 };
 
@@ -39,7 +39,7 @@ const KIN = {
 };
 const LINK_BY_COLUMN = { student_id: 'student', user_id: 'user', from_id: 'user', to_id: 'user', by_id: 'user', owner_id: 'user', role_id: 'role', class_id: 'period' };
 const LINK_BY_TABLE = { 'gb_marks.item_id': 'column', 'gb_items.cls': 'gbclass', 'pg_marks.day_id': 'sitting', 'pg_changes.day_id': 'sitting', 'res_items.folder_id': 'folder', 'res_folders.parent_id': 'folder' };
-const linkOf = (table, col) => LINK_BY_TABLE[table + '.' + col] || (table === 'res_parts' || table === 'creds' || table === 'sessions' || table === 'signup_codes' ? '' : LINK_BY_COLUMN[col]) || '';
+const linkOf = (table, col) => LINK_BY_TABLE[table + '.' + col] || (table === 'res_parts' || table === 'adm_parts' || table === 'creds' || table === 'sessions' || table === 'signup_codes' ? '' : LINK_BY_COLUMN[col]) || '';
 /* A CELL WITH A FIXED LIST. Shown as a list to pick from, and nothing else is accepted: a mark typed as "present" would
    count as nothing at all. [value, what it means] */
 const MARKS = [['P', 'Present'], ['T', 'Tardy'], ['A', 'Absent'], ['E', 'Excused']];
@@ -306,7 +306,7 @@ async function dbQuery(c, sql) {
   const s = oneStatement(sql), words = names(s);
   if (!/^(select|with)\b/i.test(s)) fail('A question starts with SELECT. To change lines, use "Run A Change".');
   if (words.some((w) => /^(insert|update|delete|drop|alter|create|replace|attach|detach|pragma|vacuum|reindex)$/.test(w))) fail('A question may only read. To change lines, use "Run A Change".');
-  if (words.some((w) => guardOf(w) === 'secret')) fail('The sealed tables (creds, sessions, signup_codes, res_parts) cannot be read with a question.');
+  if (words.some((w) => guardOf(w) === 'secret')) fail('The sealed tables (creds, sessions, signup_codes, res_parts, adm_parts) cannot be read with a question.');
   let res;
   try { res = await c.db.raw.prepare('SELECT * FROM (' + s + ') LIMIT ' + (MAX_QUERY_ROWS + 1)).all(); } catch (e) { fail(sqlWhy(e)); }
   c.db.n++; c.db.trips++; c.db.tally(res);

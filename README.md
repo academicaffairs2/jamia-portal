@@ -308,3 +308,20 @@ their username (and password) from the account menu; a username lives only on th
 - **One person**: their **Password** window has **Make A Sign-Up Code**; setting a password by hand still works.
 - **Parents**: the Parent Portal has a **Sign-Up Code** button on each parent account (Principals use it without Roles & Users).
 - Wrong codes count against the connection like wrong passwords (30 in ten minutes locks it for ten). The owner never gets one.
+
+## Admissions
+* **The form** is at `/apply` (for example `https://portal.academic-affairs2.workers.dev/apply`). Nobody signs in. It asks
+  exactly what the website form asks (worker/mod/admform.mjs, written once and used by the form, the server's checks and
+  the tab), plus the campus applied to. Its first page is the website's requirements page; the applicant ticks that it
+  was read before the form opens. Answers are kept in the browser tab while the applicant works.
+* **Documents** go to the portal's own database, in parts, like the Resource Center: PDF, JPG or PNG only (photos are made
+  smaller in the browser first), 5 MB a file, 16 files and 25 MB an application, and all documents together at most
+  120 MB. Past that the application is still taken and the office is told to ask for the documents in person.
+  **Remove The Documents** on a decided application frees room.
+* **Guards** (anyone on the internet can send it): a hidden field robots fill, 5 applications an hour from one
+  connection, 300 a day in all, every answer checked against the form, first bytes of every file checked.
+* **The tab**: cards under New, Under Review, Approved, Rejected and All; search by name, phone or reference; open a card
+  for the answers, the document checklist, the documents themselves, notes and history; Approve or Reject with a reason;
+  Print. A Principal sees only their campus. Close The Form and Delete are for the Developer and the USA Supervisor.
+* Tables: adm_apps, adm_files, adm_parts (sealed on the Database page), adm_notes. Tests: test/api_admissions.mjs,
+  test/ui_admissions.py.

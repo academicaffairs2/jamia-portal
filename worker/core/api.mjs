@@ -114,6 +114,9 @@ async function body(req) { try { const t = await req.text(); if (t.length > 2000
 const OPEN = { state: (c) => auth.state(c), setup: (c, a) => auth.setup(c, a[0]), warm: (c, a) => auth.warm(c, a[0]), login: (c, a) => auth.login(c, a[0], a[1]),
   logout: (c) => auth.logout(c), changePassword: (c, a) => auth.changePassword(c, a[0]), changeUsername: (c, a) => auth.changeUsername(c, a[0]),
   codeCheck: (c, a) => auth.codeCheck(c, a[0]), codeClaim: (c, a) => auth.codeClaim(c, a[0]) };
+/** Calls that need no sign-in, added by a module (the public admission form): name -> (c, args) => value. Each one must
+ *  guard itself (rate limits, sizes), because anyone on the internet can make it. */
+export const openCalls = {};
 
 /** FILES. A file is too large for one question-and-answer, so it travels in parts through a door of its own:
  *    GET  /api/file/<name>/<id>?n=<part>   one part comes down
@@ -158,7 +161,7 @@ export async function handleApi(env, req) {
     const idleMs = isFinite(idle) && idle >= 0 ? idle : -1;
 
     if (path.indexOf('/api/open/') === 0) {
-      const name = path.slice(10), fn = OPEN[name];
+      const name = path.slice(10), own = (o) => Object.prototype.hasOwnProperty.call(o, name), fn = own(OPEN) ? OPEN[name] : own(openCalls) ? openCalls[name] : null;
       if (!fn) return json({ ok: false, error: 'Not found.' }, 404);
       if (c.sessionHash) await admit(c, idleMs);
       return reply(c, { ok: true, v: await fn(c, args) });

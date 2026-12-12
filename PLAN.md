@@ -252,3 +252,12 @@ Sister project with the same stack, proven on his free plan: `/home/claude/jamia
 - Open calls codeCheck / codeClaim (sign up), changeUsername; codesList / codesMake / codesPrint / codeCancel (Roles & Users edit, rank rule); ppCode (Parent Portal).
 - Sheets: src/js/codesheet.js (jsPDF): list per group, slips ten to a page. Help Center: 7 entries rewritten, 3 added (by migration for the live guide, only where unchanged).
 - Tests: api_codes (44), ui_codes (11), ui_roles rewritten for codes.
+
+## 12 December, night: Admissions
+* Public form at /apply copying jamiatulmadinahusa.com/forms.php field for field, with the requirements page
+  (admission-req.php) as its first step. Added: campus applied to; "Guardian" as a relation; one Documents section with a
+  place per required document instead of two loose upload boxes.
+* Admissions tab: cards by status, review sheet, approve or reject with a reason, notes, history, documents, print.
+* To decide: what Approve should do next (make the student, a Student ID, the parent account and its sign-up code);
+  whether to email the applicant (needs RESEND_API_KEY); whether to put the form inside the website (needs the
+  website allowed to frame /apply).
